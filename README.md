@@ -37,7 +37,7 @@ npm run smoke -w worker -- http://localhost:8787    # end-to-end against a runni
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `shared` (13 tests)       | Every AI answer is cleaned, capped and typed before anyone sees it; requests are validated.                       |
 | `worker` (58 tests)       | Tokens, quotas (including parallel bursts), refunds on AI failure, fallbacks, kill switches, RevenueCat, sync.    |
-| `app` (22 tests)          | API client retries and errors, offline sorting and starter steps, data recovery, river geometry at every width.   |
+| `app` (23 tests)          | API client retries and errors, offline sorting and starter steps, data recovery, river geometry at every width.   |
 
 ## Running on a phone
 

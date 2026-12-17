@@ -199,6 +199,26 @@ export function reviveTasks(raw: unknown): Task[] {
   return out;
 }
 
+/**
+ * Finished tasks are kept for the wins jar and history, but not forever:
+ * everything is rewritten on each save, so an ever-growing list would slow the
+ * app down after months of use. Open tasks are never touched.
+ */
+export const DONE_KEEP_DAYS = 180;
+export const DONE_KEEP_MAX = 500;
+
+export function pruneDone(tasks: Task[], now: number = Date.now()): Task[] {
+  const cutoff = now - DONE_KEEP_DAYS * DAY;
+  const keepDone = new Set(
+    tasks
+      .filter((t) => t.done && (t.doneAt ?? t.touched) >= cutoff)
+      .sort((a, b) => (b.doneAt ?? b.touched) - (a.doneAt ?? a.touched))
+      .slice(0, DONE_KEEP_MAX)
+      .map((t) => t.id),
+  );
+  return tasks.filter((t) => !t.done || keepDone.has(t.id));
+}
+
 /* ---------------- pick for me ---------------- */
 
 const LEVEL: Record<Energy, number> = { low: 1, medium: 2, high: 3 };

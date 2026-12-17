@@ -12,6 +12,7 @@ import {
   newId,
   pickTask,
   resumeCandidate,
+  pruneDone,
   reviveTasks,
   sampleTasks,
   whenLabel,
@@ -121,8 +122,11 @@ function maybeCare(concern: boolean): void {
 
 /* ---------------- brain dump ---------------- */
 
+let sorting = false;
+
 async function sortDump(ev: Event): Promise<void> {
   ev.preventDefault();
+  if (sorting) return;
   const box = $<HTMLTextAreaElement>('#dumpText');
   const text = box.value.trim();
   if (!text) {
@@ -134,6 +138,7 @@ async function sortDump(ev: Event): Promise<void> {
     toast(`That’s a big dump. Sort the first ${LIMITS.DUMP_MAX_CHARS.toLocaleString()} characters, then the rest.`);
     return;
   }
+  sorting = true;
   const btn = $<HTMLButtonElement>('#sortBtn');
   btn.disabled = true;
   btn.textContent = 'Sorting';
@@ -180,6 +185,7 @@ async function sortDump(ev: Event): Promise<void> {
   btn.disabled = false;
   btn.textContent = 'Sort it into piles';
   btn.classList.remove('busy');
+  sorting = false;
   renderAll();
   drawQuota();
   void flyIn(fresh, from);
@@ -1267,6 +1273,7 @@ function wire(): void {
     if (!t || !s) return;
     if (b.dataset.a === 'chk') void toggleStep(t, i);
     else if (b.dataset.a === 'split') {
+      if (breaking) return;
       b.textContent = '…';
       b.disabled = true;
       void breakDown(t, i);
@@ -1515,7 +1522,7 @@ export async function start(apiBase: string): Promise<void> {
   store.onSaveError(() => toast('Couldn’t save just now. Your changes are kept until the app closes.'));
   api = new Api({ baseUrl: apiBase, appVersion: __APP_VERSION__, platform });
 
-  S.tasks = reviveTasks(store.get<unknown>('tasks', []));
+  S.tasks = pruneDone(reviveTasks(store.get<unknown>('tasks', [])));
   S.focus = store.get<string | null>('focus', null);
   if (!S.tasks.length && !store.get('used', false)) {
     S.tasks = sampleTasks();
@@ -1537,5 +1544,5 @@ export async function start(apiBase: string): Promise<void> {
   splash();
   requestAnimationFrame(() => setTimeout(resumePip, 900));
   void loadRemoteConfig();
-  if (api.enabled) api.me().then(drawQuota, () => {});
+  if (api.enabled) api.me().then(drawQuota, drawQuota);
 }

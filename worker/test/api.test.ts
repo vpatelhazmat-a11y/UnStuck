@@ -7,7 +7,12 @@ describe('basics', () => {
   it('reports health without secrets', async () => {
     const r = await call('GET', '/v1/health');
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ ok: true, environment: 'test', ai: { provider: 'mock', fallback: false } });
+    expect(r.body).toMatchObject({
+      ok: true,
+      environment: 'test',
+      ai: { provider: 'mock', fallback: false },
+      ready: { tokenSecret: true, ai: true, purchasesWebhook: true, purchasesLookup: false, devices: 'open (testing)' },
+    });
     expect(JSON.stringify(r.body)).not.toContain(env.TOKEN_SECRET);
     expect(r.headers.get('cache-control')).toBe('no-store');
   });

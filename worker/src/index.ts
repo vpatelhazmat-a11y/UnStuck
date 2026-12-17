@@ -174,11 +174,21 @@ async function sync(c: Ctx): Promise<Response> {
 }
 
 function health(c: Ctx): Response {
-  const p = c.env.AI_PROVIDER === 'mock' ? 'mock' : c.env.ANTHROPIC_API_KEY ? 'anthropic' : 'not-configured';
+  const e = c.env;
+  const p = e.AI_PROVIDER === 'mock' ? 'mock' : e.ANTHROPIC_API_KEY ? 'anthropic' : 'not-configured';
+  // Which pieces are configured (true/false only, never the values), so a deploy can be checked at a glance.
+  const ready = {
+    tokenSecret: Boolean(e.TOKEN_SECRET && e.TOKEN_SECRET.length >= 32),
+    ai: p !== 'not-configured',
+    purchasesWebhook: Boolean(e.REVENUECAT_WEBHOOK_AUTH),
+    purchasesLookup: Boolean(e.REVENUECAT_API_KEY),
+    devices: e.ATTESTATION_MODE === 'off' && !isProduction(e) ? 'open (testing)' : 'closed until attestation',
+  };
   return json({
     ok: true,
-    environment: c.env.ENVIRONMENT,
-    ai: { provider: p, fallback: Boolean(c.env.AWS_ACCESS_KEY_ID && c.env.BEDROCK_REGION) },
+    environment: e.ENVIRONMENT,
+    ai: { provider: p, fallback: Boolean(e.AWS_ACCESS_KEY_ID && e.BEDROCK_REGION) },
+    ready,
     time: c.now,
   });
 }

@@ -26,6 +26,10 @@ const req = async (method, path, body, token) => {
 
 const health = await req('GET', '/v1/health');
 ok('health', health.status === 200 && health.json?.ok, `provider=${health.json?.ai?.provider}`);
+if (health.json?.ready) {
+  for (const [k, v] of Object.entries(health.json.ready)) console.log(`      ${k}: ${v}`);
+  ok('server secrets set', health.json.ready.tokenSecret && health.json.ready.ai, 'TOKEN_SECRET and the AI key are required');
+}
 const config = await req('GET', '/v1/config');
 ok('config', config.status === 200 && typeof config.json?.aiEnabled === 'boolean');
 

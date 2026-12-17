@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buddyLine, newId, pickTask, resumeCandidate, reviveTasks, sampleTasks, whenLabel, winsData, winsText, type Task } from '../src/model';
+import { DAY, buddyLine, newId, pruneDone, pickTask, resumeCandidate, reviveTasks, sampleTasks, whenLabel, winsData, winsText, type Task } from '../src/model';
 
 const task = (over: Partial<Task> = {}): Task => ({
   id: newId(),
@@ -106,5 +106,17 @@ describe('resume and labels', () => {
       expect(buddyLine(n, 'Open laptop')).not.toContain('{step}');
       expect(buddyLine(n, null)).not.toContain('{step}');
     }
+  });
+});
+
+describe('pruneDone', () => {
+  it('drops old finished tasks, caps the rest, never touches open ones', () => {
+    const now = Date.now();
+    const old = task({ title: 'old', done: true, doneAt: now - 400 * DAY });
+    const recent = task({ title: 'recent', done: true, doneAt: now - DAY });
+    const open = task({ title: 'open', touched: now - 900 * DAY });
+    expect(pruneDone([old, recent, open], now).map((t) => t.title)).toEqual(['recent', 'open']);
+    const many = Array.from({ length: 600 }, (_, i) => task({ done: true, doneAt: now - i * 1000 }));
+    expect(pruneDone(many, now)).toHaveLength(500);
   });
 });

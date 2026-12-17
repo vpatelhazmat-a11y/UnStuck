@@ -71,7 +71,7 @@ The staging server accepts devices without App Attest or Play Integrity, so test
 
 1. Create a project with an entitlement called `pro` and three products: monthly $4.99, yearly $34.99 with a 7-day trial, lifetime $79.99.
 2. Webhooks → add `https://<api>/v1/webhooks/revenuecat` with a long random Authorization value. Save the same value with `wrangler secret put REVENUECAT_WEBHOOK_AUTH`.
-3. Save a secret API key with `wrangler secret put REVENUECAT_API_KEY` so the webhook can confirm each change with RevenueCat.
+3. **Required:** save a RevenueCat secret API key with `wrangler secret put REVENUECAT_API_KEY`. Without it, a buyer who reinstalls the app and taps Restore would not get Pro back on the new install. `npm run smoke` shows `purchasesLookup: true` once it is set.
 
 ## 7. Production
 
