@@ -1,0 +1,11 @@
+# Copy to .dev.vars for `npm run dev:api`. Never commit .dev.vars.
+ENVIRONMENT=development
+# "mock" needs no API key and costs nothing. Switch to "anthropic" and add the key to test the real model.
+AI_PROVIDER=mock
+ATTESTATION_MODE=off
+ALLOWED_ORIGINS=http://localhost:5173,http://localhost:4173,capacitor://localhost,https://localhost
+# 32+ random characters. Generate one with: node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+TOKEN_SECRET=replace-me-with-at-least-32-random-characters
+# ANTHROPIC_API_KEY=sk-ant-...
+# REVENUECAT_WEBHOOK_AUTH=Bearer some-long-random-string
+# REVENUECAT_API_KEY=sk_...

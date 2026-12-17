@@ -1,0 +1,235 @@
+import {
+  validateBreakdownRequest,
+  validateRegisterRequest,
+  validateSortRequest,
+  validateSplitRequest,
+  type AiResponse,
+  type MeResponse,
+  type TokenResponse,
+  type Valid,
+} from '@unstuck/shared';
+import {
+  breakdownCall,
+  normalizeBreakdownResult,
+  normalizeSortResult,
+  normalizeSplitResult,
+  providersFor,
+  runAi,
+  sortCall,
+  splitCall,
+  type RunMeta,
+} from './ai/run';
+import type { AiCall } from './ai/providers';
+import { intVar, isProduction, type Env } from './env';
+import { getConfig } from './flags';
+import { BASE_HEADERS, HttpError, allowedOrigin, errorResponse, json, preflight, readJson, withCors } from './http';
+import { handleRevenueCat } from './revenuecat';
+import { SYNC_LIMITS, parseSyncBody } from './sync';
+import { REFRESH_WINDOW_MS, TOKEN_TTL_MS, signToken, verifyToken, type TokenClaims } from './token';
+
+export { UserVault } from './vault';
+
+const AI_BODY_LIMIT = 16 * 1024;
+
+interface Ctx {
+  env: Env;
+  req: Request;
+  url: URL;
+  now: number;
+  log: Record<string, unknown>;
+}
+
+/* ---------------- auth ---------------- */
+
+function tokenSecret(env: Env): string {
+  const s = env.TOKEN_SECRET;
+  if (!s || s.length < 32) throw new HttpError('internal', 'Server is not configured.');
+  return s;
+}
+
+async function authenticate(c: Ctx, allowExpired = false): Promise<TokenClaims> {
+  const h = c.req.headers.get('authorization') ?? '';
+  const m = /^Bearer ([A-Za-z0-9_.-]+)$/.exec(h);
+  if (!m) throw new HttpError('unauthorized', 'Missing device token.');
+  const r = await verifyToken(m[1]!, tokenSecret(c.env), c.now);
+  if (!r.ok) throw new HttpError('unauthorized', 'Invalid device token.');
+  if (r.expired && (!allowExpired || c.now - r.claims.exp > REFRESH_WINDOW_MS)) throw new HttpError('unauthorized', 'Device token expired.');
+  c.log.dev = r.claims.sub.slice(0, 6);
+  return r.claims;
+}
+
+async function burstLimit(limiter: RateLimit, key: string, what: string): Promise<void> {
+  try {
+    const { success } = await limiter.limit({ key });
+    if (!success) throw new HttpError('rate_limited', `Too many ${what} at once. Try again in a minute.`, { retryAfter: 60 });
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    // If the limiter itself fails, the strict daily quota still protects spend.
+  }
+}
+
+async function issueToken(env: Env, sub: string, plat: TokenClaims['plat'], now: number): Promise<TokenResponse> {
+  const exp = now + TOKEN_TTL_MS;
+  return { token: await signToken({ sub, plat, iat: now, exp }, tokenSecret(env)), expiresAt: exp };
+}
+
+/* ---------------- handlers ---------------- */
+
+async function register(c: Ctx): Promise<Response> {
+  const ip = c.req.headers.get('cf-connecting-ip') ?? 'unknown';
+  await burstLimit(c.env.API_RL, `reg:${ip}`, 'sign-ups');
+  const v = validateRegisterRequest(await readJson(c.req, 32 * 1024));
+  if (!v.ok) throw new HttpError('bad_request', v.message);
+  const attestationOff = c.env.ATTESTATION_MODE === 'off' && !isProduction(c.env);
+  if (!attestationOff) {
+    // Device attestation (App Attest / Play Integrity) is the next build stage.
+    // Until it exists, production refuses new devices instead of trusting them.
+    throw new HttpError('attestation_required', 'Device verification is not set up on this server yet.');
+  }
+  await c.env.VAULT.getByName(v.value.deviceId).register(v.value.platform, v.value.appVersion, c.now);
+  return json(await issueToken(c.env, v.value.deviceId, v.value.platform, c.now));
+}
+
+async function refresh(c: Ctx): Promise<Response> {
+  const claims = await authenticate(c, true);
+  await burstLimit(c.env.API_RL, claims.sub, 'requests');
+  return json(await issueToken(c.env, claims.sub, claims.plat, c.now));
+}
+
+function limits(env: Env): [number, number] {
+  return [intVar(env.FREE_DAILY_LIMIT, 5, 0, 1000), intVar(env.PRO_DAILY_LIMIT, 60, 0, 10000)];
+}
+
+async function me(c: Ctx): Promise<Response> {
+  const claims = await authenticate(c);
+  await burstLimit(c.env.API_RL, claims.sub, 'requests');
+  const [free, pro] = limits(c.env);
+  const r = await c.env.VAULT.getByName(claims.sub).quota(free, pro, c.now);
+  const body: MeResponse = { pro: r.pro, quota: r.quota };
+  return json(body);
+}
+
+async function deleteMe(c: Ctx): Promise<Response> {
+  const claims = await authenticate(c);
+  await burstLimit(c.env.API_RL, claims.sub, 'requests');
+  await c.env.VAULT.getByName(claims.sub).wipe();
+  return json({ ok: true });
+}
+
+async function ai<Req, Res>(
+  c: Ctx,
+  validate: (b: unknown) => Valid<Req>,
+  build: (r: Req) => AiCall,
+  normalize: (raw: unknown) => Res | null,
+): Promise<Response> {
+  const claims = await authenticate(c);
+  const cfg = await getConfig(c.env, c.now);
+  if (!cfg.aiEnabled) throw new HttpError('ai_disabled', 'Pip’s brain is resting for a bit. Your list still works.', { retryAfter: 300 });
+  await burstLimit(c.env.AI_RL, claims.sub, 'AI requests');
+  const v = validate(await readJson(c.req, AI_BODY_LIMIT));
+  if (!v.ok) throw new HttpError('bad_request', v.message);
+  const providers = providersFor(c.env);
+
+  const vault = c.env.VAULT.getByName(claims.sub);
+  const [free, pro] = limits(c.env);
+  const reservation = await vault.reserve(free, pro, c.now);
+  if (!('useId' in reservation)) {
+    throw new HttpError(
+      'quota_exceeded',
+      reservation.pro
+        ? 'That’s the daily fair-use limit. It refills over the day.'
+        : 'That’s today’s free AI help. It refills over the day, or go Pro for more.',
+      {
+        resetAt: reservation.quota.resetAt,
+        retryAfter: reservation.quota.resetAt ? (reservation.quota.resetAt - c.now) / 1000 : 3600,
+      },
+    );
+  }
+  let out: { result: Res; meta: RunMeta };
+  try {
+    out = await runAi(providers, build(v.value), normalize);
+  } catch (e) {
+    // Failed AI calls never use up the user's allowance.
+    await vault.release(reservation.useId);
+    throw e;
+  }
+  c.log.via = out.meta.via;
+  c.log.attempts = out.meta.attempts;
+  if (out.meta.usage) c.log.tok = out.meta.usage;
+  const body: AiResponse<Res> = { result: out.result, quota: reservation.quota, via: out.meta.via };
+  return json(body);
+}
+
+async function sync(c: Ctx): Promise<Response> {
+  const claims = await authenticate(c);
+  await burstLimit(c.env.API_RL, claims.sub, 'requests');
+  const cfg = await getConfig(c.env, c.now);
+  if (!cfg.syncEnabled) throw new HttpError('sync_disabled', 'Sync is switched off right now. Everything is safe on your device.', { retryAfter: 300 });
+  const parsed = parseSyncBody(await readJson(c.req, SYNC_LIMITS.MAX_BODY_BYTES), c.now);
+  if (!parsed.ok) throw new HttpError('bad_request', parsed.message);
+  const r = await c.env.VAULT.getByName(claims.sub).sync(parsed.since, JSON.stringify(parsed.changes), c.now);
+  if (!r.ok) throw new HttpError('pro_required', 'Sync is part of Unstuck Pro.');
+  c.log.applied = r.applied;
+  return new Response(`{"seq":${r.seq},"more":${r.more},"rows":${r.rowsJson}}`, { headers: BASE_HEADERS });
+}
+
+function health(c: Ctx): Response {
+  const p = c.env.AI_PROVIDER === 'mock' ? 'mock' : c.env.ANTHROPIC_API_KEY ? 'anthropic' : 'not-configured';
+  return json({
+    ok: true,
+    environment: c.env.ENVIRONMENT,
+    ai: { provider: p, fallback: Boolean(c.env.AWS_ACCESS_KEY_ID && c.env.BEDROCK_REGION) },
+    time: c.now,
+  });
+}
+
+/* ---------------- router ---------------- */
+
+type Handler = (c: Ctx) => Promise<Response> | Response;
+
+const ROUTES: Record<string, Handler> = {
+  'GET /v1/health': health,
+  'GET /v1/config': async (c) => json(await getConfig(c.env, c.now)),
+  'POST /v1/device/register': register,
+  'POST /v1/device/refresh': refresh,
+  'GET /v1/me': me,
+  'DELETE /v1/me': deleteMe,
+  'POST /v1/ai/sort': (c) => ai(c, validateSortRequest, sortCall, normalizeSortResult),
+  'POST /v1/ai/breakdown': (c) => ai(c, validateBreakdownRequest, breakdownCall, normalizeBreakdownResult),
+  'POST /v1/ai/split': (c) => ai(c, validateSplitRequest, splitCall, normalizeSplitResult),
+  'POST /v1/sync': sync,
+  'POST /v1/webhooks/revenuecat': (c) => handleRevenueCat(c.req, c.env, undefined, c.now),
+};
+
+/** The whole API. Exported so tests can call it with a modified environment. */
+export async function handleRequest(req: Request, env: Env): Promise<Response> {
+  const started = Date.now();
+  const url = new URL(req.url);
+  const origin = allowedOrigin(req, env.ALLOWED_ORIGINS);
+  const c: Ctx = { env, req, url, now: started, log: { rid: crypto.randomUUID().slice(0, 8), m: req.method, p: url.pathname } };
+
+  if (req.method === 'OPTIONS') return preflight(origin);
+
+  let res: Response;
+  try {
+    const handler = ROUTES[`${req.method} ${url.pathname}`];
+    if (!handler) throw new HttpError('not_found', 'No such endpoint.');
+    res = await handler(c);
+  } catch (e) {
+    if (e instanceof HttpError) {
+      res = errorResponse(e);
+    } else {
+      // Log the error type only. Messages can contain user content.
+      c.log.err = e instanceof Error ? e.name : 'unknown';
+      res = errorResponse(new HttpError('internal', 'Something went wrong on our side.'));
+    }
+  }
+  c.log.s = res.status;
+  c.log.ms = Date.now() - started;
+  console.log(JSON.stringify(c.log));
+  return withCors(res, origin);
+}
+
+export default {
+  fetch: (req: Request, env: Env) => handleRequest(req, env),
+} satisfies ExportedHandler<Env>;

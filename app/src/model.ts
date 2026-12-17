@@ -1,0 +1,278 @@
+import type { Bucket, Energy, Mode, Spice } from '@unstuck/shared';
+
+/* ---------------- types ---------------- */
+
+export interface Step {
+  t: string;
+  done: boolean;
+  /** When it was ticked (epoch ms), 0 if not done. */
+  at: number;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  bucket: Bucket;
+  energy: Energy;
+  minutes: number | null;
+  steps: Step[];
+  spice: Spice;
+  mode: Mode;
+  done: boolean;
+  doneAt?: number;
+  created: number;
+  touched: number;
+  /** Times the five-minute timer was started on this task. */
+  starts?: number[];
+}
+
+/* ---------------- constants ---------------- */
+
+export const DAY = 864e5;
+
+export const BUCKET_INFO: ReadonlyArray<{ k: Bucket; n: string; s: string }> = [
+  { k: 'now', n: 'Now', s: 'today-ish' },
+  { k: 'soon', n: 'Soon', s: 'this week' },
+  { k: 'someday', n: 'Someday', s: 'no pressure' },
+];
+
+export const ENERGY_LABEL: Readonly<Record<Energy, string>> = { low: 'Low energy', medium: 'Some energy', high: 'High energy' };
+export const SPICE_LABEL = ['', 'Big chunks', 'A few steps', 'Bite-size', 'Small bites', 'Tiny crumbs'] as const;
+export const SPICE_COUNT = [0, 3, 5, 8, 11, 15] as const;
+
+export const CHEER = [
+  'Plip! One stone closer.',
+  'Nice hop.',
+  'That one counts.',
+  'Look at you, crossing a river.',
+  'Stone secured.',
+  'Wheee.',
+  'Tiny step, real progress.',
+  'The far shore just got closer.',
+];
+
+export const POKE = [
+  'Ribbit. That tickles.',
+  'Boop received.',
+  'I’m Pip. Professional stone-hopper.',
+  'Okay okay, back to the river.',
+  'You found my secret button.',
+  '*happy frog wobble*',
+  'Ribbit ribbit. That means “you’ve got this.”',
+];
+
+/** Body-double check-ins. Local on purpose: they cost nothing and work offline. `{step}` is filled in when there is one. */
+export const BUDDY = [
+  'Still here. What’s the very next tiny thing?',
+  'Quick check: still on the stone, or did a tab wander off with you? Come on back, no fuss.',
+  'You’re doing it. Slow counts.',
+  'Stuck? Make the stone smaller. That’s allowed.',
+  'Water break? Then one more stone.',
+  'Shoulders down, jaw unclenched. Next stone whenever you’re ready.',
+  'Hey. You started. That was the hard part.',
+  'Still on “{step}”? Two more minutes, then decide.',
+  'Just “{step}”. Nothing else needs you right now.',
+  'If “{step}” feels big, tap “smaller”. I’ll wait.',
+  'Messy progress is still progress.',
+  'Halfway through a thing is a real place to be.',
+  'You don’t have to feel ready. You just have to touch the next stone.',
+  'I’m right here on my lily pad. Keep going.',
+  'Brain wandered? Totally normal. Back to “{step}”.',
+  'Tiny win check: anything you can tick off?',
+];
+
+export function buddyLine(n: number, step: string | null, rand: () => number = Math.random): string {
+  const pool = step ? BUDDY : BUDDY.filter((l) => !l.includes('{step}'));
+  const line = pool[(n + Math.floor(rand() * 3)) % pool.length] ?? BUDDY[0]!;
+  return step ? line.replace('{step}', step) : line;
+}
+
+/* ---------------- ids and time ---------------- */
+
+export function newId(): string {
+  const rnd = crypto.getRandomValues(new Uint8Array(6));
+  return (
+    Date.now().toString(36) +
+    Array.from(rnd, (b) => b.toString(36).padStart(2, '0'))
+      .join('')
+      .slice(0, 9)
+  );
+}
+
+export function dayKey(t: number): string {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+/* ---------------- sample content (never saved) ---------------- */
+
+export function sampleTasks(now: number = Date.now()): Task[] {
+  const y = now - DAY;
+  const mk = (title: string, bucket: Bucket, energy: Energy, minutes: number, extra: Partial<Task> = {}): Task => ({
+    id: newId(),
+    title,
+    bucket,
+    energy,
+    minutes,
+    steps: [],
+    spice: 3,
+    mode: '',
+    done: false,
+    created: y - DAY,
+    touched: y - DAY * 2,
+    ...extra,
+  });
+  const tax = [
+    'Find last year’s return in your email',
+    'Make a folder called Taxes 2026',
+    'Download the W-2 from the payroll site',
+    'Photo the charity receipts on the fridge',
+    'Open the tax software and log in',
+    'Type in the W-2 numbers',
+    'Add the charity receipts',
+    'Skim the summary page for anything weird',
+    'Submit and save the confirmation',
+  ];
+  return [
+    mk('Do the taxes', 'now', 'high', 90, {
+      spice: 4,
+      mode: 'admin',
+      touched: y,
+      starts: [now - 3 * 36e5],
+      steps: tax.map((t, i) => ({ t, done: i < 4, at: i < 4 ? y - (4 - i) * 6e5 : 0 })),
+    }),
+    mk('Reply to Priya about Saturday', 'now', 'low', 5),
+    mk('Take the gym bag out of the car', 'now', 'low', 3),
+    mk('Book a dentist cleaning', 'soon', 'medium', 10),
+    mk('Renew passport', 'soon', 'medium', 40),
+    mk('Clear the desk', 'soon', 'low', 15, {
+      spice: 2,
+      steps: [
+        { t: 'Throw out the obvious trash', done: true, at: now - 36e5 },
+        { t: 'Put mugs in the kitchen', done: true, at: now - 33e5 },
+        { t: 'Stack the papers in one pile', done: false, at: 0 },
+        { t: 'Wipe the surface', done: false, at: 0 },
+      ],
+    }),
+    mk('Answer the landlord’s email', 'now', 'low', 10, { done: true, doneAt: now - 2 * 36e5 }),
+    mk('Sort old phone photos', 'someday', 'medium', 60),
+    mk('Learn to bake bread', 'someday', 'high', 120),
+  ];
+}
+
+/* ---------------- loading saved data safely ---------------- */
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Rebuild tasks from storage, dropping anything malformed instead of crashing. */
+export function reviveTasks(raw: unknown): Task[] {
+  if (!Array.isArray(raw)) return [];
+  const out: Task[] = [];
+  for (const r of raw) {
+    if (!isObj(r) || typeof r.id !== 'string' || typeof r.title !== 'string' || !r.title) continue;
+    const steps = Array.isArray(r.steps)
+      ? r.steps
+          .filter(isObj)
+          .filter((s) => typeof s.t === 'string' && s.t)
+          .map((s) => ({ t: String(s.t), done: s.done === true, at: typeof s.at === 'number' ? s.at : 0 }))
+      : [];
+    const spice = r.spice === 1 || r.spice === 2 || r.spice === 3 || r.spice === 4 || r.spice === 5 ? r.spice : 3;
+    const bucket = r.bucket === 'now' || r.bucket === 'soon' || r.bucket === 'someday' ? r.bucket : 'soon';
+    const energy = r.energy === 'low' || r.energy === 'medium' || r.energy === 'high' ? r.energy : 'medium';
+    const mode = ['', 'studying', 'cleaning', 'work', 'admin', 'creative'].includes(r.mode as string) ? (r.mode as Mode) : '';
+    out.push({
+      id: r.id,
+      title: r.title,
+      bucket,
+      energy,
+      minutes: typeof r.minutes === 'number' && r.minutes > 0 ? r.minutes : null,
+      steps,
+      spice,
+      mode,
+      done: r.done === true,
+      ...(typeof r.doneAt === 'number' ? { doneAt: r.doneAt } : {}),
+      created: typeof r.created === 'number' ? r.created : 0,
+      touched: typeof r.touched === 'number' ? r.touched : 0,
+      ...(Array.isArray(r.starts) ? { starts: r.starts.filter((x): x is number => typeof x === 'number').slice(-40) } : {}),
+    });
+  }
+  return out;
+}
+
+/* ---------------- pick for me ---------------- */
+
+const LEVEL: Record<Energy, number> = { low: 1, medium: 2, high: 3 };
+
+/** Higher is a better fit for the energy the person has right now. */
+export function pickScore(t: Task, en: Energy, rand: () => number = Math.random): number {
+  let s = { now: 4, soon: 2, someday: 0 }[t.bucket];
+  const gap = LEVEL[t.energy] - LEVEL[en];
+  s += gap <= 0 ? 3 + gap : -3 * gap;
+  if (t.steps.some((x) => x.done) && t.steps.some((x) => !x.done)) s += 2;
+  if (t.minutes && t.minutes <= 15 && en === 'low') s += 2;
+  return s + rand() * 1.5;
+}
+
+export function pickTask(tasks: Task[], en: Energy, rand: () => number = Math.random): Task | null {
+  const open = tasks.filter((t) => !t.done);
+  if (!open.length) return null;
+  return open.map((t) => ({ t, s: pickScore(t, en, rand) })).sort((a, b) => b.s - a.s)[0]!.t;
+}
+
+/* ---------------- tiny wins ---------------- */
+
+export interface WinItem {
+  kind: 'task' | 'steps';
+  txt: string;
+  id?: string;
+  at: number;
+}
+
+export interface Wins {
+  items: WinItem[];
+  steps: number;
+  starts: number;
+  tasks: number;
+}
+
+export function winsData(tasks: Task[], now: number = Date.now()): Wins {
+  const k = dayKey(now);
+  const items: WinItem[] = [];
+  let steps = 0;
+  let starts = 0;
+  for (const t of tasks) {
+    if (t.done && t.doneAt && dayKey(t.doneAt) === k) items.push({ kind: 'task', txt: t.title, id: t.id, at: t.doneAt });
+    const sd = t.steps.filter((s) => s.done && s.at && dayKey(s.at) === k);
+    steps += sd.length;
+    if (sd.length && !t.done)
+      items.push({ kind: 'steps', txt: `${sd.length} ${sd.length === 1 ? 'stone' : 'stones'} on “${t.title}”`, at: Math.max(...sd.map((s) => s.at)) });
+    starts += (t.starts ?? []).filter((x) => dayKey(x) === k).length;
+  }
+  items.sort((a, b) => a.at - b.at);
+  return { items, steps, starts, tasks: items.filter((i) => i.kind === 'task').length };
+}
+
+export function winsText(w: Wins): string {
+  return [
+    'My tiny wins today (made with Unstuck):',
+    ...w.items.map((i) => `• ${i.kind === 'task' ? `Finished: ${i.txt}` : i.txt}`),
+    w.starts ? `• Started the five-minute sun ${w.starts} ${w.starts === 1 ? 'time' : 'times'}` : '',
+    w.items.length || w.starts ? '' : '• Showed up. That counts.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/* ---------------- resume card ---------------- */
+
+export function resumeCandidate(tasks: Task[]): Task | null {
+  return tasks.filter((t) => !t.done && t.steps.some((s) => s.done) && t.steps.some((s) => !s.done)).sort((a, b) => b.touched - a.touched)[0] ?? null;
+}
+
+export function whenLabel(t: number, now: number = Date.now()): string {
+  const k = dayKey(t);
+  if (k === dayKey(now)) return 'Earlier today';
+  if (k === dayKey(now - DAY)) return 'Yesterday';
+  if (now - t < 6 * DAY) return `On ${new Date(t).toLocaleDateString(undefined, { weekday: 'long' })}`;
+  return 'Last time';
+}

@@ -1,0 +1,32 @@
+{
+  "name": "unstuck",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Unstuck: the task breaker for brains that freeze on big tasks. App (Capacitor) + backend (Cloudflare Workers).",
+  "workspaces": [
+    "shared",
+    "worker",
+    "app"
+  ],
+  "engines": {
+    "node": ">=24",
+    "npm": ">=11"
+  },
+  "scripts": {
+    "dev:api": "npm run dev -w worker",
+    "dev:app": "npm run dev -w app",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build -w app",
+    "check": "npm run typecheck && npm test && npm run build",
+    "format": "prettier --write \"**/*.{ts,mjs,json,css,html,md}\"",
+    "format:check": "prettier --check \"**/*.{ts,mjs,json,css,html,md}\""
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261210.1": true
+  },
+  "devDependencies": {
+    "prettier": "~3.10.3"
+  }
+}

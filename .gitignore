@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+*.log
+.DS_Store
+coverage/
+app/ios/App/Pods/
+app/android/.gradle/
+app/android/app/build/
+app/android/build/
+.env
+.env.*
+!.env.example

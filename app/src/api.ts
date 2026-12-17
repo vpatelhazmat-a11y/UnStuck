@@ -1,0 +1,251 @@
+import {
+  normalizeSort,
+  normalizeSteps,
+  type AiResponse,
+  type ApiErrorBody,
+  type BreakdownRequest,
+  type ConfigResponse,
+  type ErrorCode,
+  type MeResponse,
+  type QuotaInfo,
+  type SortRequest,
+  type SortResult,
+  type SplitRequest,
+  type StepsResult,
+  type TokenResponse,
+} from '@unstuck/shared';
+import * as store from './storage';
+
+/**
+ * The only door to the Unstuck backend. Every failure becomes an ApiError
+ * with a plain `kind`, so the UI can always fall back to on-device features
+ * instead of showing an error page.
+ */
+
+export type FailKind =
+  /** No connection, or the request timed out. */
+  | 'offline'
+  /** Today's AI allowance is used up. */
+  | 'quota'
+  /** Too many requests in a short time. */
+  | 'rate'
+  /** AI is switched off or its providers are down. */
+  | 'unavailable'
+  /** This build has no backend, or the server will not register this device. */
+  | 'off'
+  /** Anything else. */
+  | 'error';
+
+export class ApiError extends Error {
+  constructor(
+    public readonly kind: FailKind,
+    message: string,
+    public readonly resetAt: number | null = null,
+    public readonly code: ErrorCode | null = null,
+  ) {
+    super(message);
+  }
+}
+
+const AI_TIMEOUT_MS = 25_000;
+const OTHER_TIMEOUT_MS = 8_000;
+
+export interface ApiOptions {
+  baseUrl: string;
+  appVersion: string;
+  platform: 'ios' | 'android' | 'web';
+  fetch?: typeof fetch;
+  now?: () => number;
+}
+
+interface StoredToken {
+  token: string;
+  expiresAt: number;
+}
+
+export function newDeviceId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return `d_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function kindFor(code: ErrorCode | null, status: number): FailKind {
+  switch (code) {
+    case 'quota_exceeded':
+      return 'quota';
+    case 'rate_limited':
+      return 'rate';
+    case 'ai_disabled':
+    case 'ai_unavailable':
+      return 'unavailable';
+    case 'attestation_required':
+      return 'off';
+    default:
+      return status >= 500 ? 'unavailable' : 'error';
+  }
+}
+
+export class Api {
+  private readonly base: string;
+  private readonly f: typeof fetch;
+  private readonly now: () => number;
+  private tokenPromise: Promise<string> | null = null;
+  /** Set when the server refuses this device; stops retrying until restart. */
+  private refused = false;
+  quota: QuotaInfo | null;
+
+  constructor(private readonly opts: ApiOptions) {
+    this.base = opts.baseUrl.replace(/\/+$/, '');
+    this.f = opts.fetch ?? fetch.bind(globalThis);
+    this.now = opts.now ?? Date.now;
+    this.quota = store.get<QuotaInfo | null>('quota', null);
+  }
+
+  /** False when this build has no server or the server refused the device. */
+  get enabled(): boolean {
+    return Boolean(this.base) && !this.refused;
+  }
+
+  get deviceId(): string {
+    let id = store.get<string | null>('device', null);
+    if (!id || !/^[A-Za-z0-9_-]{8,64}$/.test(id)) {
+      id = newDeviceId();
+      store.set('device', id, true);
+    }
+    return id;
+  }
+
+  /* ---------------- transport ---------------- */
+
+  private async raw(method: string, path: string, body: unknown, token: string | null, timeoutMs: number): Promise<{ status: number; data: unknown }> {
+    if (!this.base) throw new ApiError('off', 'No server configured.');
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new ApiError('offline', 'You’re offline.');
+    let res: Response;
+    try {
+      res = await this.f(`${this.base}${path}`, {
+        method,
+        headers: {
+          ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+        },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch {
+      throw new ApiError('offline', 'Couldn’t reach Pip’s server.');
+    }
+    let data: unknown = null;
+    try {
+      data = await res.json();
+    } catch {
+      /* non-JSON error page from a proxy; handled by status below */
+    }
+    return { status: res.status, data };
+  }
+
+  private fail(status: number, data: unknown): ApiError {
+    const err = (data as ApiErrorBody | null)?.error;
+    const code = err?.code ?? null;
+    const kind = kindFor(code, status);
+    if (kind === 'quota' && err?.resetAt !== undefined) this.setQuota({ limit: this.quota?.limit ?? 0, remaining: 0, resetAt: err.resetAt ?? null });
+    return new ApiError(kind, err?.message ?? `Request failed (${status}).`, err?.resetAt ?? null, code);
+  }
+
+  private setQuota(q: QuotaInfo): void {
+    this.quota = q;
+    store.set('quota', q);
+  }
+
+  /* ---------------- device token ---------------- */
+
+  private async register(): Promise<StoredToken> {
+    const r = await this.raw(
+      'POST',
+      '/v1/device/register',
+      { deviceId: this.deviceId, platform: this.opts.platform, appVersion: this.opts.appVersion },
+      null,
+      OTHER_TIMEOUT_MS,
+    );
+    if (r.status !== 200) {
+      const e = this.fail(r.status, r.data);
+      if (e.kind === 'off') this.refused = true;
+      throw e;
+    }
+    return r.data as TokenResponse;
+  }
+
+  private async refresh(old: string): Promise<StoredToken | null> {
+    const r = await this.raw('POST', '/v1/device/refresh', undefined, old, OTHER_TIMEOUT_MS);
+    if (r.status === 200) return r.data as TokenResponse;
+    if (r.status === 401) return null;
+    throw this.fail(r.status, r.data);
+  }
+
+  /** A valid token, refreshing or registering as needed. Concurrent callers share one attempt. */
+  private token(forceNew = false): Promise<string> {
+    if (this.tokenPromise) return this.tokenPromise;
+    this.tokenPromise = (async () => {
+      const saved = store.get<StoredToken | null>('token', null);
+      if (!forceNew && saved && saved.expiresAt - 5 * 60_000 > this.now()) return saved.token;
+      let next: StoredToken | null = saved ? await this.refresh(saved.token) : null;
+      if (!next) next = await this.register();
+      store.set('token', next, true);
+      return next.token;
+    })().finally(() => {
+      this.tokenPromise = null;
+    });
+    return this.tokenPromise;
+  }
+
+  /** An authenticated call. A 401 gets one fresh token and one retry. */
+  private async authed<T>(method: string, path: string, body: unknown, timeoutMs: number): Promise<T> {
+    if (!this.enabled) throw new ApiError('off', 'Pip’s AI isn’t available in this version.');
+    let r = await this.raw(method, path, body, await this.token(), timeoutMs);
+    if (r.status === 401) r = await this.raw(method, path, body, await this.token(true), timeoutMs);
+    if (r.status !== 200) throw this.fail(r.status, r.data);
+    return r.data as T;
+  }
+
+  /* ---------------- endpoints ---------------- */
+
+  async config(): Promise<ConfigResponse | null> {
+    if (!this.base) return null;
+    try {
+      const r = await this.raw('GET', '/v1/config', undefined, null, OTHER_TIMEOUT_MS);
+      return r.status === 200 ? (r.data as ConfigResponse) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async me(): Promise<MeResponse> {
+    const r = await this.authed<MeResponse>('GET', '/v1/me', undefined, OTHER_TIMEOUT_MS);
+    this.setQuota(r.quota);
+    return r;
+  }
+
+  async deleteMe(): Promise<void> {
+    await this.authed('DELETE', '/v1/me', undefined, OTHER_TIMEOUT_MS);
+    store.remove('quota');
+  }
+
+  private async ai<T>(path: string, body: unknown, normalize: (raw: unknown) => T | null): Promise<T> {
+    const r = await this.authed<AiResponse<unknown>>('POST', path, body, AI_TIMEOUT_MS);
+    if (r.quota) this.setQuota(r.quota);
+    // Trust nothing: the same checks the server ran, run again before anything is shown.
+    const result = normalize(r.result);
+    if (result === null) throw new ApiError('unavailable', 'Pip got a jumbled answer.');
+    return result;
+  }
+
+  sort(req: SortRequest): Promise<SortResult> {
+    return this.ai('/v1/ai/sort', req, normalizeSort);
+  }
+
+  breakdown(req: BreakdownRequest): Promise<StepsResult> {
+    return this.ai('/v1/ai/breakdown', req, (raw) => normalizeSteps(raw));
+  }
+
+  split(req: SplitRequest): Promise<StepsResult> {
+    return this.ai('/v1/ai/split', req, (raw) => normalizeSteps(raw, 5));
+  }
+}

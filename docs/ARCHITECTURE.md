@@ -1,0 +1,53 @@
+# Architecture
+
+## The one rule: the phone never needs the server
+
+Everything the person relies on (their piles, stones, timer, wins, body double) runs on the phone and is stored on the phone. The server adds AI help, Pro features and sync. If the server, Cloudflare or Anthropic is down, the app keeps working and says so in one line.
+
+## Layers
+
+```
+Phone (Capacitor app)
+  ├─ On-device storage (Capacitor Preferences)
+  ├─ Offline sorter + starter library (app/src/offline.ts)
+  └─ Api client (app/src/api.ts): device token, timeouts, one retry, plain error kinds
+        │ HTTPS, JSON, max 16 KB per AI request
+        ▼
+Cloudflare Worker (worker/src/index.ts)
+  ├─ Burst limit per device (Workers Rate Limiting, 10 AI calls/min)
+  ├─ UserVault Durable Object per device: rolling 24 h quota, Pro status, synced rows
+  ├─ D1: remote switches (flags) and RevenueCat event log
+  └─ AI runner (worker/src/ai/run.ts)
+        ├─ Claude Haiku 5.5 (primary): cached system prompt, effort low, thinking off, JSON schema
+        ├─ Circuit breaker: skips the primary for 60 s after repeated failures
+        └─ Amazon Bedrock (optional fallback, same model)
+```
+
+## An AI request, step by step
+
+1. The app sends `POST /v1/ai/breakdown` with its device token.
+2. The Worker checks the token signature and expiry, then the remote AI switch.
+3. The per-device burst limiter allows at most 10 AI calls a minute.
+4. The body is read with a hard 16 KB cap and validated by the shared validators.
+5. The user's UserVault reserves one action from the rolling 24-hour allowance (5 free, 60 Pro). Durable Objects handle one call at a time per user, so a burst of parallel requests cannot overspend (tested).
+6. Claude is called. Failures worth retrying get one retry with jitter, then the fallback.
+7. The answer is validated again (`normalizeSort` / `normalizeSteps`): unknown fields dropped, lengths capped, piles and energy forced into allowed values.
+8. If anything fails, the reserved action is given back. Users are never charged for errors.
+9. The app validates the answer a second time and renders it with escaping, never as HTML.
+
+## Why these choices
+
+- **Workers bill CPU time, not waiting time.** A 3-second wait for Claude costs a few milliseconds of CPU.
+- **One Durable Object per user** means no shared database on the hot path. D1 is single-threaded per database, so it only holds low-traffic global tables.
+- **Quota lives in the Durable Object**, not the rate limiter: Cloudflare's rate limiter counts per location and approximately.
+- **Prompt caching** needs one identical system prompt above 512 tokens; the prompt is shared by all three AI actions and a test keeps it above that size.
+- **No thinking, low effort**: thinking tokens are billed as output. Sorting and writing short steps do not need it.
+- **Body-double lines are local**: they would be the most frequent AI call and add the least.
+
+## Sync design (server built, app side next stage)
+
+Each row (task, step, win, preference) is a set of fields. Each field carries a hybrid logical clock. For every field the newer clock wins; ties keep the existing value, so resending is harmless. Deletes are tombstones. The server returns rows changed since the client's last sequence number, 500 at a time.
+
+## Cost at a glance
+
+From the research plan (Claude Haiku 5.5 at about $0.00032 per action): about $40/month at 1,000 active users, about $585 at 100,000 and about $4,700 at 1 million, all-in. AI is about 60% of that. Cloudflare stays under $60/month even at 1 million users.

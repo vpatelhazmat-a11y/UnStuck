@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { buddyLine, newId, pickTask, resumeCandidate, reviveTasks, sampleTasks, whenLabel, winsData, winsText, type Task } from '../src/model';
+
+const task = (over: Partial<Task> = {}): Task => ({
+  id: newId(),
+  title: 'T',
+  bucket: 'soon',
+  energy: 'medium',
+  minutes: null,
+  steps: [],
+  spice: 3,
+  mode: '',
+  done: false,
+  created: 0,
+  touched: 0,
+  ...over,
+});
+
+describe('ids', () => {
+  it('are unique and valid sync row ids', () => {
+    const ids = new Set(Array.from({ length: 2000 }, newId));
+    expect(ids.size).toBe(2000);
+    for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+  });
+});
+
+describe('reviveTasks', () => {
+  it('keeps good tasks and repairs or drops bad ones', () => {
+    const out = reviveTasks([
+      { id: 'a1', title: 'Good', bucket: 'now', energy: 'high', steps: [{ t: 'x', done: true, at: 5 }, { nope: 1 }], spice: 9, mode: 'hacking', touched: 3 },
+      { id: 'a2' },
+      'junk',
+      { id: 'a3', title: 'Fixed', bucket: 'later', energy: 'max' },
+    ]);
+    expect(out.map((t) => t.title)).toEqual(['Good', 'Fixed']);
+    expect(out[0]).toMatchObject({ bucket: 'now', energy: 'high', spice: 3, mode: '', steps: [{ t: 'x', done: true, at: 5 }] });
+    expect(out[1]).toMatchObject({ bucket: 'soon', energy: 'medium', steps: [] });
+    expect(reviveTasks(null)).toEqual([]);
+    expect(reviveTasks({})).toEqual([]);
+  });
+  it('round-trips the sample tasks', () => {
+    const s = sampleTasks();
+    expect(reviveTasks(JSON.parse(JSON.stringify(s)))).toEqual(s);
+  });
+});
+
+describe('pick for me', () => {
+  it('prefers urgent, energy-matched, in-progress tasks', () => {
+    const tasks = [
+      task({ title: 'heavy someday', bucket: 'someday', energy: 'high' }),
+      task({ title: 'light now', bucket: 'now', energy: 'low', minutes: 5 }),
+      task({ title: 'done', bucket: 'now', energy: 'low', done: true }),
+    ];
+    expect(pickTask(tasks, 'low', () => 0)?.title).toBe('light now');
+    expect(pickTask([task({ done: true })], 'low')).toBeNull();
+  });
+});
+
+describe('wins', () => {
+  it('counts today only', () => {
+    const now = new Date(2026, 5, 10, 15).getTime();
+    const tasks = [
+      task({ title: 'A', done: true, doneAt: now - 3600e3 }),
+      task({
+        title: 'B',
+        steps: [
+          { t: 's', done: true, at: now - 60e3 },
+          { t: 's2', done: true, at: now - 3 * 864e5 },
+        ],
+        starts: [now - 1000, now - 5 * 864e5],
+      }),
+    ];
+    const w = winsData(tasks, now);
+    expect(w).toMatchObject({ tasks: 1, steps: 1, starts: 1 });
+    expect(winsText(w)).toContain('Finished: A');
+    expect(winsText(winsData([], now))).toContain('Showed up');
+  });
+});
+
+describe('resume and labels', () => {
+  it('finds the most recent half-done task', () => {
+    const a = task({
+      title: 'old',
+      touched: 1,
+      steps: [
+        { t: 'a', done: true, at: 1 },
+        { t: 'b', done: false, at: 0 },
+      ],
+    });
+    const b = task({
+      title: 'new',
+      touched: 2,
+      steps: [
+        { t: 'a', done: true, at: 1 },
+        { t: 'b', done: false, at: 0 },
+      ],
+    });
+    expect(resumeCandidate([a, b, task()])?.title).toBe('new');
+    const now = new Date(2026, 5, 10, 15).getTime();
+    expect(whenLabel(now - 3600e3, now)).toBe('Earlier today');
+    expect(whenLabel(now - 864e5, now)).toBe('Yesterday');
+    expect(whenLabel(now - 30 * 864e5, now)).toBe('Last time');
+  });
+  it('buddy lines fill in the step and never leave a placeholder', () => {
+    for (let n = 0; n < 40; n++) {
+      expect(buddyLine(n, 'Open laptop')).not.toContain('{step}');
+      expect(buddyLine(n, null)).not.toContain('{step}');
+    }
+  });
+});

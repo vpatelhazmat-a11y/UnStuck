@@ -1,0 +1,34 @@
+# Security and privacy
+
+## Built in this stage
+
+| Area | What is in place | Where |
+| --- | --- | --- |
+| API key | Lives only in Cloudflare secrets. The app never talks to Anthropic. | `worker/src/ai/providers.ts` |
+| Device identity | Signed 24-hour device tokens (HMAC-SHA256), refreshable for 30 days. Forged, tampered and expired tokens are refused (tested). | `worker/src/token.ts` |
+| New devices in production | Refused until App Attest / Play Integrity verification exists, so nobody can farm free AI calls. | `worker/src/index.ts` (`register`) |
+| Spend | Rolling 24 h quota per device in its Durable Object (burst-safe, tested); 10 AI calls/min per device; failed calls refunded; spend limits at Anthropic and Cloudflare (SETUP.md). | `worker/src/vault.ts` |
+| Input | JSON only, size caps before parsing (16 KB AI, 512 KB sync), strict validators shared with the app. | `worker/src/http.ts`, `shared/src/index.ts` |
+| Prompt injection | User text sits inside tags the user cannot close; the model has no tools, URLs or secrets; output must match a JSON schema and is re-validated on both sides. | `worker/src/ai/prompts.ts` |
+| Rendering | All user and AI text is escaped before display; a test checks that markup in a step shows as text. Strict Content-Security-Policy: own scripts only, network only to the API. | `app/src/dom.ts`, `app/vite.config.ts` |
+| Logging | One line per request: route, status, time, provider, token counts, a 6-character device prefix. Never task text, never error messages that might echo it. | `worker/src/index.ts` |
+| Crisis content | The model returns a `concern` flag; the app shows a calm card with 988 and findahelpline.com. Nothing about it is logged or stored. | `app/index.html` (`#careOv`) |
+| Purchases | Pro is decided on the server from RevenueCat webhooks (shared secret, compared in constant time), deduplicated, ordered by event time, optionally confirmed with RevenueCat's API. | `worker/src/revenuecat.ts` |
+| Deletion | `DELETE /v1/me` erases synced rows, usage history and device details; purchase state is kept so a payer keeps what they bought. | `worker/src/vault.ts` (`wipe`) |
+| iOS privacy | `PrivacyInfo.xcprivacy` declares UserDefaults use (reason CA92.1) and user content sent for app functionality, not linked, no tracking. Export compliance answered in Info.plist. | `app/ios/App/App/` |
+| Supply chain | Dependabot for npm and Actions; install scripts allowed only for esbuild and workerd (npm 11 `allowScripts`). | `.github/dependabot.yml`, `package.json` |
+
+## Next stage
+
+- App Attest and Play Integrity verification, then switch production device registration on.
+- Device token in the Keychain / Keystore instead of Preferences.
+- Encrypted backups (AES-GCM on the device) before Pro sync goes live.
+- In-app account deletion button wired to `DELETE /v1/me` and RevenueCat.
+- Privacy policy naming Cloudflare, Anthropic, Amazon (fallback) and RevenueCat; App Store privacy label and Google data-safety form to match.
+
+## Your checklist (accounts)
+
+- [ ] Two-factor authentication on Cloudflare, Anthropic, AWS, Apple, Google, RevenueCat and GitHub.
+- [ ] Separate Anthropic workspaces and keys for staging and production, each with a spend limit.
+- [ ] Rotate `TOKEN_SECRET` only with a plan: it signs every device out. Devices re-register on their own on staging; on production that works only after attestation ships.
+- [ ] Rotate the Anthropic key every 90 days and immediately after any leak.
