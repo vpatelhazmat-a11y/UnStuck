@@ -339,3 +339,11 @@ html.dark .carelist a{color:#9fb0ff}
 html.dark :focus-visible{outline-color:#8d9cff}
 html.dark #fTitle:focus-visible{outline-color:#8d9cff}
 html.dark #spiceName{color:#9fb0ff}
+
+/* phones in portrait: give step text the full row, buttons go underneath */
+@media(max-width:440px){
+#fSteps li{flex-wrap:wrap;gap:2px 10px}
+#fSteps .st{flex:1 1 calc(100% - 52px)}
+#fSteps .st+.mini{margin-left:auto}
+#fSteps .mini{min-height:32px}
+}
