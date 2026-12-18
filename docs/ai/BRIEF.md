@@ -1,0 +1,91 @@
+# Unstuck: the full brief
+
+Everything an assistant needs to understand the app before touching it. Keep this file true: if you change something it describes, change it here in the same pull request.
+
+_Last updated: 2026-12-18 by Claude._
+
+## 1. The product in one paragraph
+
+Unstuck is an iPhone and Android app for people whose brain freezes when a task feels big: many have ADHD or executive-function struggles, are tired, or are already behind. You dump everything on your mind into a notepad; Unstuck sorts it into three piles (Now, Soon, Someday), breaks any task into tiny "stepping stones", and walks you across one stone at a time with a five-minute "sun" timer. Pip, a small green frog, is the guide. Tagline: **the ADHD task-breaker that remembers.** It works offline, needs no account, and never shames.
+
+## 2. Who it is for, and what we learned
+
+- Adults with ADHD or similar, students, people burnt out or behind on admin.
+- They already use free tools like Goblin Tools (loved for "magic to-do" breakdowns and no account) but then copy steps into Todoist or TickTick, because Goblin Tools forgets. Unstuck keeps the plan.
+- Paid planners (Tiimo, Saner) prove people pay monthly for help, but feel heavy. Unstuck stays light.
+- The AI-to-do field is crowded; polish, warmth and tone decide who wins. Hence Pip and the storybook river look.
+
+## 3. Features
+
+**The core loop**
+- **Brain dump**: one thought per line or comma; AI (or offline rules) turns it into tasks with a pile, energy level and time estimate.
+- **Piles**: Now (at most 3), Soon, Someday. Energy filter (low, some, high). "Pick for me" chooses a task that fits your energy.
+- **Stepping stones**: AI breaks a task into steps. **Step size** slider 1–5 (3–4 big chunks up to 12–16 tiny steps). **"It's for"** modes: studying, cleaning, work, admin, creative. **"Smaller"** splits one step into smaller ones.
+- **The river**: Pip hops across stones as you tick steps. Finishing a task drops a pebble in the **Tiny wins** jar.
+- **Five-minute sun timer**: start, pause, +5, reset. "Keep going or stop: both count."
+- **Pip keeps me company**: body-double check-ins every 5, 10, 15 or 25 minutes.
+
+**Works without the internet or AI**: rule-based sorting, 26 hand-written starter breakdowns, local check-ins. When AI is down, over quota or offline, the app says so in one line and carries on.
+
+**Safety**: if the AI flags someone may be in crisis, the app shows a calm safety card (988 in the US, findahelpline.com elsewhere) and never turns self-harm into a task.
+
+**Stage 3 additions**
+- **Backup and sync (Pro)**: encrypted on the phone with a key from a 28-character recovery code only the user holds; the server cannot read it. Restore on any phone with the code. A phone without Pro can still restore, but not upload.
+- **Settings sheet**: backup, timer alerts, delete my data, privacy and terms links, version.
+- **Timer alerts**: a notification when five minutes are up, even with the app closed. The timer survives the app being closed.
+- **Trial reminder**: a notification 2 days before a free trial turns paid.
+- **Delete my data**: tasks, backup (everywhere), server usage counts, settings. Keeps the purchase.
+- **In progress**: Lock Screen timer (iPhone Live Activity / Android ongoing notification) and Home Screen widgets.
+
+**Look and feel**: bold modern storybook: cobalt, lemon, tomato and mint panels; fonts Gabarito (display) and Atkinson Hyperlegible (text), bundled, no Google Fonts. Light and dark themes. Sounds and haptics, both optional. Reduced-motion respected.
+
+## 4. Free and Pro
+
+| | Free | Pro |
+| --- | --- | --- |
+| Brain dump, piles, steps, timer, wins, offline | Yes | Yes |
+| AI helps per day | 5 | 60 |
+| Step size and "It's for" modes | Default only | All |
+| "Smaller" | No | Yes |
+| Backup and sync | Restore only | Yes |
+
+**Prices**: Yearly **$34.99** with a **7-day free trial** (launch offer **$24.99** for the first year), Monthly **$4.99**, Lifetime **$79.99**. Prices on screen always come from the store. Entitlement name in RevenueCat: `pro`.
+
+## 5. Tech setup
+
+**Monorepo** (npm workspaces): `shared`, `worker`, `app`. Node 24, npm 11, TypeScript ~6.0, Vitest ~4.1, Prettier (printWidth 160, single quotes).
+
+**App** (`app/`)
+- Capacitor 9.2 + Vite 8 + plain TypeScript (no framework). UI in `src/app.ts`, styles in `src/styles.css`, markup in `index.html`. Strict Content-Security-Policy injected at build.
+- iOS uses Swift Package Manager (no CocoaPods); Android compileSdk 37, Gradle 9.8.
+- Plugins: App, Haptics, Preferences, SplashScreen, StatusBar, LocalNotifications, `@capgo/capacitor-app-attest` (device checks), `@revenuecat/purchases-capacitor` (purchases), `capacitor-live-activity` (Lock Screen timer), `capacitor-secure-storage-plugin` (Keychain/Keystore for the backup secret).
+- Key modules: `api.ts` (server client, retries, device checks), `storage.ts`, `model.ts`, `offline.ts`, `purchases.ts` (RevenueCat, plus a fake store for browser tests), `backup.ts` and `sync.ts` (encryption and sync), `notify.ts`, `native.ts` (widgets and Live Activity bridge).
+- Bundle id / package: `app.unstuck.tasks`. Deep links: `unstuck://task/<id>`, `unstuck://timer`, `unstuck://add`.
+
+**Backend** (`worker/`), on Cloudflare Workers
+- One **UserVault** Durable Object (SQLite) per device: AI quota, Pro status, device-check binding.
+- One **BackupSpace** Durable Object per backup: encrypted rows, per-field last-writer-wins by hybrid logical clock. Idle backups delete themselves after 400 days.
+- **D1** for global switches (`ai_enabled`, `sync_enabled`, banner, minimum app version) and RevenueCat event ids.
+- **AI**: Claude Haiku 5.5, structured JSON output, low effort, no extended thinking, one cached system prompt; circuit breaker; optional Amazon Bedrock fallback; a mock provider for tests.
+- **Device checks**: Apple App Attest and Google Play Integrity, verified on the server. Production requires them.
+- **Tokens**: HMAC device tokens, 24 hours, refreshable for 30 days.
+- **Purchases**: RevenueCat webhook plus a REST lookup on Restore.
+- Routes: `/v1/health`, `/v1/config`, `/v1/device/challenge|register|refresh`, `/v1/me` (GET, DELETE), `/v1/me/purchases`, `/v1/ai/sort|breakdown|split`, `/v1/sync`, `/v1/sync/delete`, `/v1/webhooks/revenuecat`.
+- Environments: `staging` (device checks optional) and production (required). See `worker/wrangler.jsonc`.
+
+**Testing**: `npm run check` runs typecheck, about 155 unit tests and a production build. Browser end-to-end checks (Playwright: paywall, two-phone sync, accessibility with axe-core in both themes, phone sizes) were run during development; they are not in the repo yet. GitHub Actions (`.github/workflows/ci.yml`) runs the checks and builds the Android and iPhone apps.
+
+**Docs**: `docs/SETUP.md` (accounts, keys, deploy), `docs/ARCHITECTURE.md`, `docs/RUNBOOK.md` (what to do when things break), `docs/SECURITY.md`, `docs/PIP.md`.
+
+## 6. What only the owner can do
+
+Create the Apple Developer, Google Play, Cloudflare, Anthropic, RevenueCat and Google Cloud accounts; add API keys as secrets; set up products and the `pro` entitlement; host the privacy policy and terms; test on real phones. `docs/SETUP.md` walks through each.
+
+## 7. Principles
+
+1. Never shame. Stopping counts.
+2. The next tiny step, not the whole plan.
+3. Works offline, works without AI, works without an account.
+4. Private by default: what users type is not stored; backups are end-to-end encrypted.
+5. Cheap to run per user, and nothing breaks when users pile in.
+6. Polished enough to feel human-made: every element designed, every state handled.

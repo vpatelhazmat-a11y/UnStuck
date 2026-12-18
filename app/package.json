@@ -29,7 +29,7 @@
     "@revenuecat/purchases-capacitor": "~15.4.0",
     "@unstuck/shared": "*",
     "capacitor-live-activity": "~9.0.0",
-    "capacitor-secure-storage-plugin": "^0.15.0"
+    "capacitor-secure-storage-plugin": "~0.15.0"
   },
   "devDependencies": {
     "@capacitor/android": "~9.2.0",

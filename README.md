@@ -11,6 +11,9 @@ This repository holds the whole product:
 | `shared/` | The contract both sides use: limits, types and the validators that clean every AI answer.                         |
 | `docs/`   | Setup, architecture, runbook and security notes.                                                                   |
 
+
+> **AI assistants (Claude, Gemini):** start with [`AGENTS.md`](AGENTS.md). The full product and tech brief is in [`docs/ai/BRIEF.md`](docs/ai/BRIEF.md); Pip's character guide is [`docs/PIP.md`](docs/PIP.md).
+
 ## Quick start (about 5 minutes, no accounts needed)
 
 You need **Node.js 24** (`nvm use` reads `.nvmrc`) and npm 11, which comes with it.
