@@ -184,7 +184,8 @@ html.dark .skel{background-image:linear-gradient(100deg,rgba(255,255,255,.06) 30
 .thead{display:flex;gap:12px;align-items:center}
 #fTitle{flex:1;font:800 26px/1.15 var(--disp);letter-spacing:-.025em;border:0;background:transparent;padding:6px 10px;margin:-6px -10px;border-radius:12px;width:100%}
 #fTitle:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
-#fTitle:focus{outline:0;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+#fTitle:focus{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+#fTitle:focus-visible{outline:3px solid var(--cobalt);outline-offset:2px}
 .fdone{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:99px;font:800 15px var(--disp);background:var(--mint);color:#08311a;transition:transform .18s}
 .fdone:hover{transform:translateY(-2px)}
 .frow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0 20px}
@@ -214,8 +215,7 @@ li.popped .ckm path{stroke-dasharray:20;animation:draw .35s .08s cubic-bezier(.6
 li.popped .chk{animation:boing .45s cubic-bezier(.3,1.6,.5,1)}
 @keyframes boing{40%{transform:scale(1.35) rotate(-8deg)}}
 .st{flex:1;overflow-wrap:anywhere;line-height:1.4;font-size:16.5px}
-.mini{flex:none;font:800 13px var(--disp);color:var(--mute);min-height:36px;padding:0 11px;border-radius:99px;opacity:.7;transition:opacity .15s,background-color .15s}
-#fSteps li:hover .mini,.mini:focus-visible{opacity:1}
+.mini{flex:none;font:800 13px var(--disp);color:var(--mute);min-height:36px;padding:0 11px;border-radius:99px;transition:background-color .15s,color .15s}
 .mini:hover{background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink)}
 li.done .mini.split{visibility:hidden}
 .nosteps{padding:18px!important;color:var(--mute);display:block!important}
@@ -334,3 +334,8 @@ a.btn{text-decoration:none}
 .carelist a{color:var(--cobalt);font-weight:700;text-underline-offset:3px}
 html.dark .carelist a{color:#9fb0ff}
 .quota{font:700 13px var(--disp);color:var(--mute)}
+
+/* dark-mode contrast: cobalt is too dark for text and focus rings on dark panels */
+html.dark :focus-visible{outline-color:#8d9cff}
+html.dark #fTitle:focus-visible{outline-color:#8d9cff}
+html.dark #spiceName{color:#9fb0ff}
