@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { QuotaInfo } from '@unstuck/shared';
+import type { Binding } from './attest';
 import type { Env } from './env';
 import { SYNC_LIMITS, mergeFields, type Change, type Fields, type Row, type SyncKind } from './sync';
 
@@ -56,6 +57,30 @@ export class UserVault extends DurableObject<Env> {
     if (!this.getMeta('first_seen')) this.setMeta('first_seen', String(now));
     this.setMeta('platform', platform);
     this.setMeta('app_version', appVersion);
+  }
+
+  /* ---------------- device check binding ---------------- */
+
+  getBinding(): Binding | null {
+    const raw = this.getMeta('binding');
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as Binding;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Save the result of a successful device check. For iOS assertions the
+   * counter must have risen since the last saved one; two refreshes racing
+   * with the same assertion cannot both win.
+   */
+  saveBinding(next: Binding): boolean {
+    const cur = this.getBinding();
+    if (cur && next.keyId && cur.keyId === next.keyId && next.counter !== 0 && next.counter <= cur.counter) return false;
+    this.setMeta('binding', JSON.stringify(next));
+    return true;
   }
 
   /* ---------------- Pro ---------------- */

@@ -93,11 +93,38 @@ export interface ConfigResponse {
   minAppVersion: string;
 }
 
+/**
+ * Proof that a request comes from the real app on a real device.
+ * iOS: `token` is an App Attest attestation (kind 'attestation') or assertion (kind 'assertion').
+ * Android: `token` is a Play Integrity token (always kind 'attestation').
+ * The device signs the string `unstuck|<purpose>|<deviceId>|<challenge>`.
+ */
+export interface DeviceProof {
+  kind: 'attestation' | 'assertion';
+  keyId: string;
+  token: string;
+  challenge: string;
+}
+
+/** The exact string a device signs for a device check. Server and app must agree byte for byte. */
+export function clientDataFor(purpose: 'register' | 'refresh', deviceId: string, challenge: string): string {
+  return `unstuck|${purpose}|${deviceId}|${challenge}`;
+}
+
 export interface RegisterRequest {
   deviceId: string;
   platform: 'ios' | 'android' | 'web';
   appVersion: string;
-  attestation?: string;
+  proof?: DeviceProof;
+}
+
+export interface RefreshRequest {
+  proof?: DeviceProof;
+}
+
+export interface ChallengeResponse {
+  challenge: string;
+  expiresAt: number;
 }
 
 export interface TokenResponse {
@@ -249,8 +276,19 @@ export function validateRegisterRequest(body: unknown): Valid<RegisterRequest> {
   const platform = body.platform;
   if (platform !== 'ios' && platform !== 'android' && platform !== 'web') return { ok: false, message: '`platform` is invalid.' };
   const appVersion = typeof body.appVersion === 'string' && /^\d{1,4}(\.\d{1,4}){0,3}$/.test(body.appVersion) ? body.appVersion : '0.0.0';
-  const attestation = typeof body.attestation === 'string' && body.attestation.length <= 16384 ? body.attestation : undefined;
-  return { ok: true, value: { deviceId: body.deviceId, platform, appVersion, ...(attestation ? { attestation } : {}) } };
+  if (body.proof === undefined) return { ok: true, value: { deviceId: body.deviceId, platform, appVersion } };
+  const proof = validateProof(body.proof);
+  if (!proof.ok) return proof;
+  return { ok: true, value: { deviceId: body.deviceId, platform, appVersion, proof: proof.value } };
+}
+
+export function validateProof(v: unknown): Valid<DeviceProof> {
+  if (!isObj(v)) return { ok: false, message: '`proof` must be an object.' };
+  if (v.kind !== 'attestation' && v.kind !== 'assertion') return { ok: false, message: '`proof.kind` is invalid.' };
+  if (typeof v.keyId !== 'string' || v.keyId.length > 256) return { ok: false, message: '`proof.keyId` is invalid.' };
+  if (typeof v.token !== 'string' || !v.token || v.token.length > 16384) return { ok: false, message: '`proof.token` is invalid.' };
+  if (typeof v.challenge !== 'string' || v.challenge.length > 256) return { ok: false, message: '`proof.challenge` is invalid.' };
+  return { ok: true, value: { kind: v.kind, keyId: v.keyId, token: v.token, challenge: v.challenge } };
 }
 
 /** Compare dotted versions. Returns -1, 0 or 1. Non-numeric parts count as 0. */

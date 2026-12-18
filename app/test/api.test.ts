@@ -115,3 +115,103 @@ describe('Api', () => {
     await expect(api.sort({ text: 'x' })).rejects.toMatchObject({ kind: 'off' });
   });
 });
+
+describe('device checks', () => {
+  const fakeCheck = (log: string[], opts: { ios?: boolean; failAttest?: boolean } = {}) => {
+    let kept: string | null = null;
+    return {
+      platform: (opts.ios ? 'ios' : 'android') as 'ios' | 'android',
+      available: async () => true,
+      attest: async (cd: string) => {
+        log.push(`attest ${cd.split('|').slice(0, 2).join('|')}`);
+        if (opts.failAttest) throw new Error('no app attest on this phone');
+        return { keyId: 'KEY', token: `att:${cd}` };
+      },
+      assert: async (cd: string) => {
+        if (!opts.ios || !kept) return null;
+        log.push(`assert ${cd.split('|').slice(0, 2).join('|')}`);
+        return { keyId: kept, token: `as:${cd}` };
+      },
+      keep: (k: string) => void (kept = k),
+      forget: () => void (kept = null),
+      get kept() {
+        return kept;
+      },
+    };
+  };
+
+  it('signs up with a proof bound to this device and the server challenge', async () => {
+    const log: string[] = [];
+    const dc = fakeCheck(log, { ios: true });
+    let sent: any = null;
+    const { f } = fakeFetch((path, init) => {
+      if (path === '/v1/device/challenge') return { status: 200, body: { challenge: 'c1.abc', expiresAt: Date.now() + 60_000 } };
+      if (path === '/v1/device/register') {
+        sent = JSON.parse(String(init.body));
+        return { status: 200, body: { token: 't', expiresAt: Date.now() + 864e5 } };
+      }
+      return { status: 200, body: { pro: false, quota } };
+    });
+    const api = new Api({ baseUrl: 'https://api.test', appVersion: '1.0.0', platform: 'ios', fetch: f, deviceCheck: dc });
+    await api.me();
+    expect(sent.proof).toMatchObject({ kind: 'attestation', keyId: 'KEY', challenge: 'c1.abc' });
+    expect(sent.proof.token).toBe(`att:unstuck|register|${sent.deviceId}|c1.abc`);
+    expect(dc.kept).toBe('KEY');
+  });
+
+  it('answers a refresh check with an iPhone assertion', async () => {
+    const log: string[] = [];
+    const dc = fakeCheck(log, { ios: true });
+    dc.keep('KEY');
+    mem.set('token', { token: 'old', expiresAt: Date.now() - 1 });
+    const { f, calls } = fakeFetch((path, init) => {
+      if (path === '/v1/device/challenge') return { status: 200, body: { challenge: 'c1.r', expiresAt: Date.now() + 60_000 } };
+      if (path === '/v1/device/refresh') {
+        const body = init.body ? JSON.parse(String(init.body)) : null;
+        return body?.proof
+          ? { status: 200, body: { token: 'new', expiresAt: Date.now() + 864e5 } }
+          : { status: 403, body: { error: { code: 'attestation_required', message: 'x' } } };
+      }
+      return { status: 200, body: { pro: false, quota } };
+    });
+    const api = new Api({ baseUrl: 'https://api.test', appVersion: '1.0.0', platform: 'ios', fetch: f, deviceCheck: dc });
+    await api.me();
+    expect(log).toEqual(['assert unstuck|refresh']);
+    expect(calls.map((c) => c.path)).toEqual(['/v1/device/refresh', '/v1/device/challenge', '/v1/device/refresh', '/v1/me']);
+  });
+
+  it('falls back to a full sign-up when the saved key is refused', async () => {
+    const log: string[] = [];
+    const dc = fakeCheck(log, { ios: true });
+    dc.keep('STALE');
+    mem.set('token', { token: 'old', expiresAt: Date.now() - 1 });
+    const { f } = fakeFetch((path) => {
+      if (path === '/v1/device/challenge') return { status: 200, body: { challenge: 'c1.x', expiresAt: Date.now() + 60_000 } };
+      if (path === '/v1/device/refresh') return { status: 403, body: { error: { code: 'attestation_required', message: 'x' } } };
+      if (path === '/v1/device/register') return { status: 200, body: { token: 'fresh', expiresAt: Date.now() + 864e5 } };
+      return { status: 200, body: { pro: false, quota } };
+    });
+    const api = new Api({ baseUrl: 'https://api.test', appVersion: '1.0.0', platform: 'ios', fetch: f, deviceCheck: dc });
+    await api.me();
+    expect(log).toEqual(['assert unstuck|refresh', 'attest unstuck|register']);
+    expect(dc.kept).toBe('KEY');
+    expect((mem.get('token') as any).token).toBe('fresh');
+  });
+
+  it('still signs up without a proof when the phone cannot make one (the server decides)', async () => {
+    const log: string[] = [];
+    const dc = fakeCheck(log, { failAttest: true });
+    let sent: any = null;
+    const { f } = fakeFetch((path, init) => {
+      if (path === '/v1/device/challenge') return { status: 200, body: { challenge: 'c1.y', expiresAt: Date.now() + 60_000 } };
+      if (path === '/v1/device/register') {
+        sent = JSON.parse(String(init.body));
+        return { status: 200, body: { token: 't', expiresAt: Date.now() + 864e5 } };
+      }
+      return { status: 200, body: { pro: false, quota } };
+    });
+    const api = new Api({ baseUrl: 'https://api.test', appVersion: '1.0.0', platform: 'android', fetch: f, deviceCheck: dc });
+    await api.me();
+    expect(sent.proof).toBeUndefined();
+  });
+});

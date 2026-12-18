@@ -24,6 +24,7 @@
  <button class="ico" id="themeBtn" aria-pressed="false" aria-label="Dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path id="themeMoon" d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/><g id="themeSun" style="display:none"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg></button>
  <button class="btn soft" id="toDump"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Brain dump</span></button>
  <button class="btn soft" id="winsBtn" aria-label="Tiny wins jar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8M9 3v2.5C6.6 6.4 5.5 8.3 5.5 10.5V19a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-8.5c0-2.2-1.1-4.1-3.5-5V3"/><circle cx="10" cy="16.5" r="1.3" fill="currentColor"/><circle cx="14" cy="17" r="1.3" fill="currentColor"/><circle cx="12" cy="13.5" r="1.3" fill="currentColor"/></svg><span class="lbl">Tiny wins</span></button>
+ <button class="btn soft" id="proBtn" aria-label="Go Pro: get Unstuck Pro"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg><span class="lbl" id="proLbl">Go Pro</span></button>
  <button class="btn tom" id="pickBtn" aria-haspopup="true" aria-expanded="false">Pick for me</button>
  <div id="pickPop" class="pop" hidden>
   <p>How much energy have you got?</p>
@@ -81,8 +82,8 @@
    <form id="fAdd"><input id="fAddIn" placeholder="Add a stone yourself" aria-label="Add a step" maxlength="120"><button class="btn" type="submit">Add</button></form>
    <div class="breaker" id="breaker">
     <h3>Break it down</h3>
-    <div class="srow"><label for="fSpice">Step size</label><input type="range" id="fSpice" min="1" max="5" step="1" value="3"><svg id="peb" viewBox="0 0 132 30" aria-hidden="true"></svg><span id="spiceName"></span></div>
-    <div class="srow"><label for="fMode">It’s for</label><select class="sel" id="fMode"><option value="">Anything</option><option value="studying">Studying</option><option value="cleaning">Cleaning</option><option value="work">Work</option><option value="admin">Admin and errands</option><option value="creative">A creative project</option></select><button class="btn cob" id="fBreak">Break it down</button></div>
+    <div class="srow"><label for="fSpice">Step size <span class="prochip" hidden>Pro</span></label><input type="range" id="fSpice" min="1" max="5" step="1" value="3"><svg id="peb" viewBox="0 0 132 30" aria-hidden="true"></svg><span id="spiceName"></span></div>
+    <div class="srow"><label for="fMode">It’s for <span class="prochip" hidden>Pro</span></label><select class="sel" id="fMode"><option value="">Anything</option><option value="studying">Studying</option><option value="cleaning">Cleaning</option><option value="work">Work</option><option value="admin">Admin and errands</option><option value="creative">A creative project</option></select><button class="btn cob" id="fBreak">Break it down</button></div>
    </div>
   </div>
  </section>
@@ -119,6 +120,25 @@
   <ul class="wins" id="winsList"></ul>
   <div class="sheetbtns"><button class="btn tom" id="winsCopy">Copy to share</button><button class="btn line" id="winsClose">Close</button></div>
   <textarea id="copyBox" hidden readonly aria-label="Text to copy"></textarea>
+ </div>
+</div>
+<div class="ovl" id="proOv" hidden role="dialog" aria-modal="true" aria-labelledby="proH">
+ <div class="sheet pro">
+  <h2 id="proH">Unstuck Pro</h2>
+  <p class="sub" id="proWhy">More help from Pip on the hard days.</p>
+  <ul class="prolist">
+   <li><b>60 AI helps a day</b> instead of 5</li>
+   <li><b>All five step sizes</b>, from big chunks to tiny crumbs</li>
+   <li><b>“It’s for” modes</b> that shape steps for studying, cleaning, work, admin or creative projects</li>
+   <li><b>“Smaller”</b> on any stone, to split it into tinier ones</li>
+   <li><b>Every Pro feature we add</b>, included</li>
+  </ul>
+  <div class="plans" id="plans" role="radiogroup" aria-label="Choose a plan"></div>
+  <p class="pmsg" id="proMsg" role="status"></p>
+  <button class="btn tom wide" id="proBuy">Continue</button>
+  <p class="fine" id="proFine"></p>
+  <p class="prolinks"><button class="linkbtn" id="proRestore">Restore purchases</button><span aria-hidden="true">·</span><a id="proTerms" target="_blank" rel="noopener noreferrer">Terms of Use</a><span aria-hidden="true">·</span><a id="proPrivacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
+  <button class="btn line wide" id="proClose">Not now</button>
  </div>
 </div>
 <div class="ovl" id="careOv" hidden role="dialog" aria-modal="true" aria-labelledby="careH">

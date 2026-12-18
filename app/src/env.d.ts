@@ -3,6 +3,14 @@
 interface ImportMetaEnv {
   /** Base URL of the Unstuck API, e.g. https://unstuck-api.example.workers.dev. Empty = on-device only. */
   readonly VITE_API_URL?: string;
+  /** RevenueCat public SDK keys (safe to ship in the app). */
+  readonly VITE_RC_IOS_KEY?: string;
+  readonly VITE_RC_ANDROID_KEY?: string;
+  /** Public pages the paywall must link to (store rules). */
+  readonly VITE_TERMS_URL?: string;
+  readonly VITE_PRIVACY_URL?: string;
+  /** "1" = fake store for development and automated tests. Never set for store builds. */
+  readonly VITE_FAKE_STORE?: string;
 }
 
 interface ImportMeta {

@@ -11,7 +11,7 @@ describe('basics', () => {
       ok: true,
       environment: 'test',
       ai: { provider: 'mock', fallback: false },
-      ready: { tokenSecret: true, ai: true, purchasesWebhook: true, purchasesLookup: false, devices: 'open (testing)' },
+      ready: { tokenSecret: true, ai: true, purchasesWebhook: true, purchasesLookup: false, devices: 'off', iosChecks: false, androidChecks: false },
     });
     expect(JSON.stringify(r.body)).not.toContain(env.TOKEN_SECRET);
     expect(r.headers.get('cache-control')).toBe('no-store');

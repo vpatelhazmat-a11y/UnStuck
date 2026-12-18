@@ -35,6 +35,19 @@ Cloudflare Worker (worker/src/index.ts)
 8. If anything fails, the reserved action is given back. Users are never charged for errors.
 9. The app validates the answer a second time and renders it with escaping, never as HTML.
 
+## A new phone, step by step
+
+1. The app asks `GET /v1/device/challenge` for a signed, five-minute challenge.
+2. It signs `unstuck|register|<deviceId>|<challenge>` with the phone's hardware: App Attest on iPhone (a new key, attested by Apple), Play Integrity Standard on Android.
+3. `POST /v1/device/register` sends the proof. The server checks the challenge, then Apple's certificate chain and counters, or Google's decoded verdict, and stores the result in that device's Durable Object.
+4. The device gets a 24-hour token. Each refresh on iPhone carries a signed assertion with a higher counter than the last; Android re-checks every 7 days. A copied token on another device fails at the next refresh.
+
+If a check is refused, the app forgets its key, tries once more from scratch, and otherwise just keeps working offline.
+
+## Purchases
+
+RevenueCat handles the stores. The app shows the store's own prices and buys through RevenueCat with the device id as the user id; the server learns about it from RevenueCat's webhook (and asks RevenueCat directly on Restore). The app trusts its own copy of Pro only for unlocking screens; the AI limit is always decided on the server.
+
 ## Why these choices
 
 - **Workers bill CPU time, not waiting time.** A 3-second wait for Claude costs a few milliseconds of CPU.

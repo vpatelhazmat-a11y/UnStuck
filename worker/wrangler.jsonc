@@ -10,7 +10,7 @@
   "limits": { "cpu_ms": 1000 },
 
   "durable_objects": {
-    "bindings": [{ "name": "VAULT", "class_name": "UserVault" }]
+    "bindings": [{ "name": "VAULT", "class_name": "UserVault" }],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserVault"] }],
 
@@ -20,14 +20,14 @@
       "database_name": "unstuck",
       // Replace with the id printed by `wrangler d1 create unstuck`.
       "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "migrations"
-    }
+      "migrations_dir": "migrations",
+    },
   ],
 
   // Per-device burst limits (approximate, per Cloudflare location). The strict daily quota lives in UserVault.
   "ratelimits": [
     { "name": "AI_RL", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
-    { "name": "API_RL", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }
+    { "name": "API_RL", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } },
   ],
 
   "vars": {
@@ -38,20 +38,26 @@
     "ANTHROPIC_BASE_URL": "https://api.anthropic.com",
     "BEDROCK_REGION": "",
     "BEDROCK_MODEL": "global.anthropic.claude-haiku-5-5",
-    // "required" = refuse to register devices until App Attest / Play Integrity verification is set up.
+    // Production always requires App Attest (iOS) or Play Integrity (Android); set APPLE_TEAM_ID and the Google key first.
     "ATTESTATION_MODE": "required",
+    "APPLE_TEAM_ID": "",
+    "IOS_BUNDLE_ID": "app.unstuck.tasks",
+    "APP_ATTEST_ALLOW_DEV": "false",
+    "ANDROID_PACKAGE": "app.unstuck.tasks",
+    "ANDROID_CERT_SHA256": "",
+    "ANDROID_REATTEST_DAYS": "7",
     "FREE_DAILY_LIMIT": "5",
     "PRO_DAILY_LIMIT": "60",
     "MIN_APP_VERSION": "0.1.0",
     "RC_ENTITLEMENT": "pro",
-    "ALLOWED_ORIGINS": "capacitor://localhost,https://localhost,ionic://localhost"
+    "ALLOWED_ORIGINS": "capacitor://localhost,https://localhost,ionic://localhost",
   },
 
   "env": {
     "staging": {
       "name": "unstuck-api-staging",
       "durable_objects": {
-        "bindings": [{ "name": "VAULT", "class_name": "UserVault" }]
+        "bindings": [{ "name": "VAULT", "class_name": "UserVault" }],
       },
       "d1_databases": [
         {
@@ -59,12 +65,12 @@
           "database_name": "unstuck-staging",
           // Replace with the id printed by `wrangler d1 create unstuck-staging`.
           "database_id": "00000000-0000-0000-0000-000000000001",
-          "migrations_dir": "migrations"
-        }
+          "migrations_dir": "migrations",
+        },
       ],
       "ratelimits": [
         { "name": "AI_RL", "namespace_id": "2001", "simple": { "limit": 10, "period": 60 } },
-        { "name": "API_RL", "namespace_id": "2002", "simple": { "limit": 60, "period": 60 } }
+        { "name": "API_RL", "namespace_id": "2002", "simple": { "limit": 60, "period": 60 } },
       ],
       "vars": {
         "ENVIRONMENT": "staging",
@@ -74,14 +80,20 @@
         "ANTHROPIC_BASE_URL": "https://api.anthropic.com",
         "BEDROCK_REGION": "",
         "BEDROCK_MODEL": "global.anthropic.claude-haiku-5-5",
-        // Testers only. Quotas still apply; keep the Anthropic workspace spend limit low.
-        "ATTESTATION_MODE": "off",
+        // "optional": testers without a device check still get in; a proof that is sent must be valid.
+        "ATTESTATION_MODE": "optional",
+        "APPLE_TEAM_ID": "",
+        "IOS_BUNDLE_ID": "app.unstuck.tasks",
+        "APP_ATTEST_ALLOW_DEV": "true",
+        "ANDROID_PACKAGE": "app.unstuck.tasks",
+        "ANDROID_CERT_SHA256": "",
+        "ANDROID_REATTEST_DAYS": "7",
         "FREE_DAILY_LIMIT": "5",
         "PRO_DAILY_LIMIT": "60",
         "MIN_APP_VERSION": "0.1.0",
         "RC_ENTITLEMENT": "pro",
-        "ALLOWED_ORIGINS": "capacitor://localhost,https://localhost,ionic://localhost,http://localhost:5173,http://localhost:4173"
-      }
-    }
-  }
+        "ALLOWED_ORIGINS": "capacitor://localhost,https://localhost,ionic://localhost,http://localhost:5173,http://localhost:4173",
+      },
+    },
+  },
 }

@@ -15,8 +15,18 @@ export interface Env {
   ANTHROPIC_BASE_URL: string;
   BEDROCK_REGION: string;
   BEDROCK_MODEL: string;
-  /** required | off. `off` is refused in production. */
+  /** required | optional | off. Production always behaves as `required`. */
   ATTESTATION_MODE: string;
+  /** Apple developer Team ID, e.g. ABCDE12345. */
+  APPLE_TEAM_ID: string;
+  IOS_BUNDLE_ID: string;
+  /** "true" accepts App Attest keys from development builds run from Xcode. Never in production. */
+  APP_ATTEST_ALLOW_DEV: string;
+  ANDROID_PACKAGE: string;
+  /** Optional comma-separated base64url SHA-256 digests of the app signing certificate. */
+  ANDROID_CERT_SHA256: string;
+  /** Android devices re-prove themselves this often (Play Integrity has a daily quota). */
+  ANDROID_REATTEST_DAYS: string;
   FREE_DAILY_LIMIT: string;
   PRO_DAILY_LIMIT: string;
   MIN_APP_VERSION: string;
@@ -32,6 +42,8 @@ export interface Env {
   REVENUECAT_WEBHOOK_AUTH?: string;
   /** RevenueCat secret API key (v1). Lets the webhook confirm entitlements with RevenueCat. */
   REVENUECAT_API_KEY?: string;
+  /** Google Cloud service account key (JSON) with access to the Play Integrity API. */
+  GOOGLE_SERVICE_ACCOUNT_JSON?: string;
   AWS_ACCESS_KEY_ID?: string;
   AWS_SECRET_ACCESS_KEY?: string;
 }

@@ -56,23 +56,58 @@ Optional fallback: add `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` as secrets a
 
 ## 4. Apple and Google developer accounts (1 hour, $99/year + $25 once)
 
-1. Apple Developer Program ($99/year). Create the app in App Store Connect with the bundle id from `app/capacitor.config.ts` (`app.unstuck.tasks`; change it first if you want a different one, it can never change after the first upload).
+1. Apple Developer Program ($99/year). Create the app in App Store Connect with the bundle id from `app/capacitor.config.ts` (`app.unstuck.tasks`; change it first if you want a different one, it can never change after the first upload). Under Certificates, Identifiers & Profiles → Identifiers → your app, tick **App Attest**.
 2. Google Play Console ($25 once). Create the app with the same package name.
 
-## 5. A test build on your phone
+## 5. Device checks: App Attest and Play Integrity (30 minutes, free)
+
+These prove a request comes from your real app on a real phone, so nobody can script free AI calls. Production refuses devices without them.
+
+**iPhone (App Attest)**
+
+1. Copy your 10-character **Team ID** (top right of developer.apple.com) into `APPLE_TEAM_ID` in `worker/wrangler.jsonc`, at the top level and in `env.staging`.
+2. The app already asks for the App Attest entitlement (`app/ios/App/App/App.entitlements`, environment `production`). Xcode builds from your Mac in Debug use Apple's development environment; staging accepts those because `APP_ATTEST_ALLOW_DEV` is `true` there. Production keeps it `false`.
+3. One-time check of the Apple root certificate built into the server: download "Apple App Attestation Root CA" from https://www.apple.com/certificateauthority/private/ and confirm its SHA-256 fingerprint is `1C:B9:82:3B:A2:8B:A6:AD:2D:33:A0:06:94:1D:E2:AE:4F:51:3E:F1:D4:E8:31:B9:F7:E0:FA:7B:62:42:C9:32` (macOS: `openssl x509 -in Apple_App_Attestation_Root_CA.pem -noout -fingerprint -sha256`). The same certificate is in `worker/src/attest/apple.ts`.
+
+**Android (Play Integrity)**
+
+1. Google Cloud console: create a project (or use one), enable the **Google Play Integrity API**, and note the **project number** (a long number, not the id).
+2. Play Console → your app → App integrity → Play Integrity API → **Link** that Cloud project.
+3. In the Cloud project: IAM → Service accounts → create one (no roles needed) → Keys → Add key → JSON. Save the whole JSON as a secret, then delete the file:
+
+```bash
+npx wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON --env staging   # paste the whole JSON
+npx wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON                 # production
+```
+
+4. Build the Android app with the project number set: `GOOGLE_CLOUD_PROJECT_NUMBER=123456789012 npm run cap:android -w app` (it is written into the native config during sync).
+5. Optional but recommended: Play Console → App integrity → App signing → copy the **SHA-256 certificate fingerprint** into `ANDROID_CERT_SHA256` in `wrangler.jsonc` (colons are fine). Then only your signed app passes.
+6. The free Play Integrity quota is 10,000 checks a day. Each Android device uses one when it registers and one a week after that, so this covers roughly 50,000 daily Android users. Ask Google for more in the Play Console well before you get near it.
+
+After deploying, `npm run smoke` shows `iosChecks: true` and `androidChecks: true`.
+
+## 6. A test build on your phone
 
 1. In `app/.env.local` set `VITE_API_URL=https://unstuck-api-staging.<your-subdomain>.workers.dev`.
 2. iPhone (Mac with Xcode): `npm run cap:ios -w app`, pick your team under Signing, press Run. For TestFlight: Product → Archive → Distribute.
-3. Android (Android Studio): `npm run cap:android -w app`, press Run. For the Play internal test track: Build → Generate Signed App Bundle.
+3. Android (Android Studio): `GOOGLE_CLOUD_PROJECT_NUMBER=… npm run cap:android -w app`, press Run. For the Play internal test track: Build → Generate Signed App Bundle.
 
-The staging server accepts devices without App Attest or Play Integrity, so testers can use AI right away. Quotas still apply to every device.
+Staging runs device checks in `optional` mode: a phone that passes is bound to its key, and a simulator or emulator without checks still gets in, so testers are never stuck. Quotas apply to every device either way.
 
-## 6. RevenueCat (when the paywall is built, next stage)
+## 7. RevenueCat: the paywall (45 minutes, free until you earn $2,500/month)
 
-1. Create a project with an entitlement called `pro` and three products: monthly $4.99, yearly $34.99 with a 7-day trial, lifetime $79.99.
-2. Webhooks → add `https://<api>/v1/webhooks/revenuecat` with a long random Authorization value. Save the same value with `wrangler secret put REVENUECAT_WEBHOOK_AUTH`.
-3. **Required:** save a RevenueCat secret API key with `wrangler secret put REVENUECAT_API_KEY`. Without it, a buyer who reinstalls the app and taps Restore would not get Pro back on the new install. `npm run smoke` shows `purchasesLookup: true` once it is set.
+1. Create the products in App Store Connect (a subscription group with monthly $4.99 and yearly $34.99 with a 7-day free trial, plus a non-consumable lifetime $79.99) and the same three in Play Console. For the launch offer, add a $24.99 first-year introductory price to the yearly product.
+2. In RevenueCat: create a project, add both apps, import the products, create an entitlement called exactly `pro` and attach all three products, then create the **current offering** with the Monthly, Annual and Lifetime packages.
+3. Copy the two **public** SDK keys into `app/.env.local`: `VITE_RC_IOS_KEY=appl_…` and `VITE_RC_ANDROID_KEY=goog_…`. These are meant to ship inside the app.
+4. Put your terms and privacy policy online and set `VITE_TERMS_URL` and `VITE_PRIVACY_URL`. Apple rejects subscription apps without both links on the paywall, so the app shows them there.
+5. Webhooks → add `https://<api>/v1/webhooks/revenuecat` with a long random Authorization value. Save the same value with `wrangler secret put REVENUECAT_WEBHOOK_AUTH`.
+6. **Required:** save a RevenueCat secret API key with `wrangler secret put REVENUECAT_API_KEY`. Without it, a buyer who reinstalls the app and taps Restore would not get Pro back on the new install. `npm run smoke` shows `purchasesLookup: true` once it is set.
+7. Test with sandbox accounts: an Apple sandbox tester (Settings → Developer on the phone) and a Play licence tester. Sandbox trials last minutes, not days, so you can watch a renewal and a cancellation.
 
-## 7. Production
+To try the paywall in a browser without any store, build with `VITE_FAKE_STORE=1 npx vite build --mode test`. A normal production build refuses that setting, so the fake store can never ship.
 
-Production is the top level of `wrangler.jsonc`. It **refuses new devices** (`ATTESTATION_MODE=required`) until App Attest and Play Integrity verification ships in the next stage. That is deliberate: it stops anyone from farming free AI calls before device checks exist. Set the same secrets without `--env staging`, then `npm run deploy`.
+## 8. Production
+
+Production is the top level of `wrangler.jsonc`. It runs with `ATTESTATION_MODE=required`: a new device must pass App Attest or Play Integrity, and every token refresh on iPhone must carry a fresh signed assertion. Set the same secrets without `--env staging`, check `npm run smoke` shows `devices: "required"` with both checks `true`, then `npm run deploy`.
+
+The register endpoint is limited to 60 requests a minute per IP address, on top of the device checks.

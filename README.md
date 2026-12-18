@@ -36,8 +36,8 @@ npm run smoke -w worker -- http://localhost:8787    # end-to-end against a runni
 | Suite                     | What it proves                                                                                                    |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `shared` (13 tests)       | Every AI answer is cleaned, capped and typed before anyone sees it; requests are validated.                       |
-| `worker` (58 tests)       | Tokens, quotas (including parallel bursts), refunds on AI failure, fallbacks, kill switches, RevenueCat, sync.    |
-| `app` (23 tests)          | API client retries and errors, offline sorting and starter steps, data recovery, river geometry at every width.   |
+| `worker` (86 tests)       | Tokens, quotas, refunds, fallbacks, kill switches, RevenueCat, sync, App Attest on genuine Apple data, Play Integrity. |
+| `app` (27 tests)          | API client retries, errors and device checks, offline sorting, starter steps, data recovery, river geometry.      |
 
 ## Running on a phone
 
@@ -50,19 +50,24 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 
 ## Where things stand
 
-**Done in this stage**
+**Stage 1: the app and backend**
 
 - The full app experience moved into a real codebase, with fonts bundled (no Google Fonts), a strict Content-Security-Policy, safe rendering of all user and AI text, native haptics, status bar, splash, Android back button and app icons.
 - Works completely offline: rule-based sorting, a library of starter breakdowns for 26 common tasks, local body-double check-ins. When AI is down, over quota or offline, the app says so in one line and carries on.
 - A calm safety card (988 and findahelpline.com) when Pip's AI flags that someone may be in crisis.
 - The backend from the research plan: one Durable Object per user (quota, Pro status, sync), D1 for global switches, per-device burst limits, Claude Haiku 5.5 with prompt caching, low effort, no thinking and structured JSON, a circuit breaker, optional Amazon Bedrock fallback, a RevenueCat webhook, account data deletion, and structured logs that never contain user text.
 
+**Stage 2: device checks and the paywall**
+
+- App Attest (iPhone) and Play Integrity (Android), verified on the server, so production can accept real phones and refuse scripts.
+- The paywall: yearly ($34.99 with a 7-day trial), monthly ($4.99) and lifetime ($79.99), with prices read from the store, purchase, restore, manage subscription, and Apple's required disclosure text. Pro unlocks all step sizes, "It's for" modes, "Smaller" and 60 AI helps a day; free users see a small Pro tag on those and a "Go Pro" button when they run out.
+- Pro is confirmed with the server right after buying, so the higher limit applies at once.
+
 **Next stage**
 
-1. App Attest (iOS) and Play Integrity (Android). Until these exist, the production server refuses new devices on purpose; the staging server lets testers in.
-2. RevenueCat in the app: paywall, purchase, restore, trial reminder.
-3. Pro sync in the app (the server side is built and tested) and encrypted backups.
-4. Widgets, the Lock Screen timer (Live Activity) and timer notifications.
-5. A pre-generated starter library of about 1,000 tasks via the Batch API.
+1. Timer notifications when the app is closed, the trial-ending reminder, and the Lock Screen timer (Live Activity) and widgets.
+2. Pro sync in the app (the server side is built and tested) and encrypted backups.
+3. In-app "Delete my data" button, and the privacy policy and terms pages.
+4. A pre-generated starter library of about 1,000 tasks via the Batch API.
 
-The real Claude call has been built to Anthropic's documented request format but has not run against the live API yet; the mock provider was used for every test. The first thing to do after adding your key is `npm run smoke -w worker`.
+The real Claude call, App Attest on a physical iPhone, Play Integrity on a physical Android phone and real store purchases all need your accounts, so they have not run live yet; every test used the mock AI, genuine recorded Apple data, a fake Google server and a fake store. After adding your keys, run `npm run smoke -w worker`, then follow the phone test in docs/SETUP.md.

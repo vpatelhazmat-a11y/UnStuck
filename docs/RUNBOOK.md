@@ -34,6 +34,9 @@ If D1 itself is unreachable, the Worker keeps the last known switches. The hard 
 | A bad deploy (errors right after deploying) | `npx wrangler rollback` in `worker/`. |
 | A spike of 429s | Normal during a viral moment: the burst limiter is working. If Anthropic returns 429 (`via` missing, many `ai_unavailable`), request a tier increase. |
 | Cloudflare is down | Nothing to do. The app keeps working offline and the calls retry on their own. |
+| New Android users can't sign in (`Device check service is unavailable` in logs) | Check the Google Cloud status page and the Play Integrity quota (10,000/day) in Play Console. Existing users are fine: they only re-check weekly, and the app works offline meanwhile. If it lasts hours, set `ATTESTATION_MODE` to `"optional"`, deploy, and set it back to `"required"` the moment Google recovers. |
+| New iPhone users get `attestation_required` | Usually a wrong `APPLE_TEAM_ID` or bundle id after a change: `npm run smoke` shows `iosChecks`. Apple's App Attest service has outages too; the same temporary `"optional"` switch applies. |
+| Someone says they paid but has no Pro | Ask them to tap Restore on the paywall. If that fails, find their app user id (the device id) in RevenueCat and check the `pro` entitlement and the webhook log. `purchasesLookup` must be `true` in `npm run smoke`. |
 | Spend alert | Check usage per day in the Anthropic console. Quotas cap each device, so a jump means many new devices: check that production still has `ATTESTATION_MODE=required`. |
 
 ## Monthly drills (15 minutes)

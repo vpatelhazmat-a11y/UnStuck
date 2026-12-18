@@ -77,7 +77,11 @@ export function proUntilFromEvent(ev: RcEvent, entitlement: string): number | nu
   return ev.expiration_at_ms ?? FOREVER;
 }
 
+/** Test-only: replace the RevenueCat REST lookup. */
+export const rcHooks = { lookup: undefined as EntitlementLookup | undefined };
+
 export function restLookup(env: Env): EntitlementLookup | null {
+  if (rcHooks.lookup) return rcHooks.lookup;
   const key = env.REVENUECAT_API_KEY;
   if (!key) return null;
   const entitlement = env.RC_ENTITLEMENT || 'pro';

@@ -9,6 +9,8 @@ const config: CapacitorConfig = {
   ios: { contentInset: 'never' },
   android: { allowMixedContent: false },
   plugins: {
+    // Android device checks: your Google Cloud project number (Play Console → App integrity). Read at `cap sync`.
+    AppAttest: { cloudProjectNumber: process.env.GOOGLE_CLOUD_PROJECT_NUMBER ?? '' },
     SplashScreen: { launchShowDuration: 3000, launchAutoHide: true, backgroundColor: '#2f45ff', showSpinner: false },
   },
 };

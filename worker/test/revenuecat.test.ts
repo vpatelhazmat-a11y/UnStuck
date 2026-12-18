@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import type { Env } from '../src/env';
-import { handleRevenueCat, proUntilFromEvent } from '../src/revenuecat';
+import { handleRevenueCat, proUntilFromEvent, rcHooks } from '../src/revenuecat';
 import { FOREVER } from '../src/vault';
 import { call, newDeviceId, registerDevice } from './helpers';
 
@@ -112,5 +112,35 @@ describe('proUntilFromEvent', () => {
     expect(proUntilFromEvent({ ...base, type: 'EXPIRATION', entitlement_ids: ['pro'] }, 'pro')).toBe(0);
     expect(proUntilFromEvent({ ...base, type: 'RENEWAL', entitlement_ids: ['other'], expiration_at_ms: 5 }, 'pro')).toBeNull();
     expect(proUntilFromEvent({ ...base, type: 'TEST', entitlement_ids: ['pro'] }, 'pro')).toBeNull();
+  });
+});
+
+describe('purchase check right after buying', () => {
+  it('asks RevenueCat and switches Pro on immediately', async () => {
+    const { deviceId, token } = await registerDevice();
+    rcHooks.lookup = async (id) => (id === deviceId ? Date.now() + 365 * 864e5 : 0);
+    try {
+      const r = await call('POST', '/v1/me/purchases', { token });
+      expect(r.status).toBe(200);
+      expect(r.body).toMatchObject({ pro: true, quota: { limit: 60 } });
+    } finally {
+      rcHooks.lookup = undefined;
+    }
+  });
+  it('cannot be faked by the app: without a RevenueCat key nothing changes', async () => {
+    const { token } = await registerDevice();
+    const r = await call('POST', '/v1/me/purchases', { token, body: { pro: true } });
+    expect(r.body).toMatchObject({ pro: false, quota: { limit: 5 } });
+  });
+  it('reports a retryable error when RevenueCat is down', async () => {
+    const { token } = await registerDevice();
+    rcHooks.lookup = async () => {
+      throw new Error('down');
+    };
+    try {
+      expect((await call('POST', '/v1/me/purchases', { token })).status).toBe(500);
+    } finally {
+      rcHooks.lookup = undefined;
+    }
   });
 });

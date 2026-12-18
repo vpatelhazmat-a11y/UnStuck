@@ -1,5 +1,6 @@
 import { LIMITS, clean, compareVersions, cut, type Energy, type Mode, type Spice, type SortItem } from '@unstuck/shared';
 import { Api, ApiError } from './api';
+import { deviceCheck } from './devicecheck';
 import { $, $$, esc, reducedMotion, sleep } from './dom';
 import {
   BUCKET_INFO,
@@ -21,6 +22,7 @@ import {
   type Task,
 } from './model';
 import { offlineSort, offlineSplit, starterSteps } from './offline';
+import { StoreError, createStore, type Plan, type Store } from './purchases';
 import { buzz, hideNativeSplash, onAppState, onBackButton, platform, setStatusBar } from './platform';
 import { chime, fanfare, plip, setSoundEnabled, soundEnabled, squeak, tone, unlockAudio } from './sound';
 import * as store from './storage';
@@ -36,8 +38,12 @@ const now = (): number => Date.now();
 
 const S: { tasks: Task[]; sample: boolean; focus: string | null } = { tasks: [], sample: false, focus: null };
 let api: Api;
+let shop: Store;
 /** AI switched off by the server's remote config. */
 let aiPaused = false;
+/** Pro, as the store (instant) or the server (authoritative for AI limits) sees it. */
+const PRO = { store: false, server: false };
+const isPro = (): boolean => PRO.store || PRO.server;
 
 const byId = (id: string | null): Task | null => (id ? (S.tasks.find((t) => t.id === id) ?? null) : null);
 const aiAvailable = (): boolean => api.enabled && !aiPaused;
@@ -110,7 +116,8 @@ function explainFallback(e: unknown, instead: string): void {
           : kind === 'off'
             ? 'Pip’s AI isn’t switched on in this version.'
             : 'Pip’s AI is having a moment.';
-  toast(`${lead} ${instead}`);
+  if (kind === 'quota' && !isPro()) toast(`${lead} ${instead}`, () => void openPaywall('Out of AI helps for today? Pro gives you 60 a day.'), 'Go Pro');
+  else toast(`${lead} ${instead}`);
 }
 
 let careShown = false;
@@ -1028,18 +1035,21 @@ function trapFocus(e: KeyboardEvent): void {
 /* ---------------- toast, banner, confetti ---------------- */
 
 let toastT: ReturnType<typeof setTimeout> | 0 = 0;
-let undoFn: (() => void) | null = null;
+let toastFn: (() => void) | null = null;
 
-function toast(txt: string, undo?: () => void): void {
+/** A short message, optionally with one action button (Undo, Go Pro…). */
+function toast(txt: string, undo?: () => void, label = 'Undo'): void {
   $('#toastTxt').textContent = txt;
-  undoFn = undo ?? null;
-  $('#toastUndo').hidden = !undo;
+  toastFn = undo ?? null;
+  const b = $('#toastUndo');
+  b.hidden = !undo;
+  b.textContent = label;
   $('#toast').hidden = false;
   if (toastT) clearTimeout(toastT);
   toastT = setTimeout(
     () => {
       $('#toast').hidden = true;
-      undoFn = null;
+      toastFn = null;
     },
     undo ? 6000 : 4500,
   );
@@ -1229,18 +1239,29 @@ function wire(): void {
   $('#fSpice').addEventListener('input', drawSpice);
   $('#fSpice').addEventListener('change', (e) => {
     const t = byId(S.focus);
-    const v = Number((e.target as HTMLInputElement).value);
-    if (t && v >= 1 && v <= 5) {
-      t.spice = v as Spice;
-      save(t);
+    const input = e.target as HTMLInputElement;
+    const v = Number(input.value);
+    if (!t || v < 1 || v > 5) return;
+    if (!isPro() && v !== t.spice) {
+      input.value = String(t.spice);
+      drawSpice();
+      void openPaywall('Choosing the step size is part of Pro.');
+      return;
     }
+    t.spice = v as Spice;
+    save(t);
   });
   $('#fMode').addEventListener('change', (e) => {
     const t = byId(S.focus);
-    if (t) {
-      t.mode = (e.target as HTMLSelectElement).value as Mode;
-      save(t);
+    const sel = e.target as HTMLSelectElement;
+    if (!t) return;
+    if (!isPro() && sel.value !== t.mode) {
+      sel.value = t.mode;
+      void openPaywall('“It’s for” modes are part of Pro.');
+      return;
     }
+    t.mode = sel.value as Mode;
+    save(t);
   });
   $('#fBreak').addEventListener('click', () => {
     const t = byId(S.focus);
@@ -1274,6 +1295,10 @@ function wire(): void {
     if (b.dataset.a === 'chk') void toggleStep(t, i);
     else if (b.dataset.a === 'split') {
       if (breaking) return;
+      if (!isPro()) {
+        void openPaywall('“Smaller” is part of Pro.');
+        return;
+      }
       b.textContent = '…';
       b.disabled = true;
       void breakDown(t, i);
@@ -1464,9 +1489,10 @@ function wire(): void {
 
   /* toast and banner */
   $('#toastUndo').addEventListener('click', () => {
-    undoFn?.();
-    undoFn = null;
+    const fn = toastFn;
+    toastFn = null;
     $('#toast').hidden = true;
+    fn?.();
   });
   $('#bannerX').addEventListener('click', () => banner(null));
 
@@ -1500,6 +1526,194 @@ function wire(): void {
   });
 }
 
+/* ---------------- Unstuck Pro ---------------- */
+
+function setPro(from: 'store' | 'server', on: boolean): void {
+  const before = isPro();
+  PRO[from] = on;
+  store.set('pro', { store: PRO.store, server: PRO.server });
+  if (before !== isPro()) {
+    drawPro();
+    renderPlan();
+  }
+}
+
+function drawPro(): void {
+  const pro = isPro();
+  const b = $('#proBtn');
+  b.classList.toggle('is-pro', pro);
+  $('#proLbl').textContent = pro ? 'Pro' : 'Go Pro';
+  b.setAttribute('aria-label', pro ? 'Pro: manage your subscription' : 'Go Pro: get Unstuck Pro');
+  $$('.prochip').forEach((c) => (c.hidden = pro));
+}
+
+/** After a purchase or restore: let the server confirm it, so the higher AI limit applies right away. */
+async function confirmWithServer(): Promise<void> {
+  if (!api.enabled) return;
+  try {
+    const me = await api.refreshPurchases();
+    setPro('server', me.pro);
+    drawQuota();
+  } catch {
+    /* the webhook will catch up */
+  }
+}
+
+let plans: Plan[] = [];
+let chosen = '';
+let buying = false;
+const storeName = (): string => (platform === 'android' ? 'Google Play' : 'App Store');
+
+function proMsg(t: string): void {
+  $('#proMsg').textContent = t;
+}
+
+function drawPlans(): void {
+  const box = $('#plans');
+  if (!plans.length) {
+    box.innerHTML = '';
+    $<HTMLButtonElement>('#proBuy').disabled = true;
+    $('#proFine').textContent = '';
+    return;
+  }
+  box.innerHTML = plans
+    .map((p) => {
+      const on = p.id === chosen;
+      const title = p.kind === 'yearly' ? 'Yearly' : p.kind === 'monthly' ? 'Monthly' : 'Lifetime';
+      const sub =
+        p.kind === 'yearly'
+          ? `${p.trialDays ? `${p.trialDays} days free, then ` : ''}${p.perMonth ? `just ${p.perMonth} a month` : 'billed yearly'}`
+          : p.kind === 'monthly'
+            ? 'Billed monthly, cancel anytime'
+            : 'Pay once, keep Pro forever';
+      const per = p.kind === 'yearly' ? '/year' : p.kind === 'monthly' ? '/month' : ' once';
+      return `<button class="plan" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-plan="${esc(p.id)}">${p.kind === 'yearly' ? '<span class="tag">Best value</span>' : ''}<span class="dot" aria-hidden="true"></span><span class="pt"><b>${title}</b><small>${esc(sub)}</small></span><span class="pp">${esc(p.price)}<small>${per}</small></span></button>`;
+    })
+    .join('');
+  const p = plans.find((x) => x.id === chosen)!;
+  const buy = $<HTMLButtonElement>('#proBuy');
+  buy.disabled = buying || !shop.available;
+  buy.textContent = !shop.available
+    ? 'Available in the iPhone and Android app'
+    : buying
+      ? 'Opening the store…'
+      : p.kind === 'lifetime'
+        ? `Buy lifetime for ${p.price}`
+        : p.trialDays
+          ? `Start ${p.trialDays}-day free trial`
+          : `Subscribe for ${p.price}`;
+  const renew =
+    p.kind === 'lifetime'
+      ? `One payment of ${p.price}. No subscription, nothing renews.`
+      : `${p.trialDays ? `Free for ${p.trialDays} days, then ${p.price} per ${p.kind === 'yearly' ? 'year' : 'month'}. ` : `${p.price} per ${p.kind === 'yearly' ? 'year' : 'month'}. `}Renews automatically until you cancel. Cancel anytime in your ${storeName()} subscription settings at least 24 hours before the renewal date. Payment is charged to your ${storeName()} account${p.trialDays ? ' when the free trial ends' : ' when you confirm'}.`;
+  $('#proFine').textContent = renew;
+}
+
+function setLink(id: string, url: string | undefined): void {
+  const a = $<HTMLAnchorElement>(id);
+  const ok = Boolean(url && /^https:\/\//.test(url));
+  a.hidden = !ok;
+  if (ok) a.href = url!;
+}
+
+async function openPaywall(why?: string): Promise<void> {
+  if (isPro()) {
+    void openManage();
+    return;
+  }
+  $('#proWhy').textContent = why ?? 'More help from Pip on the hard days.';
+  proMsg('');
+  setLink('#proTerms', import.meta.env.VITE_TERMS_URL);
+  setLink('#proPrivacy', import.meta.env.VITE_PRIVACY_URL);
+  $('#proRestore').hidden = !shop.available;
+  $('#plans').innerHTML = '<div class="skelrow"></div><div class="skelrow"></div><div class="skelrow"></div>';
+  $<HTMLButtonElement>('#proBuy').disabled = true;
+  openSheet($('#proOv'), $('#proClose'));
+  try {
+    plans = await shop.plans();
+    if (!plans.length) proMsg('Plans aren’t available right now. Please try again later.');
+  } catch {
+    plans = [];
+    proMsg('Couldn’t load prices. Check your connection and try again.');
+  }
+  chosen = (plans.find((p) => p.kind === 'yearly') ?? plans[0])?.id ?? '';
+  drawPlans();
+}
+
+async function buySelected(): Promise<void> {
+  if (buying || !chosen) return;
+  buying = true;
+  proMsg('');
+  drawPlans();
+  try {
+    const r = await shop.buy(chosen);
+    if (r === 'purchased') {
+      setPro('store', true);
+      closeSheets();
+      fanfare();
+      bigBurst();
+      toast('Welcome to Pro. Thank you for supporting Unstuck.');
+      void confirmWithServer();
+    } else if (r === 'pending') proMsg('Your purchase is waiting for approval. Pro switches on as soon as it goes through.');
+  } catch (e) {
+    proMsg(e instanceof StoreError ? e.message : 'The purchase didn’t go through. You haven’t been charged.');
+  } finally {
+    buying = false;
+    drawPlans();
+  }
+}
+
+async function restorePurchases(): Promise<void> {
+  const b = $<HTMLButtonElement>('#proRestore');
+  b.disabled = true;
+  proMsg('Checking your purchases…');
+  try {
+    if (await shop.restore()) {
+      setPro('store', true);
+      closeSheets();
+      toast('Pro restored. Welcome back.');
+      void confirmWithServer();
+    } else proMsg(`No Unstuck Pro purchase was found for this ${storeName()} account.`);
+  } catch {
+    proMsg('Couldn’t reach the store. Check your connection and try again.');
+  } finally {
+    b.disabled = false;
+  }
+}
+
+async function openManage(): Promise<void> {
+  const url = await shop.manageUrl().catch(() => null);
+  if (url && /^https:\/\//.test(url)) window.open(url, '_blank', 'noopener');
+  else toast(`You have Unstuck Pro. Thank you! Subscriptions can be managed in your ${storeName()} settings.`);
+}
+
+function wirePro(): void {
+  $('#proBtn').addEventListener('click', () => void openPaywall());
+  $('#proClose').addEventListener('click', () => closeSheets());
+  $('#proOv').addEventListener('click', (e) => {
+    if ((e.target as Element).id === 'proOv') closeSheets();
+  });
+  $('#proBuy').addEventListener('click', () => void buySelected());
+  $('#proRestore').addEventListener('click', () => void restorePurchases());
+  const box = $('#plans');
+  box.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-plan]');
+    if (!b || buying) return;
+    chosen = b.dataset.plan!;
+    drawPlans();
+    box.querySelector<HTMLElement>(`[data-plan="${CSS.escape(chosen)}"]`)?.focus();
+  });
+  box.addEventListener('keydown', (e) => {
+    if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key) || !plans.length || buying) return;
+    e.preventDefault();
+    const i = plans.findIndex((p) => p.id === chosen);
+    const n = (i + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1) + plans.length) % plans.length;
+    chosen = plans[n]!.id;
+    drawPlans();
+    box.querySelector<HTMLElement>(`[data-plan="${CSS.escape(chosen)}"]`)?.focus();
+  });
+}
+
 /* ---------------- remote config ---------------- */
 
 async function loadRemoteConfig(): Promise<void> {
@@ -1520,7 +1734,15 @@ async function loadRemoteConfig(): Promise<void> {
 export async function start(apiBase: string): Promise<void> {
   await store.initStorage();
   store.onSaveError(() => toast('Couldn’t save just now. Your changes are kept until the app closes.'));
-  api = new Api({ baseUrl: apiBase, appVersion: __APP_VERSION__, platform });
+  api = new Api({ baseUrl: apiBase, appVersion: __APP_VERSION__, platform, deviceCheck: deviceCheck() });
+  shop = createStore({
+    iosKey: import.meta.env.VITE_RC_IOS_KEY ?? '',
+    androidKey: import.meta.env.VITE_RC_ANDROID_KEY ?? '',
+    fake: import.meta.env.VITE_FAKE_STORE === '1',
+  });
+  const cachedPro = store.get<{ store: boolean; server: boolean } | null>('pro', null);
+  PRO.store = cachedPro?.store === true;
+  PRO.server = cachedPro?.server === true;
 
   S.tasks = pruneDone(reviveTasks(store.get<unknown>('tasks', [])));
   S.focus = store.get<string | null>('focus', null);
@@ -1534,6 +1756,8 @@ export async function start(apiBase: string): Promise<void> {
   dark = store.get('dark', false);
 
   wire();
+  wirePro();
+  drawPro();
   drawSound();
   applyTheme();
   drawDial();
@@ -1544,5 +1768,20 @@ export async function start(apiBase: string): Promise<void> {
   splash();
   requestAnimationFrame(() => setTimeout(resumePip, 900));
   void loadRemoteConfig();
-  if (api.enabled) api.me().then(drawQuota, drawQuota);
+  if (api.enabled)
+    api.me().then((me) => {
+      setPro('server', me.pro);
+      drawQuota();
+    }, drawQuota);
+  if (shop.available) {
+    shop
+      .configure(api.deviceId)
+      .then(async () => {
+        shop.onChange((pro) => setPro('store', pro));
+        setPro('store', await shop.isPro());
+      })
+      .catch(() => {
+        /* offline: keep the cached Pro state */
+      });
+  }
 }

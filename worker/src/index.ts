@@ -1,9 +1,11 @@
 import {
   validateBreakdownRequest,
+  validateProof,
   validateRegisterRequest,
   validateSortRequest,
   validateSplitRequest,
   type AiResponse,
+  type ChallengeResponse,
   type MeResponse,
   type TokenResponse,
   type Valid,
@@ -20,14 +22,18 @@ import {
   type RunMeta,
 } from './ai/run';
 import type { AiCall } from './ai/providers';
-import { intVar, isProduction, type Env } from './env';
+import { attestationMode, hooks as attestHooks, refreshNeedsProof, verifyProof } from './attest';
+import { issueChallenge } from './attest/challenge';
+import { intVar, type Env } from './env';
 import { getConfig } from './flags';
 import { BASE_HEADERS, HttpError, allowedOrigin, errorResponse, json, preflight, readJson, withCors } from './http';
-import { handleRevenueCat } from './revenuecat';
+import { handleRevenueCat, rcHooks, restLookup } from './revenuecat';
 import { SYNC_LIMITS, parseSyncBody } from './sync';
 import { REFRESH_WINDOW_MS, TOKEN_TTL_MS, signToken, verifyToken, type TokenClaims } from './token';
 
 export { UserVault } from './vault';
+/** Test-only seams for device checks. */
+export { attestHooks, rcHooks };
 
 const AI_BODY_LIMIT = 16 * 1024;
 
@@ -75,24 +81,57 @@ async function issueToken(env: Env, sub: string, plat: TokenClaims['plat'], now:
 
 /* ---------------- handlers ---------------- */
 
+async function challenge(c: Ctx): Promise<Response> {
+  const ip = c.req.headers.get('cf-connecting-ip') ?? 'unknown';
+  await burstLimit(c.env.API_RL, `ch:${ip}`, 'requests');
+  const body: ChallengeResponse = await issueChallenge(tokenSecret(c.env), c.now);
+  return json(body);
+}
+
 async function register(c: Ctx): Promise<Response> {
   const ip = c.req.headers.get('cf-connecting-ip') ?? 'unknown';
   await burstLimit(c.env.API_RL, `reg:${ip}`, 'sign-ups');
   const v = validateRegisterRequest(await readJson(c.req, 32 * 1024));
   if (!v.ok) throw new HttpError('bad_request', v.message);
-  const attestationOff = c.env.ATTESTATION_MODE === 'off' && !isProduction(c.env);
-  if (!attestationOff) {
-    // Device attestation (App Attest / Play Integrity) is the next build stage.
-    // Until it exists, production refuses new devices instead of trusting them.
-    throw new HttpError('attestation_required', 'Device verification is not set up on this server yet.');
+  const { deviceId, platform, appVersion, proof } = v.value;
+  const mode = attestationMode(c.env);
+  const vault = c.env.VAULT.getByName(deviceId);
+  if (proof && mode !== 'off') {
+    if (proof.kind !== 'attestation') throw new HttpError('bad_request', 'Sign-up needs a full device attestation.');
+    const binding = await verifyProof({ env: c.env, secret: tokenSecret(c.env), platform, purpose: 'register', deviceId, proof, binding: null, now: c.now });
+    await vault.saveBinding(binding);
+    c.log.att = binding.platform;
+  } else if (mode === 'required') {
+    throw new HttpError('attestation_required', 'This app needs a quick device check before it can use Pip’s AI.');
   }
-  await c.env.VAULT.getByName(v.value.deviceId).register(v.value.platform, v.value.appVersion, c.now);
-  return json(await issueToken(c.env, v.value.deviceId, v.value.platform, c.now));
+  await vault.register(platform, appVersion, c.now);
+  return json(await issueToken(c.env, deviceId, platform, c.now));
 }
 
 async function refresh(c: Ctx): Promise<Response> {
   const claims = await authenticate(c, true);
   await burstLimit(c.env.API_RL, claims.sub, 'requests');
+  let proofBody: unknown;
+  if (c.req.headers.get('content-type')?.startsWith('application/json')) proofBody = ((await readJson(c.req, 32 * 1024)) as { proof?: unknown } | null)?.proof;
+  const vault = c.env.VAULT.getByName(claims.sub);
+  const binding = await vault.getBinding();
+  if (refreshNeedsProof(c.env, claims.plat, binding, c.now)) {
+    if (proofBody === undefined) throw new HttpError('attestation_required', 'A quick device check is needed to keep going.');
+    const p = validateProof(proofBody);
+    if (!p.ok) throw new HttpError('bad_request', p.message);
+    const next = await verifyProof({
+      env: c.env,
+      secret: tokenSecret(c.env),
+      platform: claims.plat,
+      purpose: 'refresh',
+      deviceId: claims.sub,
+      proof: p.value,
+      binding,
+      now: c.now,
+    });
+    if (!(await vault.saveBinding(next))) throw new HttpError('attestation_required', 'That device check was already used. Please try again.');
+    c.log.att = next.platform;
+  }
   return json(await issueToken(c.env, claims.sub, claims.plat, c.now));
 }
 
@@ -105,6 +144,31 @@ async function me(c: Ctx): Promise<Response> {
   await burstLimit(c.env.API_RL, claims.sub, 'requests');
   const [free, pro] = limits(c.env);
   const r = await c.env.VAULT.getByName(claims.sub).quota(free, pro, c.now);
+  const body: MeResponse = { pro: r.pro, quota: r.quota };
+  return json(body);
+}
+
+/**
+ * Called by the app right after a purchase or restore, so Pro (and the higher
+ * AI allowance) starts immediately instead of waiting for the webhook.
+ * The answer comes from RevenueCat's servers, never from the app.
+ */
+async function refreshPurchases(c: Ctx): Promise<Response> {
+  const claims = await authenticate(c);
+  await burstLimit(c.env.API_RL, `rc:${claims.sub}`, 'purchase checks');
+  const vault = c.env.VAULT.getByName(claims.sub);
+  const lookup = restLookup(c.env);
+  if (lookup) {
+    let proUntil: number;
+    try {
+      proUntil = await lookup(claims.sub);
+    } catch {
+      throw new HttpError('internal', 'Could not reach the purchase service. Pro will switch on shortly.');
+    }
+    await vault.applyEntitlement(proUntil, c.now);
+  }
+  const [free, pro] = limits(c.env);
+  const r = await vault.quota(free, pro, c.now);
   const body: MeResponse = { pro: r.pro, quota: r.quota };
   return json(body);
 }
@@ -182,7 +246,9 @@ function health(c: Ctx): Response {
     ai: p !== 'not-configured',
     purchasesWebhook: Boolean(e.REVENUECAT_WEBHOOK_AUTH),
     purchasesLookup: Boolean(e.REVENUECAT_API_KEY),
-    devices: e.ATTESTATION_MODE === 'off' && !isProduction(e) ? 'open (testing)' : 'closed until attestation',
+    devices: attestationMode(e),
+    iosChecks: Boolean(e.APPLE_TEAM_ID && e.IOS_BUNDLE_ID),
+    androidChecks: Boolean(e.ANDROID_PACKAGE && e.GOOGLE_SERVICE_ACCOUNT_JSON),
   };
   return json({
     ok: true,
@@ -200,10 +266,12 @@ type Handler = (c: Ctx) => Promise<Response> | Response;
 const ROUTES: Record<string, Handler> = {
   'GET /v1/health': health,
   'GET /v1/config': async (c) => json(await getConfig(c.env, c.now)),
+  'GET /v1/device/challenge': challenge,
   'POST /v1/device/register': register,
   'POST /v1/device/refresh': refresh,
   'GET /v1/me': me,
   'DELETE /v1/me': deleteMe,
+  'POST /v1/me/purchases': refreshPurchases,
   'POST /v1/ai/sort': (c) => ai(c, validateSortRequest, sortCall, normalizeSortResult),
   'POST /v1/ai/breakdown': (c) => ai(c, validateBreakdownRequest, breakdownCall, normalizeBreakdownResult),
   'POST /v1/ai/split': (c) => ai(c, validateSplitRequest, splitCall, normalizeSplitResult),

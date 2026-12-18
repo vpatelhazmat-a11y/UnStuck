@@ -35,6 +35,9 @@ function csp(apiUrl: string, dev: boolean): Plugin {
 
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
+  if (command === 'build' && mode === 'production' && (env.VITE_FAKE_STORE ?? process.env.VITE_FAKE_STORE) === '1') {
+    throw new Error('VITE_FAKE_STORE=1 is for development and tests only. Unset it for store builds (or build with --mode test).');
+  }
   return {
     plugins: [csp(env.VITE_API_URL ?? '', command === 'serve')],
     define: { __APP_VERSION__: JSON.stringify(pkg.version) },

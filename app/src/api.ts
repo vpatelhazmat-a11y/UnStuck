@@ -1,9 +1,12 @@
 import {
+  clientDataFor,
   normalizeSort,
   normalizeSteps,
   type AiResponse,
   type ApiErrorBody,
   type BreakdownRequest,
+  type ChallengeResponse,
+  type DeviceProof,
   type ConfigResponse,
   type ErrorCode,
   type MeResponse,
@@ -14,6 +17,7 @@ import {
   type StepsResult,
   type TokenResponse,
 } from '@unstuck/shared';
+import type { DeviceCheck } from './devicecheck';
 import * as store from './storage';
 
 /**
@@ -56,6 +60,8 @@ export interface ApiOptions {
   platform: 'ios' | 'android' | 'web';
   fetch?: typeof fetch;
   now?: () => number;
+  /** Apple App Attest / Play Integrity. Absent in a browser. */
+  deviceCheck?: DeviceCheck;
 }
 
 interface StoredToken {
@@ -157,11 +163,29 @@ export class Api {
 
   /* ---------------- device token ---------------- */
 
+  /** A one-time challenge and the device's signature over it, or null when this device cannot prove itself. */
+  private async proof(purpose: 'register' | 'refresh', kind: 'attestation' | 'assertion'): Promise<DeviceProof | null> {
+    const dc = this.opts.deviceCheck;
+    if (!dc || !(await dc.available())) return null;
+    const ch = await this.raw('GET', '/v1/device/challenge', undefined, null, OTHER_TIMEOUT_MS);
+    if (ch.status !== 200) throw this.fail(ch.status, ch.data);
+    const { challenge } = ch.data as ChallengeResponse;
+    const clientData = clientDataFor(purpose, this.deviceId, challenge);
+    try {
+      const parts = kind === 'assertion' ? await dc.assert(clientData) : await dc.attest(clientData);
+      return parts ? { kind, keyId: parts.keyId, token: parts.token, challenge } : null;
+    } catch {
+      // The device could not make a proof (older phone, simulator, Play services missing). The server decides.
+      return null;
+    }
+  }
+
   private async register(): Promise<StoredToken> {
+    const proof = await this.proof('register', 'attestation');
     const r = await this.raw(
       'POST',
       '/v1/device/register',
-      { deviceId: this.deviceId, platform: this.opts.platform, appVersion: this.opts.appVersion },
+      { deviceId: this.deviceId, platform: this.opts.platform, appVersion: this.opts.appVersion, ...(proof ? { proof } : {}) },
       null,
       OTHER_TIMEOUT_MS,
     );
@@ -170,11 +194,28 @@ export class Api {
       if (e.kind === 'off') this.refused = true;
       throw e;
     }
+    if (proof) this.opts.deviceCheck?.keep(proof.keyId);
     return r.data as TokenResponse;
   }
 
+  /**
+   * Swap the token for a fresh one. The server may ask for a device check:
+   * iPhone answers with a quick assertion, Android with a new Play Integrity
+   * token. If that is not possible, the caller falls back to a full sign-up.
+   */
   private async refresh(old: string): Promise<StoredToken | null> {
-    const r = await this.raw('POST', '/v1/device/refresh', undefined, old, OTHER_TIMEOUT_MS);
+    let r = await this.raw('POST', '/v1/device/refresh', undefined, old, OTHER_TIMEOUT_MS);
+    if (r.status === 403 && (r.data as ApiErrorBody | null)?.error?.code === 'attestation_required') {
+      const proof = (await this.proof('refresh', 'assertion')) ?? (await this.proof('refresh', 'attestation'));
+      if (!proof) return null;
+      r = await this.raw('POST', '/v1/device/refresh', { proof }, old, OTHER_TIMEOUT_MS);
+      if (r.status === 403) {
+        // The saved key is no longer accepted (for example after restoring onto a new phone).
+        this.opts.deviceCheck?.forget();
+        return null;
+      }
+      if (r.status === 200 && proof.kind === 'attestation') this.opts.deviceCheck?.keep(proof.keyId);
+    }
     if (r.status === 200) return r.data as TokenResponse;
     if (r.status === 401) return null;
     throw this.fail(r.status, r.data);
@@ -219,6 +260,13 @@ export class Api {
 
   async me(): Promise<MeResponse> {
     const r = await this.authed<MeResponse>('GET', '/v1/me', undefined, OTHER_TIMEOUT_MS);
+    this.setQuota(r.quota);
+    return r;
+  }
+
+  /** Ask the server to confirm a purchase with RevenueCat now. Returns the server's view of Pro and quota. */
+  async refreshPurchases(): Promise<MeResponse> {
+    const r = await this.authed<MeResponse>('POST', '/v1/me/purchases', undefined, OTHER_TIMEOUT_MS);
     this.setQuota(r.quota);
     return r;
   }
