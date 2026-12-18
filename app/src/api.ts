@@ -13,6 +13,9 @@ import {
   type QuotaInfo,
   type SortRequest,
   type SortResult,
+  type SpaceAuth,
+  type SyncRequest,
+  type SyncResponse,
   type SplitRequest,
   type StepsResult,
   type TokenResponse,
@@ -53,6 +56,7 @@ export class ApiError extends Error {
 
 const AI_TIMEOUT_MS = 25_000;
 const OTHER_TIMEOUT_MS = 8_000;
+const SYNC_TIMEOUT_MS = 20_000;
 
 export interface ApiOptions {
   baseUrl: string;
@@ -274,6 +278,16 @@ export class Api {
   async deleteMe(): Promise<void> {
     await this.authed('DELETE', '/v1/me', undefined, OTHER_TIMEOUT_MS);
     store.remove('quota');
+  }
+
+  /** Push encrypted changes to a backup and pull newer ones. */
+  sync(req: SyncRequest): Promise<SyncResponse> {
+    return this.authed<SyncResponse>('POST', '/v1/sync', req, SYNC_TIMEOUT_MS);
+  }
+
+  /** Delete a backup for every phone that uses it. */
+  async deleteSpace(auth: SpaceAuth): Promise<void> {
+    await this.authed('POST', '/v1/sync/delete', auth, OTHER_TIMEOUT_MS);
   }
 
   private async ai<T>(path: string, body: unknown, normalize: (raw: unknown) => T | null): Promise<T> {

@@ -10,9 +10,15 @@
   "limits": { "cpu_ms": 1000 },
 
   "durable_objects": {
-    "bindings": [{ "name": "VAULT", "class_name": "UserVault" }],
+    "bindings": [
+      { "name": "VAULT", "class_name": "UserVault" },
+      { "name": "SPACES", "class_name": "BackupSpace" },
+    ],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserVault"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["UserVault"] },
+    { "tag": "v2", "new_sqlite_classes": ["BackupSpace"] },
+  ],
 
   "d1_databases": [
     {
@@ -57,7 +63,10 @@
     "staging": {
       "name": "unstuck-api-staging",
       "durable_objects": {
-        "bindings": [{ "name": "VAULT", "class_name": "UserVault" }],
+        "bindings": [
+          { "name": "VAULT", "class_name": "UserVault" },
+          { "name": "SPACES", "class_name": "BackupSpace" },
+        ],
       },
       "d1_databases": [
         {

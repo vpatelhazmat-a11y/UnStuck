@@ -44,6 +44,14 @@ export interface Store {
   isPro(): Promise<boolean>;
   manageUrl(): Promise<string | null>;
   onChange(cb: (pro: boolean) => void): void;
+  /** A free trial that will turn into a paid subscription, if there is one. */
+  trial(): Promise<Trial | null>;
+}
+
+export interface Trial {
+  endsAt: number;
+  /** Localized price charged when the trial ends, if known. */
+  price: string | null;
 }
 
 export class StoreError extends Error {}
@@ -154,6 +162,20 @@ class RevenueCatStore implements Store {
     return (await Purchases.getCustomerInfo()).customerInfo.managementURL;
   }
 
+  async trial(): Promise<Trial | null> {
+    await this.need();
+    const ent = (await Purchases.getCustomerInfo()).customerInfo.entitlements.active[ENTITLEMENT];
+    if (!ent?.isActive || ent.periodType !== 'TRIAL' || !ent.willRenew || !ent.expirationDateMillis) return null;
+    let price: string | null = null;
+    try {
+      const offerings = await Purchases.getOfferings();
+      price = offerings.current?.availablePackages.find((p) => p.product.identifier === ent.productIdentifier)?.product.priceString ?? null;
+    } catch {
+      price = null;
+    }
+    return { endsAt: ent.expirationDateMillis, price };
+  }
+
   onChange(cb: (pro: boolean) => void): void {
     void this.need()
       .then(() => Purchases.addCustomerInfoUpdateListener((ci) => cb(proOf(ci))))
@@ -177,6 +199,7 @@ const noStore: Store = {
   restore: async () => false,
   isPro: async () => false,
   manageUrl: async () => null,
+  trial: async () => null,
   onChange: () => {},
 };
 
@@ -213,6 +236,9 @@ export class FakeStore implements Store {
   restore = async (): Promise<boolean> => this.pro;
   isPro = async (): Promise<boolean> => this.pro;
   manageUrl = async (): Promise<string | null> => null;
+  /** Set by tests to pretend a trial is running. */
+  trialEnds: number | null = null;
+  trial = async (): Promise<Trial | null> => (this.pro && this.trialEnds ? { endsAt: this.trialEnds, price: '$34.99' } : null);
   onChange(cb: (pro: boolean) => void): void {
     this.listeners.push(cb);
   }

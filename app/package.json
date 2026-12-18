@@ -19,6 +19,7 @@
     "@capacitor/app": "~9.0.0",
     "@capacitor/core": "~9.2.0",
     "@capacitor/haptics": "~9.0.0",
+    "@capacitor/local-notifications": "~9.0.1",
     "@capacitor/preferences": "~9.0.2",
     "@capacitor/splash-screen": "~9.0.0",
     "@capacitor/status-bar": "~9.0.0",
@@ -26,7 +27,9 @@
     "@fontsource/atkinson-hyperlegible": "~5.3.1",
     "@fontsource/gabarito": "~5.3.1",
     "@revenuecat/purchases-capacitor": "~15.4.0",
-    "@unstuck/shared": "*"
+    "@unstuck/shared": "*",
+    "capacitor-live-activity": "~9.0.0",
+    "capacitor-secure-storage-plugin": "^0.15.0"
   },
   "devDependencies": {
     "@capacitor/android": "~9.2.0",

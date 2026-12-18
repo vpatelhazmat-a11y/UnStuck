@@ -2,7 +2,6 @@ import { DurableObject } from 'cloudflare:workers';
 import type { QuotaInfo } from '@unstuck/shared';
 import type { Binding } from './attest';
 import type { Env } from './env';
-import { SYNC_LIMITS, mergeFields, type Change, type Fields, type Row, type SyncKind } from './sync';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 /** Lifetime purchases never expire. */
@@ -10,12 +9,9 @@ export const FOREVER = 253402300799000;
 
 export type ReserveResult = { ok: true; useId: number; quota: QuotaInfo; pro: boolean } | { ok: false; quota: QuotaInfo; pro: boolean };
 
-/** Rows travel as a JSON string: field values are arbitrary JSON, which RPC types cannot describe. */
-export type SyncResult = { ok: true; seq: number; rowsJson: string; more: boolean; applied: number } | { ok: false; code: 'pro_required' };
-
 /**
- * One UserVault per device (later per account). It holds that user's quota,
- * Pro status and synced rows in its own SQLite database, so no single
+ * One UserVault per device. It holds that device's quota and Pro status
+ * in its own SQLite database, so no single
  * database is shared by every user and one busy user cannot slow another.
  *
  * Calls into a Durable Object run one at a time, so reserve() can never
@@ -139,67 +135,19 @@ export class UserVault extends DurableObject<Env> {
     this.sql.exec('DELETE FROM uses WHERE id = ?', useId);
   }
 
-  /* ---------------- sync ---------------- */
-
-  private nextSeq(): number {
-    const n = (Number(this.getMeta('seq') ?? '0') || 0) + 1;
-    this.setMeta('seq', String(n));
-    return n;
-  }
-
-  sync(since: number, changesJson: string, now: number): SyncResult {
-    if (!this.isPro(now)) return { ok: false, code: 'pro_required' };
-    // Already validated by parseSyncBody in the Worker.
-    const changes = JSON.parse(changesJson) as Change[];
-    let applied = 0;
-    this.ctx.storage.transactionSync(() => {
-      for (const c of changes) {
-        const cur = this.sql.exec<{ fields: string }>('SELECT fields FROM rows WHERE kind = ? AND id = ?', c.kind, c.id).toArray()[0];
-        const merged = mergeFields(cur ? (JSON.parse(cur.fields) as Fields) : null, c.fields);
-        if (!merged.changed) continue;
-        const seq = this.nextSeq();
-        this.sql.exec(
-          'INSERT INTO rows (kind, id, fields, seq) VALUES (?, ?, ?, ?) ON CONFLICT(kind, id) DO UPDATE SET fields = excluded.fields, seq = excluded.seq',
-          c.kind,
-          c.id,
-          JSON.stringify(merged.fields),
-          seq,
-        );
-        applied++;
-      }
-    });
-    const page = this.sql
-      .exec<{ kind: string; id: string; fields: string; seq: number }>(
-        'SELECT kind, id, fields, seq FROM rows WHERE seq > ? ORDER BY seq ASC LIMIT ?',
-        since,
-        SYNC_LIMITS.PAGE + 1,
-      )
-      .toArray();
-    const more = page.length > SYNC_LIMITS.PAGE;
-    const rows: Row[] = page.slice(0, SYNC_LIMITS.PAGE).map((r) => ({
-      kind: r.kind as SyncKind,
-      id: r.id,
-      fields: JSON.parse(r.fields) as Fields,
-      seq: r.seq,
-    }));
-    // With more pages, the client continues from the last row it got; otherwise it is fully caught up.
-    const seq = more ? rows[rows.length - 1]!.seq : Number(this.getMeta('seq') ?? '0') || 0;
-    return { ok: true, seq, rowsJson: JSON.stringify(rows), more, applied };
-  }
-
   /* ---------------- deletion ---------------- */
 
   /**
-   * Erase everything this user stored with us: synced rows, usage history and
-   * device details. Purchase state is kept so a paying user does not lose
-   * what they bought; RevenueCat holds the purchase record itself. The sync
-   * counter is kept too, so other devices never miss rows written afterwards.
+   * Erase everything this device stored with us: usage history and device
+   * details (backups are separate; see BackupSpace.erase). Purchase state is
+   * kept so a paying user does not lose what they bought; RevenueCat holds
+   * the purchase record itself. Rows from the old per-device sync are removed.
    */
   wipe(): void {
     this.ctx.storage.transactionSync(() => {
       this.sql.exec('DELETE FROM rows');
       this.sql.exec('DELETE FROM uses');
-      this.sql.exec("DELETE FROM meta WHERE key NOT IN ('pro_until', 'rc_event_ts', 'seq')");
+      this.sql.exec("DELETE FROM meta WHERE key NOT IN ('pro_until', 'rc_event_ts')");
     });
   }
 }

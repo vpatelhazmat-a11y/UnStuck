@@ -1,4 +1,4 @@
-import type { Bucket, Energy, Mode, Spice } from '@unstuck/shared';
+import { cut, type Bucket, type Energy, type Mode, type Spice } from '@unstuck/shared';
 
 /* ---------------- types ---------------- */
 
@@ -170,11 +170,13 @@ export function reviveTasks(raw: unknown): Task[] {
   const out: Task[] = [];
   for (const r of raw) {
     if (!isObj(r) || typeof r.id !== 'string' || typeof r.title !== 'string' || !r.title) continue;
+    // Generous caps: they only stop runaway data (a damaged file or backup), never real use.
     const steps = Array.isArray(r.steps)
       ? r.steps
           .filter(isObj)
           .filter((s) => typeof s.t === 'string' && s.t)
-          .map((s) => ({ t: String(s.t), done: s.done === true, at: typeof s.at === 'number' ? s.at : 0 }))
+          .slice(0, 80)
+          .map((s) => ({ t: cut(String(s.t), 400), done: s.done === true, at: typeof s.at === 'number' ? s.at : 0 }))
       : [];
     const spice = r.spice === 1 || r.spice === 2 || r.spice === 3 || r.spice === 4 || r.spice === 5 ? r.spice : 3;
     const bucket = r.bucket === 'now' || r.bucket === 'soon' || r.bucket === 'someday' ? r.bucket : 'soon';
@@ -182,7 +184,7 @@ export function reviveTasks(raw: unknown): Task[] {
     const mode = ['', 'studying', 'cleaning', 'work', 'admin', 'creative'].includes(r.mode as string) ? (r.mode as Mode) : '';
     out.push({
       id: r.id,
-      title: r.title,
+      title: cut(r.title, 300),
       bucket,
       energy,
       minutes: typeof r.minutes === 'number' && r.minutes > 0 ? r.minutes : null,

@@ -28,10 +28,11 @@ import { intVar, type Env } from './env';
 import { getConfig } from './flags';
 import { BASE_HEADERS, HttpError, allowedOrigin, errorResponse, json, preflight, readJson, withCors } from './http';
 import { handleRevenueCat, rcHooks, restLookup } from './revenuecat';
-import { SYNC_LIMITS, parseSyncBody } from './sync';
+import { SPACE_PART_RE, SYNC_LIMITS, parseSyncBody } from './sync';
 import { REFRESH_WINDOW_MS, TOKEN_TTL_MS, signToken, verifyToken, type TokenClaims } from './token';
 
 export { UserVault } from './vault';
+export { BackupSpace } from './space';
 /** Test-only seams for device checks. */
 export { attestHooks, rcHooks };
 
@@ -224,17 +225,57 @@ async function ai<Req, Res>(
   return json(body);
 }
 
+/* ---------------- encrypted backup and sync ---------------- */
+
+function spaceAuth(body: unknown): { space: string; key: string } {
+  const o = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
+  if (typeof o.space !== 'string' || !SPACE_PART_RE.test(o.space) || typeof o.key !== 'string' || !SPACE_PART_RE.test(o.key))
+    throw new HttpError('bad_request', 'A backup id and key are required.');
+  return { space: o.space, key: o.key };
+}
+
+/** The server keeps only a hash of the space key, so a copy of its storage cannot be used to write. */
+async function keyHash(key: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`unstuck-space-key|${key}`)));
+  return [...d].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+const spaceStub = (env: Env, space: string) => env.SPACES.getByName(`space:${space}`);
+
+/**
+ * Push encrypted changes and pull everything newer than `since`.
+ * Writing (and creating a backup) needs Pro on this device; reading does not,
+ * so someone whose subscription ended can still restore what they backed up.
+ */
 async function sync(c: Ctx): Promise<Response> {
   const claims = await authenticate(c);
   await burstLimit(c.env.API_RL, claims.sub, 'requests');
   const cfg = await getConfig(c.env, c.now);
-  if (!cfg.syncEnabled) throw new HttpError('sync_disabled', 'Sync is switched off right now. Everything is safe on your device.', { retryAfter: 300 });
-  const parsed = parseSyncBody(await readJson(c.req, SYNC_LIMITS.MAX_BODY_BYTES), c.now);
+  if (!cfg.syncEnabled) throw new HttpError('sync_disabled', 'Backup is switched off for a while. Everything is safe on your phone.', { retryAfter: 300 });
+  const body = await readJson(c.req, SYNC_LIMITS.MAX_BODY_BYTES);
+  const { space, key } = spaceAuth(body);
+  const parsed = parseSyncBody(body, c.now);
   if (!parsed.ok) throw new HttpError('bad_request', parsed.message);
-  const r = await c.env.VAULT.getByName(claims.sub).sync(parsed.since, JSON.stringify(parsed.changes), c.now);
-  if (!r.ok) throw new HttpError('pro_required', 'Sync is part of Unstuck Pro.');
+  const create = (body as Record<string, unknown>).create === true;
+  if ((create || parsed.changes.length > 0) && !(await c.env.VAULT.getByName(claims.sub).isPro(c.now)))
+    throw new HttpError('pro_required', 'Backup and sync are part of Unstuck Pro.');
+  const r = await spaceStub(c.env, space).sync(await keyHash(key), create, parsed.since, JSON.stringify(parsed.changes), c.now);
+  if (!r.ok) {
+    if (r.code === 'not_found') throw new HttpError('not_found', 'No backup matches this code. Check it and try again.');
+    throw new HttpError('forbidden', 'This code does not open that backup.');
+  }
   c.log.applied = r.applied;
   return new Response(`{"seq":${r.seq},"more":${r.more},"rows":${r.rowsJson}}`, { headers: BASE_HEADERS });
+}
+
+/** Delete a whole backup, for every phone that uses it. Needs the key, not Pro. */
+async function deleteSpace(c: Ctx): Promise<Response> {
+  const claims = await authenticate(c);
+  await burstLimit(c.env.API_RL, claims.sub, 'requests');
+  const { space, key } = spaceAuth(await readJson(c.req, 4096));
+  const r = await spaceStub(c.env, space).erase(await keyHash(key));
+  if (!r.ok) throw new HttpError('forbidden', 'This code does not open that backup.');
+  return json({ ok: true });
 }
 
 function health(c: Ctx): Response {
@@ -276,6 +317,7 @@ const ROUTES: Record<string, Handler> = {
   'POST /v1/ai/breakdown': (c) => ai(c, validateBreakdownRequest, breakdownCall, normalizeBreakdownResult),
   'POST /v1/ai/split': (c) => ai(c, validateSplitRequest, splitCall, normalizeSplitResult),
   'POST /v1/sync': sync,
+  'POST /v1/sync/delete': deleteSpace,
   'POST /v1/webhooks/revenuecat': (c) => handleRevenueCat(c.req, c.env, undefined, c.now),
 };
 

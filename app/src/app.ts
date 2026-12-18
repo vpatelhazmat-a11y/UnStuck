@@ -22,8 +22,12 @@ import {
   type Task,
 } from './model';
 import { offlineSort, offlineSplit, starterSteps } from './offline';
+import { clearWidgets, hideLiveTimer, publishWidgets, showLiveTimer, adoptLiveTimer, type WidgetTask } from './native';
+import { notify } from './notify';
 import { StoreError, createStore, type Plan, type Store } from './purchases';
-import { buzz, hideNativeSplash, onAppState, onBackButton, platform, setStatusBar } from './platform';
+import { secrets } from './secrets';
+import { SyncCodeError, Syncer } from './sync';
+import { buzz, hideNativeSplash, onAppState, onBackButton, onOpenUrl, platform, setStatusBar } from './platform';
 import { chime, fanfare, plip, setSoundEnabled, soundEnabled, squeak, tone, unlockAudio } from './sound';
 import * as store from './storage';
 import { blob, layout, pipPos, trailPath, type Layout, type Point } from './track';
@@ -52,6 +56,8 @@ function persist(): void {
   if (S.sample) return;
   store.set('tasks', S.tasks);
   store.set('used', true);
+  syncer?.changed();
+  publishWidgetsNow();
 }
 
 function save(t: Task, opts: RenderOpts = {}): void {
@@ -70,12 +76,20 @@ function dropSample(): void {
 }
 
 function setFocus(id: string | null): void {
+  const changed = S.focus !== id;
   S.focus = id;
   if (!S.sample) store.set('focus', id);
+  if (changed && (T.run || T.left < T.total)) timerSide();
+  else if (changed) publishWidgetsNow();
 }
 
 function refreshSaveStatus(): void {
-  $('#saveSt').textContent = S.sample ? 'Sample, not saved' : 'Saved on this device';
+  let text = S.sample ? 'Sample, not saved' : 'Saved on this device';
+  if (!S.sample && syncer?.on) {
+    const st = syncer.status;
+    text = st.busy ? 'Backing up…' : st.problem ? 'Saved on this device · backup waiting' : st.lastOk ? 'Saved and backed up' : 'Saved on this device';
+  }
+  $('#saveSt').textContent = text;
 }
 
 /* ---------------- sound button ---------------- */
@@ -584,6 +598,7 @@ function tick(): void {
     say('Five minutes, done. Keep going, or stop here. Both count.', { ttl: 12000 });
     drawTimerBtns();
     updateSun();
+    timerSide();
   }
 }
 
@@ -997,33 +1012,46 @@ function openWins(): void {
 
 /* ---------------- sheets (dialogs) ---------------- */
 
-let sheetReturn: HTMLElement | null = null;
+/** Open sheets, top last. A sheet can open over another (Settings → paywall → confirm). */
+const sheetStack: Array<{ ov: HTMLElement; back: HTMLElement | null }> = [];
 
 function openSheet(ov: HTMLElement, first: HTMLElement): void {
-  sheetReturn = document.activeElement as HTMLElement | null;
+  if (!ov.hidden) {
+    first.focus();
+    return;
+  }
+  sheetStack.push({ ov, back: document.activeElement as HTMLElement | null });
+  ov.style.zIndex = String(70 + sheetStack.length);
   ov.hidden = false;
   first.focus();
 }
 
+/** Close the top sheet and return focus to whatever opened it. False if none was open. */
 function closeSheets(): boolean {
-  const open = $$('.ovl').filter((o) => !o.hidden);
-  if (!open.length) return false;
-  open.forEach((o) => (o.hidden = true));
-  sheetReturn?.focus?.();
-  sheetReturn = null;
-  return true;
+  const top = sheetStack.pop();
+  if (top) {
+    top.ov.hidden = true;
+    top.back?.focus?.();
+    return true;
+  }
+  const stray = $$('.ovl').filter((o) => !o.hidden);
+  stray.forEach((o) => (o.hidden = true));
+  return stray.length > 0;
 }
 
-/** Keep keyboard focus inside an open sheet. */
+/** Keep keyboard focus inside the top sheet. */
 function trapFocus(e: KeyboardEvent): void {
   if (e.key !== 'Tab') return;
-  const ov = $$('.ovl').find((o) => !o.hidden);
+  const ov = sheetStack[sheetStack.length - 1]?.ov ?? $$('.ovl').find((o) => !o.hidden);
   if (!ov) return;
   const items = $$<HTMLElement>('a[href],button:not([disabled]),textarea:not([hidden]),input,select', ov).filter((x) => x.offsetParent !== null);
   if (!items.length) return;
   const first = items[0]!;
   const last = items[items.length - 1]!;
-  if (e.shiftKey && document.activeElement === first) {
+  if (!ov.contains(document.activeElement)) {
+    e.preventDefault();
+    first.focus();
+  } else if (e.shiftKey && document.activeElement === first) {
     e.preventDefault();
     last.focus();
   } else if (!e.shiftKey && document.activeElement === last) {
@@ -1353,9 +1381,11 @@ function wire(): void {
       if (T.iv) clearInterval(T.iv);
       T.iv = 0;
       T.run = false;
+      T.left = Math.max(0, Math.ceil((T.end - now()) / 1000));
       say('Paused. The sun will wait for you.', { ttl: 5000 });
       drawTimerBtns();
       updateSun();
+      timerSide();
       return;
     }
     if (T.done) {
@@ -1377,6 +1407,8 @@ function wire(): void {
     drawTimerBtns();
     updateSun();
     tone(440, 660, 0.25, 0.1);
+    timerSide();
+    void maybeAskAlerts();
   });
   $('#tPlus').addEventListener('click', () => {
     T.total += 300;
@@ -1384,12 +1416,14 @@ function wire(): void {
     T.end += 3e5;
     say('Five more minutes of sun. You’re rolling.', { ttl: 4000 });
     updateSun();
+    timerSide();
   });
   $('#tReset').addEventListener('click', () => {
     if (T.iv) clearInterval(T.iv);
     Object.assign(T, { total: 300, left: 300, run: false, done: false, iv: 0 });
     drawTimerBtns();
     updateSun();
+    timerSide();
   });
 
   /* body double */
@@ -1519,10 +1553,498 @@ function wire(): void {
   onAppState((active) => {
     if (!active) {
       store.flush();
+      if (syncer.on) void syncer.run();
       return;
     }
     if (T.run) tick();
     void loadRemoteConfig();
+    if (syncer.on) void syncer.run();
+    void syncTrialReminder();
+  });
+}
+
+/* ---------------- Lock Screen timer, alerts and widgets ---------------- */
+
+interface SavedTimer {
+  total: number;
+  left: number;
+  end: number;
+  run: boolean;
+  done: boolean;
+  task: string | null;
+}
+
+const alertsOn = (): boolean => store.get<boolean>('alerts', true) !== false;
+const nextStepOf = (t: Task | null): string => t?.steps.find((x) => !x.done)?.t ?? '';
+
+function saveTimer(): void {
+  const v: SavedTimer = { total: T.total, left: T.left, end: T.end, run: T.run, done: T.done, task: S.focus };
+  store.set('timer', v, true);
+}
+
+/** Bring back a timer from before the app was closed. One that ended meanwhile shows as done, quietly. */
+function restoreTimer(): void {
+  const v = store.get<Partial<SavedTimer> | null>('timer', null);
+  if (!v || typeof v.total !== 'number' || !(v.total > 0) || v.total > 6 * 3600 || typeof v.left !== 'number') return;
+  if (typeof v.task === 'string' && byId(v.task)) S.focus = v.task;
+  T.total = Math.round(v.total);
+  if (v.run && typeof v.end === 'number') {
+    T.end = v.end;
+    T.left = Math.max(0, Math.min(T.total, Math.ceil((v.end - now()) / 1000)));
+    if (T.left > 0) {
+      T.run = true;
+      T.iv = setInterval(tick, 1000);
+    } else T.done = true;
+  } else {
+    T.left = Math.max(0, Math.min(T.total, Math.round(v.left)));
+    T.done = v.done === true;
+  }
+}
+
+/** Keep the alert, the Lock Screen timer and the widgets in step with the in-app timer. */
+function timerSide(): void {
+  saveTimer();
+  const t = byId(S.focus);
+  const step = nextStepOf(t);
+  const live = { endsAt: T.end, leftSec: T.left, totalSec: T.total, task: t?.title ?? 'Five minutes', step };
+  if (T.run && alertsOn()) {
+    void notify.timerAt(T.end, step ? `Tick off “${step}” if it’s done. Keep going or stop: both count.` : 'Keep going or stop here. Both count.');
+    void showLiveTimer({ ...live, state: 'running' });
+  } else {
+    void notify.cancelTimer();
+    if (T.done && alertsOn()) void showLiveTimer({ ...live, state: 'done', leftSec: 0 });
+    else if (!T.run && !T.done && T.left < T.total && alertsOn()) void showLiveTimer({ ...live, state: 'paused' });
+    else void hideLiveTimer();
+  }
+  publishWidgetsNow();
+}
+
+/** The first time the timer starts, ask (once) whether Pip may alert when it ends. */
+async function maybeAskAlerts(): Promise<void> {
+  if (!notify.available || !alertsOn() || (await notify.permission()) !== 'prompt') return;
+  if (await notify.ask()) timerSide();
+}
+
+function widgetTask(t: Task): WidgetTask {
+  return { id: t.id, title: t.title, next: t.steps.find((x) => !x.done)?.t ?? null, done: t.steps.filter((x) => x.done).length, total: t.steps.length };
+}
+
+function publishWidgetsNow(): void {
+  if (S.sample) {
+    clearWidgets();
+    return;
+  }
+  const nowList = S.tasks.filter((t) => !t.done && t.bucket === 'now');
+  const f = byId(S.focus);
+  const paused = !T.run && !T.done && T.left < T.total;
+  publishWidgets({
+    focus: f && !f.done ? widgetTask(f) : null,
+    now: nowList.slice(0, 3).map(widgetTask),
+    nowCount: nowList.length,
+    timer: T.run || paused ? { state: T.run ? 'running' : 'paused', endsAt: T.end, left: T.left, total: T.total } : null,
+  });
+}
+
+/** Trial reminder: scheduled from the store's own record, so it follows cancellations too. */
+async function syncTrialReminder(): Promise<void> {
+  if (!notify.available || !shop.available) return;
+  await notify.trialReminder(await shop.trial().catch(() => null));
+}
+
+/** Links from widgets, the Lock Screen timer and notifications. */
+function openLink(kind: string, id = ''): void {
+  while (closeSheets()) {
+    /* close everything */
+  }
+  if (kind === 'task' && byId(id)) openFocus(id);
+  else if (kind === 'timer') $('#sun').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  else if (kind === 'add') {
+    $('#dumpP').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+    $<HTMLTextAreaElement>('#dumpText').focus();
+  } else if (kind === 'pro') void openPaywall();
+}
+
+/* ---------------- backup and sync ---------------- */
+
+let syncer: Syncer;
+let bkView: 'main' | 'code' | 'join' = 'main';
+let bkCode = '';
+let bkBusy = false;
+
+function makeSyncer(): Syncer {
+  return new Syncer({
+    transport: { sync: (r) => api.sync(r), deleteSpace: (a) => api.deleteSpace(a) },
+    secrets,
+    loadState: () => store.get<unknown>('sync', null),
+    saveState: (st) => (st ? store.set('sync', st) : store.remove('sync')),
+    tasks: () => (S.sample ? [] : S.tasks),
+    setTasks: (tasks) => {
+      if (S.sample) {
+        S.sample = false;
+        S.focus = null;
+      }
+      S.tasks = tasks;
+      if (S.focus && !byId(S.focus)) setFocus(null);
+      store.set('tasks', S.tasks);
+      store.set('used', true);
+      renderAll();
+      publishWidgetsNow();
+    },
+    canWrite: () => isPro(),
+    now,
+    onStatus: () => {
+      refreshSaveStatus();
+      if (!$('#setOv').hidden && bkView === 'main' && !bkBusy) drawBackup();
+    },
+  });
+}
+
+function backupLine(): { cls: 'ok' | 'warn' | 'bad'; text: string } {
+  const st = syncer.status;
+  if (st.busy) return { cls: 'ok', text: 'Backing up…' };
+  switch (st.problem) {
+    case 'offline':
+      return { cls: 'warn', text: 'Waiting for a connection. Your changes are safe on this phone.' };
+    case 'pro':
+      return { cls: 'warn', text: 'Paused: backing up new changes needs Pro. Your backup can still be restored.' };
+    case 'gone':
+      return { cls: 'bad', text: 'This backup was deleted from another phone. Your tasks are still here.' };
+    case 'paused':
+      return { cls: 'warn', text: 'Backup is paused for a little while. It picks up again on its own.' };
+    case 'error':
+      return { cls: 'warn', text: 'Couldn’t back up just now. Pip will try again.' };
+    default:
+      return { cls: 'ok', text: st.lastOk ? `Backed up ${agoLabel(st.lastOk)}.` : 'Backup is on.' };
+  }
+}
+
+function agoLabel(t: number): string {
+  const m = Math.round((now() - t) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} minute${m === 1 ? '' : 's'} ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} hour${h === 1 ? '' : 's'} ago`;
+  return whenLabel(t).toLowerCase();
+}
+
+function bkMsg(text: string, isError = false): void {
+  const m = document.getElementById('bkMsg');
+  if (!m) return;
+  m.textContent = text;
+  m.classList.toggle('err', isError);
+}
+
+function drawBackup(): void {
+  const box = $('#bkBody');
+  if (bkView === 'code') {
+    box.innerHTML = `<p class="sub">This is your <b>recovery code</b>. It’s the only way to open your backup on another phone, and no one at Unstuck can see it or reset it.</p>
+<p class="code" id="bkCode">${bkCode
+      .split('-')
+      .map((g, i, a) => `<span>${esc(g)}${i < a.length - 1 ? '-' : ''}</span>`)
+      .join('<wbr>')}</p>
+<div class="sheetbtns"><button class="btn line" id="bkCopy">Copy code</button><button class="btn tom" id="bkSaved">I’ve saved it</button></div>
+<p class="fine">Keep it somewhere safe, like your password manager. Anyone with this code can read your backup.</p>
+<p class="pmsg" id="bkMsg" role="status"></p>`;
+    return;
+  }
+  if (bkView === 'join') {
+    box.innerHTML = `<p class="sub">Type the recovery code from your other phone. Tasks from the backup are added to any already here.</p>
+<label class="fld" for="bkIn">Recovery code</label>
+<input class="codein" id="bkIn" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="48" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" aria-describedby="bkMsg">
+<p class="pmsg" id="bkMsg" role="status"></p>
+<div class="sheetbtns"><button class="btn tom" id="bkJoinGo">Restore</button><button class="btn line" id="bkBack">Back</button></div>`;
+    return;
+  }
+  if (!syncer.on) {
+    box.innerHTML = `<p class="sub">Keep your tasks safe if you lose your phone, and the same on all your phones. They’re encrypted on this phone first, so no one else can read them. Not even us.</p>
+<div class="sheetbtns"><button class="btn tom" id="bkOn">Turn on backup</button><button class="btn line" id="bkJoin">I have a recovery code</button></div>
+<p class="pmsg" id="bkMsg" role="status"></p>`;
+    return;
+  }
+  const line = backupLine();
+  const st = syncer.status;
+  const extra =
+    st.problem === 'pro'
+      ? '<button class="btn tom" id="bkPro">Go Pro</button>'
+      : st.problem === 'gone'
+        ? '<button class="btn tom" id="bkNew">Start a new backup</button>'
+        : `<button class="btn line" id="bkNow"${st.busy ? ' disabled' : ''}>Back up now</button>`;
+  box.innerHTML = `<p class="bkst"><i class="dot ${line.cls}" aria-hidden="true"></i><span>${esc(line.text)}</span></p>
+${st.rescued ? `<p class="fine">Pip noticed ${st.rescued} task${st.rescued === 1 ? '' : 's'} missing on this phone and brought ${st.rescued === 1 ? 'it' : 'them'} back from your backup.</p>` : ''}
+<div class="sheetbtns">${extra}${st.problem === 'gone' ? '' : '<button class="btn line" id="bkShow">Show recovery code</button>'}</div>
+<p class="pmsg" id="bkMsg" role="status"></p>
+<button class="linkbtn" id="bkOff">Turn off backup</button>`;
+}
+
+function syncErrorText(e: unknown): string {
+  if (e instanceof SyncCodeError) return e.message;
+  if (e instanceof ApiError) {
+    if (e.code === 'not_found') return 'No backup matches this code. Check it and try again.';
+    if (e.code === 'forbidden') return 'This code doesn’t open that backup.';
+    if (e.code === 'pro_required') return 'Turning on backup needs Unstuck Pro.';
+    if (e.code === 'sync_disabled') return 'Backup is paused for a little while. Please try again later.';
+    if (e.kind === 'offline' || e.kind === 'unavailable') return 'Couldn’t reach Unstuck’s server. Check your connection and try again.';
+  }
+  return 'Something went wrong. Please try again.';
+}
+
+async function backupClick(id: string, btn: HTMLButtonElement): Promise<void> {
+  if (bkBusy) return;
+  const busy = async (label: string, fn: () => Promise<void>): Promise<void> => {
+    bkBusy = true;
+    const was = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = label;
+    bkMsg('');
+    try {
+      await fn();
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = was;
+      bkMsg(syncErrorText(e), true);
+    } finally {
+      bkBusy = false;
+    }
+  };
+  switch (id) {
+    case 'bkOn':
+    case 'bkNew':
+      if (!isPro()) {
+        void openPaywall('Backup and sync are part of Unstuck Pro.');
+        return;
+      }
+      return busy('Turning on…', async () => {
+        if (id === 'bkNew') await syncer.disable(false);
+        bkCode = await syncer.enable();
+        bkView = 'code';
+        drawBackup();
+        $('#bkSaved').focus();
+      });
+    case 'bkJoin':
+      bkView = 'join';
+      drawBackup();
+      $('#bkIn').focus();
+      return;
+    case 'bkBack':
+      bkView = 'main';
+      drawBackup();
+      $('#bkJoin').focus();
+      return;
+    case 'bkJoinGo': {
+      const code = $<HTMLInputElement>('#bkIn').value;
+      return busy('Restoring…', async () => {
+        const added = await syncer.join(code);
+        bkView = 'main';
+        drawBackup();
+        toast(added ? `Restored ${added} task${added === 1 ? '' : 's'} from your backup.` : 'Backup is on. Your tasks will stay in step.');
+      });
+    }
+    case 'bkCopy':
+      try {
+        await navigator.clipboard.writeText(bkCode);
+        bkMsg('Copied.');
+      } catch {
+        const r = document.createRange();
+        r.selectNodeContents($('#bkCode'));
+        getSelection()?.removeAllRanges();
+        getSelection()?.addRange(r);
+        bkMsg('Selected. Copy it from here.');
+      }
+      return;
+    case 'bkSaved':
+      bkView = 'main';
+      bkCode = '';
+      drawBackup();
+      return;
+    case 'bkShow':
+      bkCode = (await syncer.code()) ?? '';
+      bkView = 'code';
+      drawBackup();
+      $('#bkSaved').focus();
+      return;
+    case 'bkNow':
+      bkMsg('');
+      await syncer.run();
+      drawBackup();
+      return;
+    case 'bkPro':
+      void openPaywall('Backing up new changes is part of Unstuck Pro.');
+      return;
+    case 'bkOff':
+      askTurnOff();
+      return;
+  }
+}
+
+function askTurnOff(): void {
+  ask('Turn off backup?', '<p class="sub">Your tasks stay on this phone either way.</p>', [
+    {
+      label: 'Turn off on this phone',
+      kind: 'line',
+      run: async () => {
+        await syncer.disable(false);
+        closeSheets();
+        drawBackup();
+        toast('Backup is off on this phone. Your backup is still there for your other phones.');
+      },
+    },
+    {
+      label: 'Turn off and delete the backup',
+      kind: 'danger',
+      run: async () => {
+        await syncer.disable(true);
+        closeSheets();
+        drawBackup();
+        toast('Backup deleted. Your tasks are still on this phone.');
+      },
+    },
+    { label: 'Cancel', kind: 'line', run: () => void closeSheets() },
+  ]);
+}
+
+/* ---------------- confirm sheet ---------------- */
+
+interface AskButton {
+  label: string;
+  kind: 'tom' | 'line' | 'danger';
+  run: (b: HTMLButtonElement) => void | Promise<void>;
+}
+
+let askButtons: AskButton[] = [];
+
+function ask(title: string, bodyHtml: string, buttons: AskButton[]): void {
+  askButtons = buttons;
+  $('#askH').textContent = title;
+  $('#askBody').innerHTML = bodyHtml;
+  $('#askMsg').textContent = '';
+  $('#askBtns').innerHTML = buttons.map((b, i) => `<button class="btn ${b.kind} wide" data-ask="${i}">${esc(b.label)}</button>`).join('');
+  const last = $<HTMLButtonElement>(`[data-ask="${buttons.length - 1}"]`);
+  openSheet($('#askOv'), last);
+}
+
+async function askClick(b: HTMLButtonElement): Promise<void> {
+  const btn = askButtons[Number(b.dataset.ask)];
+  if (!btn || b.disabled) return;
+  const all = $$<HTMLButtonElement>('[data-ask]');
+  all.forEach((x) => (x.disabled = true));
+  try {
+    await btn.run(b);
+  } catch (e) {
+    $('#askMsg').textContent = syncErrorText(e);
+  } finally {
+    all.forEach((x) => (x.disabled = false));
+  }
+}
+
+/* ---------------- settings ---------------- */
+
+async function drawAlerts(): Promise<void> {
+  $('#ntSec').hidden = !notify.available;
+  if (!notify.available) return;
+  const perm = await notify.permission();
+  const box = $<HTMLInputElement>('#ntTimer');
+  box.checked = alertsOn() && perm !== 'denied';
+  const note = $('#ntNote');
+  const exact = $('#ntExact');
+  exact.hidden = true;
+  note.hidden = true;
+  if (alertsOn() && perm === 'denied') {
+    note.hidden = false;
+    note.textContent = `Notifications are off for Unstuck. Turn them on in your phone’s Settings › ${platform === 'ios' ? 'Notifications' : 'Apps'} › Unstuck.`;
+  } else if (alertsOn() && perm === 'granted' && !(await notify.exactAllowed())) {
+    note.hidden = false;
+    note.textContent = 'Your phone may deliver the alert a little late.';
+    exact.hidden = false;
+  }
+}
+
+function openSettings(): void {
+  bkView = 'main';
+  bkCode = '';
+  $('#bkSec').hidden = !api.enabled;
+  if (api.enabled) drawBackup();
+  setLink('#setPrivacy', import.meta.env.VITE_PRIVACY_URL);
+  setLink('#setTerms', import.meta.env.VITE_TERMS_URL);
+  $('#setVer').textContent = `Version ${__APP_VERSION__}`;
+  openSheet($('#setOv'), $('#setClose'));
+  void drawAlerts();
+  if (syncer.on) void syncer.run();
+}
+
+function askDelete(): void {
+  const items = [
+    '<li>Your tasks, steps and wins on this phone</li>',
+    syncer.on ? '<li>Your backup, on every phone that uses it</li>' : '',
+    api.enabled ? '<li>What Unstuck’s server keeps about this phone: how many AI helps it has used</li>' : '',
+    '<li>Your settings and any scheduled alerts</li>',
+  ].join('');
+  const keep = isPro()
+    ? `<p class="fine">Your Pro purchase stays with this phone. Deleting data doesn’t cancel a subscription: do that in ${storeName()} settings.</p>`
+    : '';
+  ask('Delete my data?', `<p class="sub">This can’t be undone. It deletes:</p><ul class="dellist">${items}</ul>${keep}`, [
+    {
+      label: 'Delete everything',
+      kind: 'danger',
+      run: async (b) => {
+        b.textContent = 'Deleting…';
+        try {
+          if (api.enabled) await api.deleteMe();
+          if (syncer.on) await syncer.disable(true);
+        } catch {
+          b.textContent = 'Delete everything';
+          $('#askMsg').textContent = 'Couldn’t reach Unstuck’s server, so your data wasn’t deleted. Please try again when you’re online.';
+          return;
+        }
+        if (T.iv) clearInterval(T.iv);
+        await notify.clearAll();
+        await hideLiveTimer();
+        clearWidgets();
+        await sleep(500);
+        await store.eraseUserData();
+        location.reload();
+      },
+    },
+    { label: 'Keep my data', kind: 'line', run: () => void closeSheets() },
+  ]);
+}
+
+function wireSettings(): void {
+  $('#setBtn').addEventListener('click', openSettings);
+  $('#setClose').addEventListener('click', () => closeSheets());
+  $('#setOv').addEventListener('click', (e) => {
+    if ((e.target as Element).id === 'setOv') closeSheets();
+  });
+  $('#bkBody').addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('button[id]');
+    if (b) void backupClick(b.id, b);
+  });
+  $('#bkBody').addEventListener('keydown', (e) => {
+    if ((e.target as Element).id === 'bkIn' && (e as KeyboardEvent).key === 'Enter') {
+      e.preventDefault();
+      $<HTMLButtonElement>('#bkJoinGo').click();
+    }
+  });
+  $('#ntTimer').addEventListener('change', async (e) => {
+    const box = e.target as HTMLInputElement;
+    if (box.checked) {
+      store.set('alerts', true);
+      if ((await notify.permission()) === 'prompt') await notify.ask();
+    } else store.set('alerts', false);
+    timerSide();
+    await drawAlerts();
+  });
+  $('#ntExact').addEventListener('click', async () => {
+    await notify.allowExact();
+    timerSide();
+    await drawAlerts();
+  });
+  $('#delBtn').addEventListener('click', askDelete);
+  $('#askBtns').addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('[data-ask]');
+    if (b) void askClick(b);
+  });
+  $('#askOv').addEventListener('click', (e) => {
+    if ((e.target as Element).id === 'askOv') closeSheets();
   });
 }
 
@@ -1535,6 +2057,7 @@ function setPro(from: 'store' | 'server', on: boolean): void {
   if (before !== isPro()) {
     drawPro();
     renderPlan();
+    if (isPro() && syncer?.status.problem === 'pro') void syncer.run();
   }
 }
 
@@ -1652,8 +2175,13 @@ async function buySelected(): Promise<void> {
       closeSheets();
       fanfare();
       bigBurst();
-      toast('Welcome to Pro. Thank you for supporting Unstuck.');
       void confirmWithServer();
+      const trial = notify.available ? await shop.trial().catch(() => null) : null;
+      toast(trial ? 'Welcome to Pro. Pip will remind you 2 days before the trial ends.' : 'Welcome to Pro. Thank you for supporting Unstuck.');
+      if (trial) {
+        if ((await notify.permission()) === 'prompt') await notify.ask();
+        await notify.trialReminder(trial);
+      }
     } else if (r === 'pending') proMsg('Your purchase is waiting for approval. Pro switches on as soon as it goes through.');
   } catch (e) {
     proMsg(e instanceof StoreError ? e.message : 'The purchase didn’t go through. You haven’t been charged.');
@@ -1752,15 +2280,20 @@ export async function start(apiBase: string): Promise<void> {
     S.focus = S.tasks[0]!.id;
   }
   if (S.focus && !byId(S.focus)) S.focus = null;
+  if (!S.sample) restoreTimer();
+  syncer = makeSyncer();
   setSoundEnabled(store.get('sound', true));
   dark = store.get('dark', false);
 
   wire();
   wirePro();
+  wireSettings();
   drawPro();
   drawSound();
   applyTheme();
   drawDial();
+  updateSun();
+  drawTimerBtns();
   renderAll();
   refreshSaveStatus();
   drawQuota();
@@ -1768,6 +2301,14 @@ export async function start(apiBase: string): Promise<void> {
   splash();
   requestAnimationFrame(() => setTimeout(resumePip, 900));
   void loadRemoteConfig();
+  onOpenUrl((u) => openLink(u.host, u.pathname.replace(/^\//, '')));
+  notify.onOpen((what) => openLink(what));
+  void adoptLiveTimer().then(timerSide);
+  if (api.enabled)
+    void syncer.init().then(() => {
+      refreshSaveStatus();
+      if (syncer.on) void syncer.run();
+    });
   if (api.enabled)
     api.me().then((me) => {
       setPro('server', me.pro);
@@ -1777,8 +2318,12 @@ export async function start(apiBase: string): Promise<void> {
     shop
       .configure(api.deviceId)
       .then(async () => {
-        shop.onChange((pro) => setPro('store', pro));
+        shop.onChange((pro) => {
+          setPro('store', pro);
+          void syncTrialReminder();
+        });
         setPro('store', await shop.isPro());
+        void syncTrialReminder();
       })
       .catch(() => {
         /* offline: keep the cached Pro state */

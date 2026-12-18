@@ -1,0 +1,160 @@
+import { registerPlugin } from '@capacitor/core';
+import { LiveActivity } from 'capacitor-live-activity';
+import { isNative, platform } from './platform';
+
+/**
+ * The Lock Screen timer and Home Screen widgets.
+ *
+ * iPhone: the timer is a Live Activity (Lock Screen and Dynamic Island),
+ * drawn by the UnstuckWidgets extension from the values sent here. Widgets
+ * read a small JSON snapshot that this app writes into a shared App Group.
+ *
+ * Android: the timer is an ongoing notification with a live countdown, and
+ * the widget reads the same JSON snapshot from the app's private storage.
+ * Both are handled by the app's own small native plugin, UnstuckNative.
+ */
+
+interface UnstuckNativePlugin {
+  setWidgetData(o: { json: string }): Promise<void>;
+  showTimer(o: { endsAt: number; title: string; text: string; paused: boolean; leftSec: number }): Promise<void>;
+  hideTimer(): Promise<void>;
+}
+
+const Native = registerPlugin<UnstuckNativePlugin>('UnstuckNative');
+
+/* ---------------- widget snapshot ---------------- */
+
+export interface WidgetTask {
+  id: string;
+  title: string;
+  /** The next unticked step, if any. */
+  next: string | null;
+  done: number;
+  total: number;
+}
+
+export interface WidgetTimer {
+  state: 'running' | 'paused' | 'done';
+  /** When it ends (running), ms since 1970. */
+  endsAt: number;
+  /** Seconds left (paused). */
+  left: number;
+  total: number;
+}
+
+export interface WidgetData {
+  v: 1;
+  updated: number;
+  /** The task in focus (what the timer is on). */
+  focus: WidgetTask | null;
+  /** Up to three tasks from Now. */
+  now: WidgetTask[];
+  nowCount: number;
+  timer: WidgetTimer | null;
+}
+
+let lastJson = '';
+let pending: ReturnType<typeof setTimeout> | null = null;
+
+/** Send a new snapshot to the widgets. Unchanged snapshots are skipped; bursts are merged. */
+export function publishWidgets(data: Omit<WidgetData, 'v' | 'updated'>): void {
+  if (!isNative) return;
+  const json = JSON.stringify({ v: 1, ...data });
+  if (json === lastJson) return;
+  lastJson = json;
+  if (pending) clearTimeout(pending);
+  pending = setTimeout(() => {
+    pending = null;
+    const full = JSON.stringify({ v: 1, updated: Date.now(), ...data });
+    Native.setWidgetData({ json: full }).catch(() => {});
+  }, 400);
+}
+
+export function clearWidgets(): void {
+  publishWidgets({ focus: null, now: [], nowCount: 0, timer: null });
+}
+
+/* ---------------- Lock Screen timer ---------------- */
+
+const ACTIVITY = 'timer';
+let activityOn = false;
+
+export interface LiveTimer {
+  state: 'running' | 'paused' | 'done';
+  endsAt: number;
+  leftSec: number;
+  totalSec: number;
+  task: string;
+  step: string;
+}
+
+function values(t: LiveTimer): Record<string, string> {
+  return {
+    state: t.state,
+    endsAt: String(Math.round(t.endsAt)),
+    startedAt: String(Math.round(t.endsAt - t.totalSec * 1000)),
+    left: String(t.leftSec),
+    total: String(t.totalSec),
+    task: t.task,
+    step: t.step,
+  };
+}
+
+/** Show or update the Lock Screen timer. */
+export async function showLiveTimer(t: LiveTimer): Promise<void> {
+  if (!isNative) return;
+  try {
+    if (platform === 'android') {
+      if (t.state === 'done') await Native.hideTimer();
+      else
+        await Native.showTimer({
+          endsAt: t.endsAt,
+          title: t.state === 'paused' ? 'Paused' : t.step || t.task || 'Five minutes',
+          text: t.state === 'paused' ? `${t.task} · pick it back up when you can` : t.task,
+          paused: t.state === 'paused',
+          leftSec: t.leftSec,
+        });
+      return;
+    }
+    const contentState = values(t);
+    if (activityOn && (await LiveActivity.isRunning({ id: ACTIVITY })).value) {
+      if (t.state === 'done')
+        await LiveActivity.endActivity({ id: ACTIVITY, contentState, dismissalPolicy: 'after', dismissalDate: Math.round(Date.now() / 1000) + 15 * 60 });
+      else await LiveActivity.updateActivity({ id: ACTIVITY, contentState });
+      if (t.state === 'done') activityOn = false;
+      return;
+    }
+    if (t.state === 'done') return;
+    if (!(await LiveActivity.isAvailable()).value) return;
+    await LiveActivity.startActivity({ id: ACTIVITY, attributes: { kind: 'timer' }, contentState });
+    activityOn = true;
+  } catch {
+    /* Live Activities switched off by the user, or not supported: the in-app timer still works. */
+  }
+}
+
+/** Remove the Lock Screen timer right away (reset). */
+export async function hideLiveTimer(): Promise<void> {
+  if (!isNative) return;
+  try {
+    if (platform === 'android') await Native.hideTimer();
+    else {
+      const running = (await LiveActivity.isRunning({ id: ACTIVITY })).value;
+      if (running) await LiveActivity.endActivity({ id: ACTIVITY, contentState: { state: 'done' }, dismissalPolicy: 'immediate' });
+    }
+  } catch {
+    /* nothing showing */
+  }
+  activityOn = false;
+}
+
+/** After a restart, pick up a Live Activity the previous run left behind. */
+export async function adoptLiveTimer(): Promise<boolean> {
+  if (platform !== 'ios') return false;
+  try {
+    activityOn = (await LiveActivity.isRunning({ id: ACTIVITY })).value;
+  } catch {
+    activityOn = false;
+  }
+  return activityOn;
+}

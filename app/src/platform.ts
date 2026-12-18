@@ -57,3 +57,24 @@ export function onBackButton(handler: () => boolean): void {
     else App.minimizeApp().catch(() => {});
   }).catch(() => {});
 }
+
+/**
+ * Links that open the app: unstuck://task/<id>, unstuck://timer and
+ * unstuck://add, from widgets, the Lock Screen timer and notifications.
+ */
+export function onOpenUrl(fn: (url: URL) => void): void {
+  if (!isNative) return;
+  const handle = (raw: string | undefined): void => {
+    if (!raw) return;
+    try {
+      const u = new URL(raw);
+      if (u.protocol === 'unstuck:') fn(u);
+    } catch {
+      /* not a link we understand */
+    }
+  };
+  App.addListener('appUrlOpen', ({ url }) => handle(url)).catch(() => {});
+  App.getLaunchUrl()
+    .then((r) => handle(r?.url))
+    .catch(() => {});
+}

@@ -23,6 +23,7 @@
  <button class="ico" id="soundBtn" aria-pressed="true" aria-label="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path id="soundWave" d="M15.5 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>
  <button class="ico" id="themeBtn" aria-pressed="false" aria-label="Dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path id="themeMoon" d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/><g id="themeSun" style="display:none"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg></button>
  <button class="btn soft" id="toDump"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Brain dump</span></button>
+ <button class="ico" id="setBtn" aria-label="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg></button>
  <button class="btn soft" id="winsBtn" aria-label="Tiny wins jar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8M9 3v2.5C6.6 6.4 5.5 8.3 5.5 10.5V19a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-8.5c0-2.2-1.1-4.1-3.5-5V3"/><circle cx="10" cy="16.5" r="1.3" fill="currentColor"/><circle cx="14" cy="17" r="1.3" fill="currentColor"/><circle cx="12" cy="13.5" r="1.3" fill="currentColor"/></svg><span class="lbl">Tiny wins</span></button>
  <button class="btn soft" id="proBtn" aria-label="Go Pro: get Unstuck Pro"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg><span class="lbl" id="proLbl">Go Pro</span></button>
  <button class="btn tom" id="pickBtn" aria-haspopup="true" aria-expanded="false">Pick for me</button>
@@ -152,6 +153,36 @@
   </ul>
   <p class="sub">Your list is still here whenever you want it. Nothing you typed is kept by Pip.</p>
   <div class="sheetbtns"><a class="btn tom" href="tel:988">Call or text 988</a><button class="btn line" id="careClose">Back to my list</button></div>
+ </div>
+</div>
+<div class="ovl" id="setOv" hidden role="dialog" aria-modal="true" aria-labelledby="setH">
+ <div class="sheet set">
+  <h2 id="setH">Settings</h2>
+  <section class="setsec" id="bkSec" aria-labelledby="bkH">
+   <h3 id="bkH">Backup and sync <span class="prochip" hidden>Pro</span></h3>
+   <div id="bkBody" aria-live="polite"></div>
+  </section>
+  <section class="setsec" id="ntSec" aria-labelledby="ntH">
+   <h3 id="ntH">Timer alerts</h3>
+   <label class="swrow"><span><b>Tell me when five minutes are up</b><small>Even if Unstuck is closed. Shows the countdown on your Lock Screen too.</small></span><input type="checkbox" role="switch" id="ntTimer"></label>
+   <p class="fine" id="ntNote" hidden></p>
+   <button class="linkbtn" id="ntExact" hidden>Ring right on time</button>
+  </section>
+  <section class="setsec" aria-labelledby="dataH">
+   <h3 id="dataH">Your data</h3>
+   <p class="sub" id="dataSub">Your tasks live on this phone. What you type is sent to Pip’s AI only when you ask for help, and is not kept.</p>
+   <button class="btn line" id="delBtn">Delete my data</button>
+  </section>
+  <p class="prolinks"><a id="setPrivacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a><span aria-hidden="true">·</span><a id="setTerms" target="_blank" rel="noopener noreferrer">Terms of Use</a><span aria-hidden="true">·</span><span class="ver" id="setVer"></span></p>
+  <button class="btn line wide" id="setClose">Done</button>
+ </div>
+</div>
+<div class="ovl" id="askOv" hidden role="alertdialog" aria-modal="true" aria-labelledby="askH" aria-describedby="askBody">
+ <div class="sheet ask">
+  <h2 id="askH"></h2>
+  <div id="askBody"></div>
+  <p class="pmsg" id="askMsg" role="status"></p>
+  <div class="askbtns" id="askBtns"></div>
  </div>
 </div>
 <div id="toast" hidden role="status"><span id="toastTxt"></span><button id="toastUndo" hidden>Undo</button></div>

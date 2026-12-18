@@ -7,38 +7,10 @@
  * Deletes are a `deleted: true` field (a tombstone), never a hard delete.
  */
 
-export const SYNC_KINDS = ['task', 'step', 'win', 'pref'] as const;
-export type SyncKind = (typeof SYNC_KINDS)[number];
+import { HLC_RE, SPACE_PART_RE, SYNC_KINDS, SYNC_LIMITS, type Change, type Fields, type SyncKind } from '@unstuck/shared';
 
-/** 13-digit ms timestamp, 4-digit counter, node id. Sorts correctly as a string. */
-export const HLC_RE = /^\d{13}-\d{4}-[A-Za-z0-9_-]{4,64}$/;
-
-export interface FieldValue {
-  v: unknown;
-  h: string;
-}
-
-export type Fields = Record<string, FieldValue>;
-
-export interface Change {
-  kind: SyncKind;
-  id: string;
-  fields: Fields;
-}
-
-export interface Row extends Change {
-  seq: number;
-}
-
-export const SYNC_LIMITS = {
-  MAX_CHANGES: 500,
-  MAX_FIELDS: 32,
-  MAX_FIELD_BYTES: 4096,
-  MAX_BODY_BYTES: 512 * 1024,
-  PAGE: 500,
-  /** Reject clocks further ahead than this, so one bad device clock cannot win forever. */
-  MAX_CLOCK_SKEW_MS: 24 * 60 * 60 * 1000,
-} as const;
+export { HLC_RE, SPACE_PART_RE, SYNC_KINDS, SYNC_LIMITS };
+export type { Change, FieldValue, Fields, Row, SyncKind } from '@unstuck/shared';
 
 const FIELD_NAME_RE = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
 const ROW_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;

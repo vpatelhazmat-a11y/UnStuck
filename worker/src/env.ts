@@ -1,8 +1,11 @@
+import type { BackupSpace } from './space';
 import type { UserVault } from './vault';
 
 /** Everything the Worker can see. Vars come from wrangler.jsonc, secrets from `wrangler secret put`. */
 export interface Env {
   VAULT: DurableObjectNamespace<UserVault>;
+  /** Encrypted backups, one per recovery code. */
+  SPACES: DurableObjectNamespace<BackupSpace>;
   DB: D1Database;
   AI_RL: RateLimit;
   API_RL: RateLimit;
