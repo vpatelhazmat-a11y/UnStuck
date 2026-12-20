@@ -57,6 +57,7 @@ Optional fallback: add `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` as secrets a
 ## 4. Apple and Google developer accounts (1 hour, $99/year + $25 once)
 
 1. Apple Developer Program ($99/year). Create the app in App Store Connect with the bundle id from `app/capacitor.config.ts` (`app.unstuck.tasks`; change it first if you want a different one, it can never change after the first upload). Under Certificates, Identifiers & Profiles → Identifiers → your app, tick **App Attest**.
+   - Widgets and the Lock Screen timer: under Identifiers, create an **App Group** called `group.app.unstuck.tasks`, then tick **App Groups** on the app's identifier and on a second identifier, `app.unstuck.tasks.widgets` (the UnstuckWidgets extension), and add that group to both. If you change the bundle id, change the group name in `App.entitlements`, `UnstuckWidgets.entitlements`, `UnstuckNativePlugin.swift` and `UnstuckWidgets/WidgetData.swift` to match. Xcode's automatic signing can do all of this for you when you pick your team on both targets.
 2. Google Play Console ($25 once). Create the app with the same package name.
 
 ## 5. Device checks: App Attest and Play Integrity (30 minutes, free)

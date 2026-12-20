@@ -18,7 +18,24 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Links from the widget, the timer notification and alerts: unstuck://task/<id>, unstuck://timer, unstuck://add -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="unstuck" />
+            </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".UnstuckWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/unstuck_widget_info" />
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

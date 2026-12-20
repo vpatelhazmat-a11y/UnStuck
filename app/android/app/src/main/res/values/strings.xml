@@ -4,4 +4,12 @@
     <string name="title_activity_main">Unstuck</string>
     <string name="package_name">app.unstuck.tasks</string>
     <string name="custom_url_scheme">app.unstuck.tasks</string>
+    <string name="widget_label">Next step</string>
+    <string name="widget_description">The one small thing to do next, and the five-minute timer.</string>
+    <string name="widget_empty">Nothing in Now. Tap to brain dump.</string>
+    <string name="widget_break">Break it down</string>
+    <string name="widget_all_done">All stones crossed</string>
+    <string name="widget_stones">%1$d of %2$d stones</string>
+    <string name="widget_paused">%1$s left</string>
+    <string name="widget_times_up">Time\'s up</string>
 </resources>

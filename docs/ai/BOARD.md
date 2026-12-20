@@ -4,7 +4,7 @@ Who is doing what. Claim an item by writing your name next to it and pushing tha
 
 ## In progress
 
-- **Lock Screen timer and Home Screen widgets**: Claude. iPhone widget extension (Live Activity, Home and Lock Screen widgets), Android widget and ongoing countdown notification, deep links. Branch `claude/widgets`.
+- **Lock Screen timer and Home Screen widgets**: Claude. Code is in the pull request from branch `claude/widgets`; needs a real-phone check once merged.
 
 ## Next (unclaimed)
 
@@ -15,6 +15,8 @@ Who is doing what. Claim an item by writing your name next to it and pushing tha
 - Move the device sign-in token from Preferences into the Keychain/Keystore (the backup secret already is).
 
 ## Waiting on the owner
+
+- A real-phone look at the widgets, the Lock Screen timer (iPhone) and the timer notification (Android). Simulators can't show Live Activities reliably.
 
 - Accounts and keys listed in `docs/SETUP.md` (Apple, Google Play, Cloudflare, Anthropic, RevenueCat, Google Cloud).
 - A real-phone test of App Attest, Play Integrity, purchases and the Claude call.
