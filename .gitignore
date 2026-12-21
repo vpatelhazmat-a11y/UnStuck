@@ -12,3 +12,4 @@ app/android/build/
 .env
 .env.*
 !.env.example
+worker/scripts/.starters-state.json

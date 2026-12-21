@@ -10,15 +10,17 @@
     "db:migrate:local": "wrangler d1 migrations apply unstuck --local",
     "db:migrate": "wrangler d1 migrations apply unstuck --remote",
     "types": "wrangler types --include-env=false src/runtime.d.ts",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p scripts/tsconfig.json",
     "test": "vitest run",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "starters": "node scripts/starters.ts"
   },
   "dependencies": {
     "@unstuck/shared": "*",
     "aws4fetch": "~1.0.20"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "~1.23.0",
     "@cloudflare/vitest-plugin": "~1.13.1",
     "typescript": "~7.0.2",
     "vitest": "~5.1.2",
