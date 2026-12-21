@@ -1,0 +1,128 @@
+# Store listings
+
+Ready-to-paste text for App Store Connect and the Google Play Console, plus the privacy answers both stores ask for. Character limits are in brackets; every field here fits.
+
+Keep claims modest: no "treats", "cures" or "clinically proven", and no promises about ADHD symptoms. Apple and Google both reject health claims an app can't back up. If a feature, price or data practice changes, update this file, the in-app text and the privacy page (`worker/src/legal.ts`) together.
+
+## Shared copy
+
+**Name** [30]: `Unstuck: Task Breaker`
+
+**Subtitle (App Store)** [30]: `Cross big tasks stone by stone`
+
+**Short description (Google Play)** [80]: `Dump your brain, break big tasks into tiny steps, and just start for 5 minutes.`
+
+**Promotional text (App Store)** [170]: `Frozen on a big task? Pour everything out, let Pip the frog sort it, crack the scary one into tiny stepping stones, and give it five minutes. Stopping still counts.`
+
+**Description** [4000]:
+
+```
+Some tasks are so big your brain just… freezes. Unstuck is for that moment.
+
+Pour everything on your mind into the notepad. Unstuck sorts it into three piles, Now, Soon and Someday, so the list stops shouting at you. Then pick the scariest one and tap Break it down. It turns into a river of small stepping stones, and Pip, a little green frog, hops across with you one stone at a time.
+
+START WITH FIVE MINUTES
+The sun timer gives you five minutes on the very next stone. When it ends, keep going or stop. Both count.
+
+MADE FOR BRAINS THAT FREEZE
+• Brain dump: messy is perfect. One thought per line, or just commas.
+• Three piles: Now (never more than three), Soon and Someday.
+• Break it down: pick the step size, from a few big chunks to lots of tiny crumbs.
+• "It's for" modes: studying, cleaning, work, admin or creative projects.
+• Smaller: any step still too big? Split just that one.
+• Pick for me: tell Pip how much energy you have, and she chooses.
+• Keep me company: gentle check-ins while you work, like a body double.
+• Tiny wins jar: every finished task drops a pebble in.
+• It remembers: open the app tomorrow and Pip tells you which stone you got to.
+
+ON YOUR LOCK SCREEN
+The timer shows on your Lock Screen and in the Dynamic Island on iPhone, and as a live notification on Android. Home Screen widgets show your next step and your Now pile.
+
+KIND BY DESIGN
+No streaks to break, no guilt, no scores. Light and dark themes, large readable type, and sounds and vibration you can switch off.
+
+PRIVATE BY DEFAULT
+No account, no ads, no tracking. Your tasks stay on your phone. When you ask for AI help, the text goes to our server only to get the answer and isn't stored. Pro backups are encrypted on your phone with a code only you have.
+
+WORKS OFFLINE
+Sorting and starter steps for common tasks work with no internet and no AI.
+
+UNSTUCK PRO
+Free includes the full app and 5 AI helps a day. Pro adds 60 AI helps a day, every step size and "It's for" mode, Smaller, and encrypted backup and sync across your phones. Choose monthly, yearly with a 7-day free trial, or a one-time lifetime purchase. Subscriptions renew automatically unless cancelled at least 24 hours before the period ends; manage them in your store account settings.
+
+Unstuck is a planning tool, not medical advice or treatment.
+
+Terms: <your server URL>/terms
+Privacy: <your server URL>/privacy
+```
+
+**Keywords (App Store)** [100, comma-separated, no spaces needed]:
+`adhd,to do,todo,task,planner,procrastination,focus,timer,steps,break down,routine,brain dump`
+
+**Category**: Productivity (primary), Health & Fitness is _not_ recommended (it invites medical review). Google Play: Productivity.
+
+**Age rating**: answer "no" to every content question. Apple gives 4+; Google's IARC gives Everyone. The app has no user-to-user contact, no web browsing and no gambling.
+
+**Support URL**: a page or email you can answer. **Marketing URL**: optional.
+
+**What's new (first release)**: `Hello from Pip. Dump your brain, crack a big task into stones, and give it five minutes.`
+
+## Screenshots
+
+Take them from the app with the sample tasks (they appear on a fresh install), light theme, then two in dark. Suggested order and captions (keep captions under about 30 characters):
+
+1. River with Pip mid-hop: **Big task? Cross it stone by stone.**
+2. Brain dump notepad being sorted: **Dump everything. Pip sorts it.**
+3. Break it down with the step-size slider: **Make any step smaller.**
+4. Sun timer running: **Just start. Five minutes.**
+5. Lock Screen timer and widgets (iPhone) / widget and notification (Android): **Your next step, always in view.**
+6. Tiny wins jar: **Every hop counts.**
+7. Dark mode river: **Easy on tired eyes.**
+
+Sizes: App Store needs 6.9" iPhone (1320 × 2868) and, because the app runs on iPad, 13" iPad (2064 × 2752). Google Play needs at least two phone screenshots (1080 × 1920 or larger) and a 1024 × 500 feature graphic (cobalt, Pip, wordmark).
+
+## App Store privacy label ("App Privacy")
+
+Answer **Yes, we collect data** and declare exactly these. For each: **not linked to the user's identity**, **not used for tracking**.
+
+| Apple data type | Purpose | Why |
+| --- | --- | --- |
+| User Content → Other User Content | App Functionality | Task text sent for AI help (not stored), and encrypted backups for Pro. |
+| Identifiers → Device ID | App Functionality | The random device ID for limits and Pro. It is not the advertising ID. |
+| Purchases → Purchase History | App Functionality | Whether this device has Pro (via RevenueCat). |
+| Diagnostics → Other Diagnostic Data | App Functionality | Short request logs with no user text. |
+
+Do **not** declare: contact info, location, health, contacts, browsing, search, usage data for analytics, or advertising data. Tracking: **No**. This matches `app/ios/App/App/PrivacyInfo.xcprivacy`; if you add a data type there, add it here.
+
+## Google Play data safety form
+
+- **Does your app collect or share any of the required user data types?** Yes.
+- **Is all of the user data encrypted in transit?** Yes.
+- **Do you provide a way for users to request that their data is deleted?** Yes: in the app (Settings → Delete my data). Also give the privacy page URL.
+
+| Data type | Collected | Shared | Optional? | Purpose |
+| --- | --- | --- | --- | --- |
+| App activity → Other user-generated content | Yes (ephemeral for AI; stored encrypted for Pro backup) | No* | Yes (only when using AI or backup) | App functionality |
+| Device or other IDs | Yes | No* | No | App functionality, fraud prevention |
+| Financial info → Purchase history | Yes | No* | No | App functionality |
+| App info and performance → Diagnostics | Yes | No | No | App functionality |
+
+\*Google doesn't count transfers to service providers that process data on your behalf (Cloudflare, Anthropic, Amazon, RevenueCat) as "sharing". Mark "processed ephemerally" for the AI text.
+
+**Data deletion URL** (asked separately): `<your server URL>/privacy`, which explains the in-app button and how to contact you.
+
+## Subscriptions to create
+
+Both stores, entitlement `pro` in RevenueCat (see `docs/SETUP.md` step 7):
+
+| Product | Price (US) | Notes |
+| --- | --- | --- |
+| Yearly | $34.99 | 7-day free trial for new subscribers. Optional launch offer $24.99 for the first year. |
+| Monthly | $4.99 | No trial. |
+| Lifetime | $79.99 | Non-consumable (App Store) / one-time product (Google Play). |
+
+**Review notes for Apple** (App Review Information → Notes):
+
+```
+Unstuck works without an account. AI features need a network connection and are limited to 5 a day on the free tier; the review device gets the same limits. To see Pro, use the sandbox purchase on the paywall (tap any Pro tag). Live Activities: start the five-minute timer, then lock the device.
+```
