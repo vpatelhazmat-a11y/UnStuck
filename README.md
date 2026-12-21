@@ -39,8 +39,8 @@ npm run smoke -w worker -- http://localhost:8787    # end-to-end against a runni
 | Suite                     | What it proves                                                                                                    |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `shared` (13 tests)       | Every AI answer is cleaned, capped and typed before anyone sees it; requests are validated.                       |
-| `worker` (86 tests)       | Tokens, quotas, refunds, fallbacks, kill switches, RevenueCat, sync, App Attest on genuine Apple data, Play Integrity. |
-| `app` (27 tests)          | API client retries, errors and device checks, offline sorting, starter steps, data recovery, river geometry.      |
+| `worker` (93 tests)       | Tokens, quotas, refunds, fallbacks, kill switches, RevenueCat, sync, App Attest on genuine Apple data, Play Integrity. |
+| `app` (48 tests)          | API client retries, errors and device checks, offline sorting, starter steps, data recovery, river geometry, encrypted backup and two-phone sync. |
 
 ## Running on a phone
 
@@ -66,11 +66,14 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 - The paywall: yearly ($34.99 with a 7-day trial), monthly ($4.99) and lifetime ($79.99), with prices read from the store, purchase, restore, manage subscription, and Apple's required disclosure text. Pro unlocks all step sizes, "It's for" modes, "Smaller" and 60 AI helps a day; free users see a small Pro tag on those and a "Go Pro" button when they run out.
 - Pro is confirmed with the server right after buying, so the higher limit applies at once.
 
-**Next stage**
+**Stage 3: staying with you when the app is closed**
 
-1. Timer notifications when the app is closed, the trial-ending reminder, and the Lock Screen timer (Live Activity) and widgets.
-2. Pro sync in the app (the server side is built and tested) and encrypted backups.
-3. In-app "Delete my data" button, and the privacy policy and terms pages.
-4. A pre-generated starter library of about 1,000 tasks via the Batch API.
+- Encrypted backup and sync for Pro: a recovery code, per-field encryption the server can't read, and a safety net so a phone that suddenly lost its tasks can't wipe them everywhere else.
+- A Settings sheet with "Delete my data", which removes everything on the phone and the server.
+- A "time's up" notification and the trial-ending reminder, and the timer now survives the app being closed or restarted.
+
+**Next**
+
+The live list is [docs/ai/BOARD.md](docs/ai/BOARD.md). In short: the Lock Screen timer and Home Screen widgets (in progress), privacy policy and terms pages, store listings, and a pre-generated library of about 1,000 starter breakdowns.
 
 The real Claude call, App Attest on a physical iPhone, Play Integrity on a physical Android phone and real store purchases all need your accounts, so they have not run live yet; every test used the mock AI, genuine recorded Apple data, a fake Google server and a fake store. After adding your keys, run `npm run smoke -w worker`, then follow the phone test in docs/SETUP.md.
