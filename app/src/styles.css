@@ -398,6 +398,12 @@ html.dark .btn.sso.google{background:#131314;color:#e3e3e3;box-shadow:inset 0 0 
 .swrow input::after{content:"";position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
 .swrow input:checked{background:var(--mintD)}
 .swrow input:checked::after{transform:translateX(22px)}
+.selrow{display:flex;align-items:center;gap:16px;justify-content:space-between;padding:6px 0;flex-wrap:wrap}
+.selrow b{display:block;font:800 16px/1.3 var(--disp)}
+.selrow small{display:block;color:var(--mute);font-size:14px;line-height:1.4;margin-top:2px}
+.selrow > span{flex:1 1 180px}
+.selrow .sel{flex:none;min-width:190px}
+.selrow .sel:disabled{opacity:.5;cursor:not-allowed}
 .bkst{display:flex;align-items:flex-start;gap:10px;margin:4px 0 14px;font-weight:700;line-height:1.4}
 .bkst .dot{flex:none;width:12px;height:12px;border-radius:50%;margin-top:5px;background:var(--mintD)}
 .bkst .dot.warn{background:#d99a00}

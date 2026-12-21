@@ -81,6 +81,7 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 - Browser end-to-end tests (Playwright, 22 tests on desktop and phone sizes, including accessibility checks) run in CI.
 - A generator for an offline library of about 1,000 starter breakdowns (`npm run starters -w worker`); the app uses it once it has been run.
 - Optional sign-in with Apple (iPhone) or Google (Android) in Settings. A new phone signed in the same way restores the backup from the recovery code kept in iCloud Keychain or the Google account. In-app account deletion, as both stores require.
+- Pip's daily nudge: one smart notification a day, learned on the phone (best time, message kind and tone), with action buttons, quiet hours, back-off and a gentle permission ask after the first crossed stone.
 
 **Next**
 
@@ -88,6 +89,8 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 2. The Lock Screen and widget screenshot from a real phone (the other store screenshots and the feature graphic are done).
 3. A lawyer's look at the privacy policy and terms.
 4. Turn on sign-in: the Sign in with Apple capability and key, and a Google OAuth web client id (docs/SETUP.md, step 5b).
+5. Deadlines on tasks, with a nudge the day before (phase 1 of the nudges plan).
+6. Phase 2 of the nudges plan: interactive widget, Siri and Shortcuts, routines, anonymous counts, Pro offer moments.
 
 **Waiting on the owner:** the accounts and keys in [docs/SETUP.md](docs/SETUP.md), and a real-phone test of sign-in, the widgets, the Lock Screen timer, App Attest, Play Integrity, purchases and the Claude call.
 
