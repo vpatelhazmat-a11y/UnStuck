@@ -11,7 +11,7 @@ import { Preferences } from '@capacitor/preferences';
  * with the latest value always winning.
  */
 
-const KEYS = ['tasks', 'used', 'focus', 'sound', 'dark', 'device', 'token', 'quota', 'attestKey', 'pro', 'sync', 'timer', 'alerts'] as const;
+const KEYS = ['tasks', 'used', 'focus', 'sound', 'dark', 'device', 'token', 'quota', 'attestKey', 'pro', 'sync', 'timer', 'alerts', 'account'] as const;
 export type Key = (typeof KEYS)[number];
 
 const PREFIX = 'unstuck.v1.';

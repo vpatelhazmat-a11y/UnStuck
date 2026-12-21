@@ -6,7 +6,7 @@ _Last updated: 2026-12-21._
 
 ## 1. The product in one paragraph
 
-Unstuck is an iPhone and Android app for people whose brain freezes when a task feels big: many have ADHD or executive-function struggles, are tired, or are already behind. You dump everything on your mind into a notepad; Unstuck sorts it into three piles (Now, Soon, Someday), breaks any task into tiny "stepping stones", and walks you across one stone at a time with a five-minute "sun" timer. Pip, a small green frog, is the guide. Tagline: **the ADHD task-breaker that remembers.** It works offline, needs no account, and never shames.
+Unstuck is an iPhone and Android app for people whose brain freezes when a task feels big: many have ADHD or executive-function struggles, are tired, or are already behind. You dump everything on your mind into a notepad; Unstuck sorts it into three piles (Now, Soon, Someday), breaks any task into tiny "stepping stones", and walks you across one stone at a time with a five-minute "sun" timer. Pip, a small green frog, is the guide. Tagline: **the ADHD task-breaker that remembers.** It works offline, needs no account (signing in is optional), and never shames.
 
 ## 2. Who it is for, and what we learned
 
@@ -31,7 +31,8 @@ Unstuck is an iPhone and Android app for people whose brain freezes when a task 
 
 **Stage 3 additions**
 - **Backup and sync (Pro)**: encrypted on the phone with a key from a 28-character recovery code only the user holds; the server cannot read it. Restore on any phone with the code. A phone without Pro can still restore, but not upload.
-- **Settings sheet**: backup, timer alerts, delete my data, privacy and terms links, version.
+- **Settings sheet**: account, backup, timer alerts, look and sound, delete my data, privacy and terms links, version.
+- **Optional sign-in**: Sign in with Apple (iPhone) or Google (Android), in Settings → Account. Never required. The server keeps only a hash of the provider's user id and a random account id: no name, no email. With backup on, the recovery code is saved in the person's iCloud Keychain or Google account (Block Store), so a new phone signed in the same way restores the backup without typing the code; the server still can't read it. Moving between iPhone and Android still needs the code. Sign out keeps the saved code; **Delete my account** removes the account, its sign-ins and the saved code, signs out every phone, and on iPhone asks Apple to revoke the sign-in.
 - **Timer alerts**: a notification when five minutes are up, even with the app closed. The timer survives the app being closed.
 - **Trial reminder**: a notification 2 days before a free trial turns paid.
 - **Delete my data**: tasks, backup (everywhere), server usage counts, settings. Keeps the purchase.
@@ -87,7 +88,7 @@ Create the Apple Developer, Google Play, Cloudflare, Anthropic, RevenueCat and G
 
 1. Never shame. Stopping counts.
 2. The next tiny step, not the whole plan.
-3. Works offline, works without AI, works without an account.
+3. Works offline, works without AI, works without an account (sign-in is optional).
 4. Private by default: what users type is not stored; backups are end-to-end encrypted.
 5. Cheap to run per user, and nothing breaks when users pile in.
 6. Polished enough to feel human-made: every element designed, every state handled.

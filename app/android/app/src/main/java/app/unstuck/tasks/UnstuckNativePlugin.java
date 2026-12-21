@@ -9,14 +9,34 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.CancellationSignal;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.gms.auth.blockstore.Blockstore;
+import com.google.android.gms.auth.blockstore.BlockstoreClient;
+import com.google.android.gms.auth.blockstore.DeleteBytesRequest;
+import com.google.android.gms.auth.blockstore.RetrieveBytesRequest;
+import com.google.android.gms.auth.blockstore.StoreBytesData;
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.Locale;
+import java.util.concurrent.Executors;
 
 /**
  * The app's own small native plugin (JS name "UnstuckNative", see app/src/native.ts).
@@ -24,6 +44,10 @@ import java.util.Locale;
  * <p>setWidgetData stores the widget snapshot and refreshes the Home Screen widgets.
  * showTimer and hideTimer drive the ongoing "five minutes" notification, Android's
  * equivalent of the iPhone Lock Screen timer.
+ *
+ * <p>signInWithGoogle is the optional sign-in (Credential Manager). The synced-secret
+ * methods keep the backup's recovery code in Block Store, backed up to the person's
+ * Google account, so a new phone can open the backup. Our server never sees it.
  */
 @CapacitorPlugin(name = "UnstuckNative")
 public class UnstuckNativePlugin extends Plugin {
@@ -140,5 +164,110 @@ public class UnstuckNativePlugin extends Plugin {
     static String clip(String s, int max) {
         if (s == null) return "";
         return s.length() <= max ? s : s.substring(0, max - 1) + "…";
+    }
+
+    /* ---------------- optional Sign in with Google ---------------- */
+
+    @PluginMethod
+    public void signInWithGoogle(PluginCall call) {
+        String nonce = call.getString("nonce");
+        String clientId = call.getString("clientId");
+        if (nonce == null || nonce.isEmpty() || nonce.length() > 200 || clientId == null || clientId.isEmpty()) {
+            call.reject("Missing nonce or client id");
+            return;
+        }
+        // The Google button flow. Our server's one-time nonce goes into the ID token as is.
+        GetSignInWithGoogleOption option = new GetSignInWithGoogleOption.Builder(clientId).setNonce(nonce).build();
+        GetCredentialRequest request = new GetCredentialRequest.Builder().addCredentialOption(option).build();
+        CredentialManager manager = CredentialManager.create(getContext());
+        manager.getCredentialAsync(
+            getActivity(),
+            request,
+            new CancellationSignal(),
+            Executors.newSingleThreadExecutor(),
+            new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                @Override
+                public void onResult(GetCredentialResponse result) {
+                    Credential credential = result.getCredential();
+                    if (credential instanceof CustomCredential
+                        && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
+                        try {
+                            GoogleIdTokenCredential google = GoogleIdTokenCredential.createFrom(credential.getData());
+                            JSObject out = new JSObject();
+                            out.put("idToken", google.getIdToken());
+                            call.resolve(out);
+                        } catch (Exception e) {
+                            call.reject("Sign-in failed", "failed");
+                        }
+                    } else {
+                        call.reject("Sign-in failed", "failed");
+                    }
+                }
+
+                @Override
+                public void onError(GetCredentialException e) {
+                    if (e instanceof GetCredentialCancellationException) call.reject("Sign-in canceled", "canceled");
+                    else call.reject("Sign-in failed", "failed");
+                }
+            }
+        );
+    }
+
+    /** Sign in with Apple is offered on iPhone only. */
+    @PluginMethod
+    public void signInWithApple(PluginCall call) {
+        call.unavailable("Sign in with Apple is not offered on Android.");
+    }
+
+    /* ---------------- recovery code in Block Store ---------------- */
+
+    static final String BLOCK_KEY = "app.unstuck.tasks.backup-recovery-code";
+
+    private BlockstoreClient blockstore() {
+        return Blockstore.getClient(getContext());
+    }
+
+    @PluginMethod
+    public void getSyncedSecret(PluginCall call) {
+        RetrieveBytesRequest request = new RetrieveBytesRequest.Builder().setKeys(Collections.singletonList(BLOCK_KEY)).build();
+        blockstore()
+            .retrieveBytes(request)
+            .addOnSuccessListener(response -> {
+                JSObject out = new JSObject();
+                // The map's value type is nested in RetrieveBytesResponse; `var` keeps this independent of where it lives.
+                var data = response.getBlockstoreDataMap().get(BLOCK_KEY);
+                if (data != null) out.put("value", new String(data.getBytes(), StandardCharsets.UTF_8));
+                call.resolve(out);
+            })
+            // No saved code (or Block Store isn't available): the app treats a missing value as "none".
+            .addOnFailureListener(e -> call.resolve(new JSObject()));
+    }
+
+    @PluginMethod
+    public void setSyncedSecret(PluginCall call) {
+        String value = call.getString("value");
+        if (value == null || value.isEmpty() || value.length() > 200) {
+            call.reject("Bad value");
+            return;
+        }
+        StoreBytesData data = new StoreBytesData.Builder()
+            .setBytes(value.getBytes(StandardCharsets.UTF_8))
+            .setKey(BLOCK_KEY)
+            // End-to-end encrypted backup to the person's Google account, when their phone supports it.
+            .setShouldBackupToCloud(true)
+            .build();
+        blockstore()
+            .storeBytes(data)
+            .addOnSuccessListener(n -> call.resolve())
+            .addOnFailureListener(e -> call.reject("Couldn't save the code"));
+    }
+
+    @PluginMethod
+    public void removeSyncedSecret(PluginCall call) {
+        DeleteBytesRequest request = new DeleteBytesRequest.Builder().setKeys(Collections.singletonList(BLOCK_KEY)).build();
+        blockstore()
+            .deleteBytes(request)
+            .addOnSuccessListener(ok -> call.resolve())
+            .addOnFailureListener(e -> call.resolve());
     }
 }

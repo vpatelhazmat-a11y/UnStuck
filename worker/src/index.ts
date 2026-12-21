@@ -1,9 +1,11 @@
+import { accountFor, deleteAccount, issueNonce, revokeApple, signIn, signOut } from './account';
 import { htmlResponse, privacyHtml, termsHtml } from './legal';
 import {
   validateBreakdownRequest,
   validateProof,
   validateRegisterRequest,
   validateSortRequest,
+  validateSignInRequest,
   validateSplitRequest,
   type AiResponse,
   type ChallengeResponse,
@@ -179,7 +181,50 @@ async function deleteMe(c: Ctx): Promise<Response> {
   const claims = await authenticate(c);
   await burstLimit(c.env.API_RL, claims.sub, 'requests');
   await c.env.VAULT.getByName(claims.sub).wipe();
+  await signOut(c.env, claims.sub);
   return json({ ok: true });
+}
+
+/* ---------------- optional sign-in ---------------- */
+
+async function accountNonce(c: Ctx): Promise<Response> {
+  const claims = await authenticate(c);
+  await burstLimit(c.env.API_RL, claims.sub, 'requests');
+  return json(await issueNonce(tokenSecret(c.env), claims.sub, c.now));
+}
+
+async function accountSignIn(c: Ctx): Promise<Response> {
+  const claims = await authenticate(c);
+  await burstLimit(c.env.API_RL, `signin:${claims.sub}`, 'sign-in attempts');
+  const v = validateSignInRequest(await readJson(c.req, 16 * 1024));
+  if (!v.ok) throw new HttpError('bad_request', v.message);
+  c.log.prov = v.value.provider;
+  return json(await signIn(c.env, tokenSecret(c.env), claims.sub, v.value.provider, v.value.idToken, v.value.nonce, c.now));
+}
+
+async function accountGet(c: Ctx): Promise<Response> {
+  const claims = await authenticate(c);
+  return json(await accountFor(c.env, claims.sub));
+}
+
+async function accountSignOut(c: Ctx): Promise<Response> {
+  const claims = await authenticate(c);
+  await signOut(c.env, claims.sub);
+  return json({ signedIn: false });
+}
+
+async function accountDelete(c: Ctx): Promise<Response> {
+  const claims = await authenticate(c);
+  await burstLimit(c.env.API_RL, claims.sub, 'requests');
+  // Optional body: { authorizationCode } from a fresh Sign in with Apple, so we can revoke it.
+  let code: string | null = null;
+  if (c.req.headers.get('content-type')) {
+    const b = (await readJson(c.req, 4 * 1024)) as { authorizationCode?: unknown } | null;
+    if (b && typeof b.authorizationCode === 'string' && /^[A-Za-z0-9._-]{10,1024}$/.test(b.authorizationCode)) code = b.authorizationCode;
+  }
+  const deleted = await deleteAccount(c.env, claims.sub);
+  if (deleted && code) c.log.revoked = await revokeApple(c.env, code, c.now);
+  return json({ signedIn: false });
 }
 
 async function ai<Req, Res>(
@@ -314,6 +359,11 @@ const ROUTES: Record<string, Handler> = {
   'GET /v1/me': me,
   'DELETE /v1/me': deleteMe,
   'POST /v1/me/purchases': refreshPurchases,
+  'GET /v1/account': accountGet,
+  'GET /v1/account/nonce': accountNonce,
+  'POST /v1/account/signin': accountSignIn,
+  'POST /v1/account/signout': accountSignOut,
+  'DELETE /v1/account': accountDelete,
   'POST /v1/ai/sort': (c) => ai(c, validateSortRequest, sortCall, normalizeSortResult),
   'POST /v1/ai/breakdown': (c) => ai(c, validateBreakdownRequest, breakdownCall, normalizeBreakdownResult),
   'POST /v1/ai/split': (c) => ai(c, validateSplitRequest, splitCall, normalizeSplitResult),

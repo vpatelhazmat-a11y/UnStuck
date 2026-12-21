@@ -13,6 +13,7 @@ const STATUS: Record<ErrorCode, number> = {
   sync_disabled: 503,
   pro_required: 402,
   attestation_required: 403,
+  signin_unavailable: 503,
   internal: 500,
 };
 

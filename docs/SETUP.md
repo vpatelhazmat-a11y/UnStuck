@@ -87,6 +87,33 @@ npx wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON                 # production
 
 After deploying, `npm run smoke` shows `iosChecks: true` and `androidChecks: true`.
 
+## 5b. Optional sign-in: Apple and Google (30 minutes, free)
+
+Sign-in is optional for users, and the app hides the button until it's set up. The server never needs your users' names or emails.
+
+**iPhone (Sign in with Apple)**
+
+1. developer.apple.com → Identifiers → your app → tick **Sign in with Apple**. The app already asks for it in `App.entitlements`.
+2. For deleting accounts (Apple asks apps to revoke the sign-in): Keys → **+** → tick Sign in with Apple → Configure → pick your app → Continue → Register. Download the `.p8` file (only once) and note the **Key ID**.
+3. Put the Key ID in `APPLE_SIGNIN_KEY_ID` in `worker/wrangler.jsonc` (top level and `env.staging`), save the key as a secret, then delete the file:
+
+```bash
+npx wrangler secret put APPLE_SIGNIN_PRIVATE_KEY --env staging   # paste the whole .p8 file
+npx wrangler secret put APPLE_SIGNIN_PRIVATE_KEY                 # production
+```
+
+Without the key, sign-in still works and accounts are still deleted; only the revoke step is skipped. `APPLE_TEAM_ID` (step 5) must be set too.
+
+**Android (Sign in with Google)**
+
+1. Google Cloud console, same project as Play Integrity → APIs & Services → **OAuth consent screen**: External, app name Unstuck, your support email, scopes `openid` only. Publish it.
+2. Credentials → Create credentials → OAuth client ID → **Android**: package `app.unstuck.tasks` and the SHA-1 of your signing key (Play Console → App integrity → App signing; add the upload key's SHA-1 as a second Android client for test builds).
+3. Credentials → Create credentials → OAuth client ID → **Web application** (no URLs needed). Copy its client id. This is the one the app asks Google to make tokens for.
+4. Put that web client id in `app/.env.local` as `VITE_GOOGLE_WEB_CLIENT_ID=….apps.googleusercontent.com`, and in `GOOGLE_CLIENT_IDS` in `worker/wrangler.jsonc` (top level and `env.staging`). It isn't a secret.
+5. Test on a phone signed in to a Google account. Settings → Account → Sign in with Google.
+
+The recovery code is kept in iCloud Keychain on iPhone and in Google's Block Store on Android. Both need the phone to have a screen lock, and the person to have iCloud Keychain or Google backup turned on; without them, sign-in still works and the person types the code on a new phone as before.
+
 ## 6. A test build on your phone
 
 1. In `app/.env.local` set `VITE_API_URL=https://unstuck-api-staging.<your-subdomain>.workers.dev`.

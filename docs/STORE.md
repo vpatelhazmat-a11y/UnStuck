@@ -42,7 +42,7 @@ KIND BY DESIGN
 No streaks to break, no guilt, no scores. Light and dark themes, large readable type, and sounds and vibration you can switch off.
 
 PRIVATE BY DEFAULT
-No account, no ads, no tracking. Your tasks stay on your phone. When you ask for AI help, the text goes to our server only to get the answer and isn't stored. Pro backups are encrypted on your phone with a code only you have.
+No sign-up, no ads, no tracking. Your tasks stay on your phone. When you ask for AI help, the text goes to our server only to get the answer and isn't stored. Pro backups are encrypted on your phone with a code only you have. Sign in with Apple or Google if you like, and a new phone opens your backup without the code.
 
 WORKS OFFLINE
 Sorting and starter steps for common tasks work with no internet and no AI.
@@ -71,19 +71,22 @@ Privacy: <your server URL>/privacy
 
 Take them from the app with the sample tasks (they appear on a fresh install), light theme, then two in dark. Suggested order and captions (keep captions under about 30 characters):
 
-1. River with Pip mid-hop: **Big task? Cross it stone by stone.**
-2. Brain dump notepad being sorted: **Dump everything. Pip sorts it.**
-3. Break it down with the step-size slider: **Make any step smaller.**
+Done: a set of six is in the shared project files (`store-screenshots/`), one idea per picture, big headline on a cobalt background, the phone in a frame, one detail popped out:
+
+1. River with Pip mid-hop, tagged "For brains that freeze on big tasks": **Big task? Cross it stone by stone.**
+2. A messy sticky note next to the sorted piles: **Dump the mess. Pip sorts it.**
+3. The plan, with the next step enlarged: **Only the next tiny step.**
 4. Sun timer running: **Just start. Five minutes.**
-5. Lock Screen timer and widgets (iPhone) / widget and notification (Android): **Your next step, always in view.**
-6. Tiny wins jar: **Every hop counts.**
-7. Dark mode river: **Easy on tired eyes.**
+5. "Crossed!" and the wins jar: **Every hop counts.**
+6. Four trust cards (encrypted backup, works offline, no sign-up, never shames): **Private. Offline. No sign-up.**
+
+Still to take on a real phone: the Lock Screen timer and widgets (**Your next step, always in view.**).
 
 Sizes: App Store needs 6.9" iPhone (1320 × 2868) and, because the app runs on iPad, 13" iPad (2064 × 2752). Google Play needs at least two phone screenshots (1080 × 1920 or larger) and a 1024 × 500 feature graphic (cobalt, Pip, wordmark).
 
 ## App Store privacy label ("App Privacy")
 
-Answer **Yes, we collect data** and declare exactly these. For each: **not linked to the user's identity**, **not used for tracking**.
+Answer **Yes, we collect data** and declare exactly these. For each: **not linked to the user's identity** (except User ID, below), **not used for tracking**.
 
 | Apple data type | Purpose | Why |
 | --- | --- | --- |
@@ -91,6 +94,7 @@ Answer **Yes, we collect data** and declare exactly these. For each: **not linke
 | Identifiers → Device ID | App Functionality | The random device ID for limits and Pro. It is not the advertising ID. |
 | Purchases → Purchase History | App Functionality | Whether this device has Pro (via RevenueCat). |
 | Diagnostics → Other Diagnostic Data | App Functionality | Short request logs with no user text. |
+| Identifiers → User ID | App Functionality | Optional Sign in with Apple: a hash of the Apple user id, joined to a random account id. Mark this one **linked to the user's identity**. |
 
 Do **not** declare: contact info, location, health, contacts, browsing, search, usage data for analytics, or advertising data. Tracking: **No**. This matches `app/ios/App/App/PrivacyInfo.xcprivacy`; if you add a data type there, add it here.
 
@@ -98,7 +102,8 @@ Do **not** declare: contact info, location, health, contacts, browsing, search, 
 
 - **Does your app collect or share any of the required user data types?** Yes.
 - **Is all of the user data encrypted in transit?** Yes.
-- **Do you provide a way for users to request that their data is deleted?** Yes: in the app (Settings → Delete my data). Also give the privacy page URL.
+- **Do you provide a way for users to request that their data is deleted?** Yes: in the app (Settings → Delete my data, and Settings → Account → Delete my account). Also give the privacy page URL.
+- **Account creation**: optional, with Sign in with Google. Account deletion is in the app (Settings → Account → Delete my account); give the privacy page URL as the web link.
 
 | Data type | Collected | Shared | Optional? | Purpose |
 | --- | --- | --- | --- | --- |
@@ -106,6 +111,7 @@ Do **not** declare: contact info, location, health, contacts, browsing, search, 
 | Device or other IDs | Yes | No* | No | App functionality, fraud prevention |
 | Financial info → Purchase history | Yes | No* | No | App functionality |
 | App info and performance → Diagnostics | Yes | No | No | App functionality |
+| Personal info → User IDs | Yes | No | Yes (only if you sign in) | App functionality, account management |
 
 \*Google doesn't count transfers to service providers that process data on your behalf (Cloudflare, Anthropic, Amazon, RevenueCat) as "sharing". Mark "processed ephemerally" for the AI text.
 
@@ -124,5 +130,5 @@ Both stores, entitlement `pro` in RevenueCat (see `docs/SETUP.md` step 7):
 **Review notes for Apple** (App Review Information → Notes):
 
 ```
-Unstuck works without an account. AI features need a network connection and are limited to 5 a day on the free tier; the review device gets the same limits. To see Pro, use the sandbox purchase on the paywall (tap any Pro tag). Live Activities: start the five-minute timer, then lock the device.
+Unstuck works without an account. Sign-in (Sign in with Apple, in Settings → Account) is optional; it saves the backup's recovery code to iCloud Keychain. Delete my account is in the same place. AI features need a network connection and are limited to 5 a day on the free tier; the review device gets the same limits. To see Pro, use the sandbox purchase on the paywall (tap any Pro tag). Live Activities: start the five-minute timer, then lock the device.
 ```

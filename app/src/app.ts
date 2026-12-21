@@ -1,4 +1,5 @@
 import { LIMITS, clean, compareVersions, cut, type Energy, type Mode, type Spice, type SortItem } from '@unstuck/shared';
+import { Account } from './account';
 import { Api, ApiError } from './api';
 import { deviceCheck } from './devicecheck';
 import { $, $$, esc, reducedMotion, sleep } from './dom';
@@ -22,7 +23,18 @@ import {
   type Task,
 } from './model';
 import { loadStarters, offlineSort, offlineSplit, starterSteps } from './offline';
-import { clearWidgets, hideLiveTimer, publishWidgets, showLiveTimer, adoptLiveTimer, type WidgetTask } from './native';
+import {
+  SignInCanceled,
+  adoptLiveTimer,
+  clearWidgets,
+  hideLiveTimer,
+  nativeSignIn,
+  publishWidgets,
+  showLiveTimer,
+  signInProvider,
+  syncedSecret,
+  type WidgetTask,
+} from './native';
 import { notify } from './notify';
 import { StoreError, createStore, type Plan, type Store } from './purchases';
 import { secrets } from './secrets';
@@ -1698,6 +1710,137 @@ function openLink(kind: string, id = ''): void {
 
 /* ---------------- backup and sync ---------------- */
 
+/* ---------------- optional sign-in ---------------- */
+
+let account: Account;
+let acBusy = false;
+const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID ?? '').trim();
+
+function makeAccount(): Account {
+  const p = signInProvider();
+  return new Account({
+    // Google needs its client id; without one, sign-in simply isn't offered.
+    provider: p === 'google' && !GOOGLE_CLIENT_ID ? null : p,
+    api,
+    nativeSignIn: (prov, nonce) => nativeSignIn(prov, nonce, GOOGLE_CLIENT_ID),
+    synced: syncedSecret,
+    backup: syncer,
+    load: () => store.get('account', null),
+    save: (a) => (a ? store.set('account', a, true) : store.remove('account')),
+  });
+}
+
+const providerName = (p: string | undefined): string => (p === 'google' ? 'Google' : 'Apple');
+const keychainName = (p: string | undefined): string => (p === 'google' ? 'your Google account' : 'your iCloud Keychain');
+
+const APPLE_LOGO =
+  '<svg viewBox="0 0 17 20" aria-hidden="true"><path fill="currentColor" d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9C3.5 4.8 1.8 5.8.9 7.4c-1.9 3.2-.5 8 1.3 10.6.9 1.3 1.9 2.7 3.3 2.6 1.3-.1 1.8-.9 3.4-.9s2 .9 3.4.8c1.4 0 2.3-1.3 3.2-2.6 1-1.5 1.4-2.9 1.4-3-.1 0-2.8-1-2.8-4.3zM11.5 3c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg>';
+const GOOGLE_LOGO =
+  '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.7H9v3.3h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z"/><path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.3 0-4.3-1.6-5-3.7H1v2.3A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M4 10.8a5.4 5.4 0 0 1 0-3.6V4.9H1a9 9 0 0 0 0 8.2l3-2.3z"/><path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.4 1.3l2.6-2.6A9 9 0 0 0 1 4.9l3 2.3c.7-2.1 2.7-3.6 5-3.6z"/></svg>';
+
+function acMsg(text: string, isError = false): void {
+  const m = document.getElementById('acMsg');
+  if (!m) return;
+  m.textContent = text;
+  m.classList.toggle('err', isError);
+}
+
+function drawAccount(): void {
+  $('#acSec').hidden = !api.enabled || !account.available;
+  if ($('#acSec').hidden) return;
+  const box = $('#acBody');
+  const st = account.state;
+  if (!st.signedIn) {
+    const p = signInProvider();
+    const btn =
+      p === 'google'
+        ? `<button class="btn sso google" id="acIn">${GOOGLE_LOGO}<span>Sign in with Google</span></button>`
+        : `<button class="btn sso apple" id="acIn">${APPLE_LOGO}<span>Sign in with Apple</span></button>`;
+    box.innerHTML = `<p class="sub">Sign in so a new phone can open your backup without typing the recovery code. Unstuck works the same without it.</p>
+<div class="sheetbtns">${btn}</div>
+<p class="fine">We don’t keep your name or email. Your recovery code is saved in ${keychainName(p ?? undefined)}, never on our server.</p>
+<p class="pmsg" id="acMsg" role="status"></p>`;
+    return;
+  }
+  const kept = syncer.on
+    ? `Your recovery code is saved in ${keychainName(st.provider)}, so a new phone signed in the same way can open your backup.`
+    : `When you turn on backup, its recovery code is saved in ${keychainName(st.provider)} too.`;
+  box.innerHTML = `<p class="bkst"><i class="dot ok" aria-hidden="true"></i><span>Signed in with ${providerName(st.provider)}.</span></p>
+<p class="fine">${esc(kept)}</p>
+<div class="sheetbtns"><button class="btn line" id="acOut">Sign out</button></div>
+<p class="pmsg" id="acMsg" role="status"></p>
+<button class="linkbtn" id="acDel">Delete my account</button>`;
+}
+
+function accountErrorText(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (e.code === 'signin_unavailable') return 'Sign-in isn’t available just now. Please try again later.';
+    if (e.kind === 'offline' || e.kind === 'unavailable') return 'Couldn’t reach Unstuck’s server. Check your connection and try again.';
+    if (e.code === 'unauthorized' || e.code === 'bad_request') return 'That sign-in didn’t go through. Please try again.';
+  }
+  return 'Something went wrong. Please try again.';
+}
+
+async function accountClick(id: string, btn: HTMLButtonElement): Promise<void> {
+  if (acBusy) return;
+  if (id === 'acDel') return askDeleteAccount();
+  acBusy = true;
+  btn.disabled = true;
+  acMsg('');
+  try {
+    if (id === 'acIn') {
+      const r = await account.signIn();
+      drawAccount();
+      if (bkView === 'main') drawBackup();
+      if (r.restored !== null)
+        toast(r.restored ? `Signed in. Restored ${r.restored} task${r.restored === 1 ? '' : 's'} from your backup.` : 'Signed in. Your backup is on.');
+      else if (r.restoreFailed) toast('Signed in. Your saved backup couldn’t be opened, so you can start a new one.');
+      else toast('Signed in.');
+      $('#acOut').focus();
+    } else if (id === 'acOut') {
+      await account.signOut();
+      drawAccount();
+      toast('Signed out. Your tasks stay on this phone.');
+      $('#acIn').focus();
+    }
+  } catch (e) {
+    btn.disabled = false;
+    if (!(e instanceof SignInCanceled)) acMsg(accountErrorText(e), true);
+  } finally {
+    acBusy = false;
+  }
+}
+
+function askDeleteAccount(): void {
+  const st = account.state;
+  const apple = st.provider === 'apple';
+  ask(
+    'Delete your account?',
+    `<p class="sub">This deletes your Unstuck account and signs out every phone. The recovery code saved in ${keychainName(st.provider)} is removed too.</p>
+<p class="fine">Your tasks and your backup stay. To delete those, use “Delete my data”.${apple ? ' Apple will ask you to confirm.' : ''}</p>`,
+    [
+      {
+        label: 'Delete my account',
+        kind: 'danger',
+        run: async (b) => {
+          b.textContent = 'Deleting…';
+          try {
+            await account.deleteAccount();
+          } catch (e) {
+            b.textContent = 'Delete my account';
+            if (!(e instanceof SignInCanceled)) $('#askMsg').textContent = accountErrorText(e);
+            return;
+          }
+          closeSheets();
+          drawAccount();
+          toast('Your account is deleted.');
+        },
+      },
+      { label: 'Keep my account', kind: 'line', run: () => void closeSheets() },
+    ],
+  );
+}
+
 let syncer: Syncer;
 let bkView: 'main' | 'code' | 'join' = 'main';
 let bkCode = '';
@@ -1848,6 +1991,7 @@ async function backupClick(id: string, btn: HTMLButtonElement): Promise<void> {
       return busy('Turning on…', async () => {
         if (id === 'bkNew') await syncer.disable(false);
         bkCode = await syncer.enable();
+        void account.keepCode();
         bkView = 'code';
         drawBackup();
         $('#bkSaved').focus();
@@ -1866,6 +2010,7 @@ async function backupClick(id: string, btn: HTMLButtonElement): Promise<void> {
       const code = $<HTMLInputElement>('#bkIn').value;
       return busy('Restoring…', async () => {
         const added = await syncer.join(code);
+        void account.keepCode();
         bkView = 'main';
         drawBackup();
         toast(added ? `Restored ${added} task${added === 1 ? '' : 's'} from your backup.` : 'Backup is on. Your tasks will stay in step.');
@@ -1925,6 +2070,7 @@ function askTurnOff(): void {
       kind: 'danger',
       run: async () => {
         await syncer.disable(true);
+        await account.forgetCode();
         closeSheets();
         drawBackup();
         toast('Backup deleted. Your tasks are still on this phone.');
@@ -1995,6 +2141,8 @@ function openSettings(): void {
   bkCode = '';
   $('#bkSec').hidden = !api.enabled;
   if (api.enabled) drawBackup();
+  drawAccount();
+  if (api.enabled && account.signedIn) void account.refresh().then(() => !$('#setOv').hidden && !acBusy && drawAccount());
   setLink('#setPrivacy', legalUrl('privacy'));
   setLink('#setTerms', legalUrl('terms'));
   $('#setVer').textContent = `Version ${__APP_VERSION__}`;
@@ -2008,6 +2156,7 @@ function askDelete(): void {
   const items = [
     '<li>Your tasks, steps and wins on this phone</li>',
     syncer.on ? '<li>Your backup, on every phone that uses it</li>' : '',
+    account.signedIn ? `<li>Your Unstuck account, and the recovery code saved in ${keychainName(account.state.provider)}</li>` : '',
     api.enabled ? '<li>What Unstuck’s server keeps about this phone: how many AI helps it has used</li>' : '',
     '<li>Your settings and any scheduled alerts</li>',
   ].join('');
@@ -2021,9 +2170,14 @@ function askDelete(): void {
       run: async (b) => {
         b.textContent = 'Deleting…';
         try {
+          if (account.signedIn) await account.deleteAccount();
           if (api.enabled) await api.deleteMe();
           if (syncer.on) await syncer.disable(true);
-        } catch {
+        } catch (e) {
+          if (e instanceof SignInCanceled) {
+            b.textContent = 'Delete everything';
+            return;
+          }
           b.textContent = 'Delete everything';
           $('#askMsg').textContent = 'Couldn’t reach Unstuck’s server, so your data wasn’t deleted. Please try again when you’re online.';
           return;
@@ -2046,6 +2200,10 @@ function wireSettings(): void {
   $('#setClose').addEventListener('click', () => closeSheets());
   $('#setOv').addEventListener('click', (e) => {
     if ((e.target as Element).id === 'setOv') closeSheets();
+  });
+  $('#acBody').addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('button[id]');
+    if (b) void accountClick(b.id, b);
   });
   $('#bkBody').addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('button[id]');
@@ -2345,6 +2503,7 @@ export async function start(apiBase: string): Promise<void> {
   if (S.focus && !byId(S.focus)) S.focus = null;
   if (!S.sample) restoreTimer();
   syncer = makeSyncer();
+  account = makeAccount();
   setSoundEnabled(store.get('sound', true));
   dark = store.get('dark', false);
 
