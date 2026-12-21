@@ -9,6 +9,7 @@ const ctx = (over: Partial<NudgeContext> = {}): NudgeContext => ({
   half: { title: 'Clean the kitchen', step: 'load the dishwasher', left: 3 },
   open: 7,
   yesterday: 2,
+  due: { title: 'Rent form', step: 'find the form', when: 'tomorrow' },
   ...over,
 });
 
@@ -29,6 +30,8 @@ const BANNED = [
   /\bgood job\b/i,
   /\bdopamine\b/i,
   /\bproductiv/i,
+  /\boverdue\b/i,
+  /\blate\b/i,
 ];
 const EMOJI = /\p{Extended_Pictographic}/u;
 
@@ -101,5 +104,15 @@ describe('Pip’s nudge library', () => {
     }
     // Once every wording has been used, it still makes a message.
     expect(compose('wins', 'calm', ctx(), r, seen).body.length).toBeGreaterThan(0);
+  });
+
+  it('names the due task and day, and skips step lines when there is no step', () => {
+    const r = rng(11);
+    for (let i = 0; i < 60; i++) {
+      const m = compose('due', 'plain', ctx({ due: { title: 'Rent form', step: null, when: 'today' } }), r);
+      expect(m.body).toContain('Rent form');
+      expect(m.body).toContain('today');
+      expect(m.body).not.toContain('Next stone');
+    }
   });
 });

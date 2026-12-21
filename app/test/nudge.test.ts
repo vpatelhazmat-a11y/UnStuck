@@ -178,4 +178,13 @@ describe('Pip’s nudge engine', () => {
     settle(s, at(9));
     expect(s.sent.length).toBe(0);
   });
+
+  it('puts a task due today or tomorrow first', () => {
+    const s = active(freshState(), at(7));
+    const n = plan(s, { ...ctx, due: { title: 'Rent form', step: 'find the form', when: 'tomorrow' } }, at(7), rng(1), 'rent')[0]!;
+    expect(n.fam).toBe('due');
+    expect(n.kind).toBe('step');
+    expect(n.task).toBe('rent');
+    expect(n.body).toContain('Rent form');
+  });
 });

@@ -24,6 +24,8 @@ export interface Task {
   touched: number;
   /** Times the five-minute timer was started on this task. */
   starts?: number[];
+  /** Optional due date, a local calendar day as YYYY-MM-DD. */
+  due?: string;
 }
 
 /* ---------------- constants ---------------- */
@@ -196,6 +198,7 @@ export function reviveTasks(raw: unknown): Task[] {
       created: typeof r.created === 'number' ? r.created : 0,
       touched: typeof r.touched === 'number' ? r.touched : 0,
       ...(Array.isArray(r.starts) ? { starts: r.starts.filter((x): x is number => typeof x === 'number').slice(-40) } : {}),
+      ...(typeof r.due === 'string' && isDay(r.due) ? { due: r.due } : {}),
     });
   }
   return out;
@@ -226,8 +229,53 @@ export function pruneDone(tasks: Task[], now: number = Date.now()): Task[] {
 const LEVEL: Record<Energy, number> = { low: 1, medium: 2, high: 3 };
 
 /** Higher is a better fit for the energy the person has right now. */
-export function pickScore(t: Task, en: Energy, rand: () => number = Math.random): number {
+/* ---------------- due dates ---------------- */
+
+const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** A real calendar day written as YYYY-MM-DD. */
+export function isDay(s: string): boolean {
+  const m = DAY_RE.exec(s);
+  if (!m) return false;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return d.getFullYear() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]);
+}
+
+/** Today (or another moment) as YYYY-MM-DD, local time. */
+export function dayString(t: number = Date.now()): string {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Whole days from today until the due day: 0 today, 1 tomorrow, negative if it has passed. */
+export function daysUntil(due: string, now: number = Date.now()): number {
+  const m = DAY_RE.exec(due);
+  if (!m) return NaN;
+  const a = new Date(now);
+  const from = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+  const to = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return Math.round((to - from) / DAY);
+}
+
+/** Short, calm label for a card. A passed date is stated plainly, never as "overdue". */
+export function dueLabel(due: string, now: number = Date.now()): string {
+  const n = daysUntil(due, now);
+  if (Number.isNaN(n)) return '';
+  const m = DAY_RE.exec(due)!;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (n < 0) return `Was due ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+  if (n === 0) return 'Due today';
+  if (n === 1) return 'Due tomorrow';
+  if (n < 7) return `Due ${d.toLocaleDateString(undefined, { weekday: 'short' })}`;
+  return `Due ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+}
+
+export function pickScore(t: Task, en: Energy, rand: () => number = Math.random, now: number = Date.now()): number {
   let s = { now: 4, soon: 2, someday: 0 }[t.bucket];
+  if (t.due) {
+    const n = daysUntil(t.due, now);
+    s += n <= 0 ? 5 : n === 1 ? 3 : n <= 3 ? 1 : 0;
+  }
   const gap = LEVEL[t.energy] - LEVEL[en];
   s += gap <= 0 ? 3 + gap : -3 * gap;
   if (t.steps.some((x) => x.done) && t.steps.some((x) => !x.done)) s += 2;

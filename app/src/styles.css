@@ -453,3 +453,10 @@ html.dark .pmsg.err,html.dark .sheet.ask .pmsg{color:#ff8a70}
 .srow:has(#fMode) .sel{flex:1 1 100%}
 #fBreak{flex:1 1 100%}
 }
+
+.duebox{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 6px 0 16px;border-radius:99px;background-color:color-mix(in srgb,var(--ink) 7%,transparent);font:800 14px var(--disp);cursor:pointer}
+.duebox input{border:0;background:transparent;font:700 14px var(--txt);color:inherit;min-height:44px;padding:0 8px;border-radius:99px;cursor:pointer}
+.duebox input:focus-visible{outline:3px solid var(--cobalt);outline-offset:2px}
+html.dark .duebox input{color-scheme:dark}
+.duetag{display:inline-block;align-self:flex-start;width:fit-content;margin-top:6px;padding:2px 10px;border-radius:99px;font:800 12px/1.6 var(--disp);background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.duetag.soon{background:#ffd84d;color:#14110f}

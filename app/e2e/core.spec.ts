@@ -148,3 +148,21 @@ test('sign-in is offered only in the phone apps, never in a browser', async ({ p
   await expect(page.locator('#acSec')).toBeHidden();
   await expect(page.locator('#bkSec')).toBeVisible();
 });
+
+test('a due date shows on the card, survives a reload, and can be cleared', async ({ page }) => {
+  await open(page);
+  await dump(page, ['send the rent form']);
+  await openTask(page, 'send the rent form');
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  const tomorrow = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  await page.locator('#fDue').fill(tomorrow);
+  const card = page.locator('.card', { hasText: 'send the rent form' });
+  await expect(card.locator('.duetag')).toHaveText('Due tomorrow');
+  await page.reload();
+  await expect(page.locator('.card', { hasText: 'send the rent form' }).locator('.duetag')).toHaveText('Due tomorrow');
+  await openTask(page, 'send the rent form');
+  await expect(page.locator('#fDue')).toHaveValue(tomorrow);
+  await page.locator('#fDue').fill('');
+  await expect(page.locator('.card', { hasText: 'send the rent form' }).locator('.duetag')).toHaveCount(0);
+});
