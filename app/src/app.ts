@@ -21,7 +21,7 @@ import {
   winsText,
   type Task,
 } from './model';
-import { offlineSort, offlineSplit, starterSteps } from './offline';
+import { loadStarters, offlineSort, offlineSplit, starterSteps } from './offline';
 import { clearWidgets, hideLiveTimer, publishWidgets, showLiveTimer, adoptLiveTimer, type WidgetTask } from './native';
 import { notify } from './notify';
 import { StoreError, createStore, type Plan, type Store } from './purchases';
@@ -2311,6 +2311,7 @@ export async function start(apiBase: string): Promise<void> {
   void loadRemoteConfig();
   onOpenUrl((u) => openLink(u.host, u.pathname.replace(/^\//, '')));
   notify.onOpen((what) => openLink(what));
+  void loadStarters();
   void adoptLiveTimer().then(timerSide);
   if (api.enabled)
     void syncer.init().then(() => {

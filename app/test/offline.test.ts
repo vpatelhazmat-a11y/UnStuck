@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { offlineSort, offlineSplit, starterSteps } from '../src/offline';
+import { findStarter, offlineSort, offlineSplit, starterSteps, useStarters, wordsOf } from '../src/offline';
 
 describe('offline sorting', () => {
   it('splits, cleans, dedupes and guesses piles', () => {
@@ -34,5 +34,46 @@ describe('starter library', () => {
   });
   it('splits a stuck step into three', () => {
     expect(offlineSplit('Fill in the form')).toHaveLength(3);
+  });
+});
+
+describe('generated starter library', () => {
+  const lib = [
+    {
+      title: 'Clean out the fridge',
+      words: wordsOf('Clean out the fridge'),
+      steps: ['Grab a bin bag', 'Take everything out', 'Wipe the shelves', 'Put back what is good'],
+    },
+    { title: 'Clean the garage', words: wordsOf('Clean the garage'), steps: ['Open the garage door', 'Pick one corner'] },
+    { title: 'Plan a picnic', words: wordsOf('Plan a picnic'), steps: ['Pick a park', 'Text two friends'] },
+  ];
+
+  it('drops filler words when matching', () => {
+    expect(wordsOf('Clean out the fridge, finally!')).toEqual(['clean', 'fridge', 'finally']);
+  });
+
+  it('uses the closest generated starter', () => {
+    useStarters(lib);
+    expect(starterSteps('clean the fridge before Friday', 5)[0]).toBe('Grab a bin bag');
+    expect(starterSteps('Plan the picnic for Sunday', 5)[0]).toBe('Pick a park');
+  });
+
+  it('needs more than one shared word, so loose matches fall back to generic steps', () => {
+    useStarters(lib);
+    expect(findStarter('Clean the oven')).toBeNull();
+    expect(starterSteps('Clean the oven', 3)[0]).toMatch(/done/);
+  });
+
+  it('keeps hand-written starters first', () => {
+    useStarters([{ title: 'Do the taxes', words: ['taxes'], steps: ['Something else'] }]);
+    expect(starterSteps('Do the taxes', 5)[0]).toBe('Make a folder called Taxes');
+  });
+
+  it('ignores malformed entries', () => {
+    useStarters([
+      { title: 'x', words: [], steps: ['a'] },
+      { title: 'y', words: ['oven'], steps: [] },
+    ] as never);
+    expect(findStarter('oven')).toBeNull();
   });
 });
