@@ -1,6 +1,6 @@
 # Unstuck: the full brief
 
-Everything an assistant needs to understand the app before touching it. Keep this file true: if you change something it describes, change it here in the same pull request.
+Everything you need to understand the app before changing it. Keep this file true: if you change something it describes, change it here in the same pull request.
 
 _Last updated: 2026-12-18 by Claude._
 
