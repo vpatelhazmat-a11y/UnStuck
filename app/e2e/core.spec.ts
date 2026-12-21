@@ -81,3 +81,47 @@ test('the paywall shows all three plans and a purchase unlocks Pro', async ({ pa
   await expect(page.locator('#proOv')).toBeHidden();
   await expect(page.locator('#proLbl')).toHaveText('Pro');
 });
+
+test('opening a task while Pip is still picking keeps the one you opened', async ({ page }) => {
+  await open(page);
+  await dump(page, ['water the plants', 'renew the car insurance', 'plan a birthday party', 'book a dentist visit']);
+  await page.locator('#pickBtn').click();
+  await page.locator('#pickPop button').first().click();
+  // The wheel is spinning now. Choose a task by hand before it stops.
+  await page.locator('.card .open', { hasText: /book a dentist visit/i }).click();
+  await expect(page.locator('#sTitle')).toHaveText(/book a dentist visit/i);
+  await page.waitForTimeout(6_000);
+  await expect(page.locator('#sTitle')).toHaveText(/book a dentist visit/i);
+});
+
+test('a dump of only commas and spaces sorts nothing and keeps the samples', async ({ page }) => {
+  const errors = await open(page);
+  let sortCalls = 0;
+  page.on('request', (r) => {
+    if (r.url().includes('/v1/ai/sort')) sortCalls++;
+  });
+  await page.locator('#dumpText').fill('   \n , , ;');
+  await page.locator('#sortBtn').click();
+  await expect(page.locator('#bTxt')).toContainText('Pop anything in the notepad first');
+  await expect(page.locator('#sampleNote')).toBeVisible();
+  await expect(page.locator('#sTitle')).toHaveText('Do the taxes');
+  expect(sortCalls).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('dumping a task that is already in the piles does not add it twice', async ({ page }) => {
+  await open(page);
+  await dump(page, ['buy milk', 'fix the bike']);
+  await page.locator('#dumpText').fill('Buy milk.');
+  await page.locator('#sortBtn').click();
+  await expect(page.locator('#bTxt')).toContainText('already in your piles');
+  await expect(page.locator('.card', { hasText: /buy milk/i })).toHaveCount(1);
+});
+
+test('settings shows no stray dots when the legal pages are not set up', async ({ page }) => {
+  await open(page);
+  await page.locator('#setBtn').click();
+  const row = page.locator('#setOv .prolinks');
+  await expect(row).toContainText('Version');
+  await expect(row).not.toContainText('·', { useInnerText: true });
+});
