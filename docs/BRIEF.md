@@ -18,6 +18,7 @@ Unstuck is an iPhone and Android app for people whose brain freezes when a task 
 ## 3. Features
 
 **The core loop**
+
 - **Brain dump**: one thought per line or comma; AI (or offline rules) turns it into tasks with a pile, energy level and time estimate.
 - **Piles**: Now (at most 3), Soon, Someday. Energy filter (low, some, high). "Pick for me" chooses a task that fits your energy.
 - **Stepping stones**: AI breaks a task into steps. **Step size** slider 1–5 (3–4 big chunks up to 12–16 tiny steps). **"It's for"** modes: studying, cleaning, work, admin, creative. **"Smaller"** splits one step into smaller ones.
@@ -30,12 +31,14 @@ Unstuck is an iPhone and Android app for people whose brain freezes when a task 
 **Safety**: if the AI flags someone may be in crisis, the app shows a calm safety card (988 in the US, findahelpline.com elsewhere) and never turns self-harm into a task.
 
 **Stage 3 additions**
+
 - **Backup and sync (Pro)**: encrypted on the phone with a key from a 28-character recovery code only the user holds; the server cannot read it. Restore on any phone with the code. A phone without Pro can still restore, but not upload.
 - **Settings sheet**: account, backup, timer alerts, look and sound, delete my data, privacy and terms links, version.
 - **Optional sign-in**: Sign in with Apple (iPhone) or Google (Android), in Settings → Account. Never required. The server keeps only a hash of the provider's user id and a random account id: no name, no email. With backup on, the recovery code is saved in the person's iCloud Keychain or Google account (Block Store), so a new phone signed in the same way restores the backup without typing the code; the server still can't read it. Moving between iPhone and Android still needs the code. Sign out keeps the saved code; **Delete my account** removes the account, its sign-ins and the saved code, signs out every phone, and on iPhone asks Apple to revoke the sign-in.
 - **Timer alerts**: a notification when five minutes are up, even with the app closed. The timer survives the app being closed.
 - **Trial reminder**: a notification 2 days before a free trial turns paid.
-- **Due dates** (optional): pick a day in the task panel. Cards show "Due today", "Due tomorrow", a weekday or a date; a passed date reads "Was due …", never "overdue". Pip's pick favours tasks due soon, and a task due today or tomorrow becomes the day's nudge.
+- **Due dates** (optional): pick a day in the task panel. Cards show "Due today", "Due tomorrow", a weekday or a date; a passed date reads "Was due …", never "overdue". Pip's pick favours tasks due soon, and a task due today or tomorrow becomes the day's nudge. Due dates and routines sync with Pro backup.
+- **Routines** (`app/src/routine.ts`): a task can come back every day, every weekday or on one day of the week. Finishing it keeps the win and makes a fresh copy, steps unticked, that rests under the piles until its day. An undone routine just waits; it never piles up or reads as missed. The copy's id comes from the task and its day, so two phones finishing it offline make one copy.
 - **Daily nudge from Pip** (on by default, Settings › Nudges from Pip): at most one notification a day, pointing at the real next step, with buttons that open straight into the action (Start 5 min, Make it smaller for Pro, Pick for me, Open notepad, Not now). Planned entirely on the phone by `app/src/nudge.ts`, a Thompson-sampling "sleeping, recovering bandit" like Duolingo's: it learns which time of day and which kind and tone of message lead to a crossed stone within 30 minutes, and rests wordings used in the last 14 days. Hard limits: never 9 PM to 8 AM, none on a day a stone was already crossed, every third day only after three ignored nudges, comeback nudges at 2, 4, 7 and 14 days away and then silence. Messages are built from parts in `app/src/nudgeText.ts` (about 91,000 combinations before task names are added), all checked against docs/PIP.md by tests. On iPhone, nudges start as Apple's quiet (provisional) notifications; Pip asks for full permission after the first crossed stone. The Android channel is private on the Lock Screen. The timer notification gets Tick it off and 5 more minutes buttons. Nothing about usage leaves the phone. Strategy: the "Pip's nudges and growth plan" doc.
 - **Delete my data**: tasks, backup (everywhere), server usage counts, settings. Keeps the purchase.
 - **Lock Screen timer and widgets**: iPhone Live Activity (Lock Screen and Dynamic Island), "Next step" and "Now" widgets; Android countdown notification and the same two widgets.
@@ -44,13 +47,13 @@ Unstuck is an iPhone and Android app for people whose brain freezes when a task 
 
 ## 4. Free and Pro
 
-| | Free | Pro |
-| --- | --- | --- |
-| Brain dump, piles, steps, timer, wins, offline | Yes | Yes |
-| AI helps per day | 5 | 60 |
-| Step size and "It's for" modes | Default only | All |
-| "Smaller" | No | Yes |
-| Backup and sync | Restore only | Yes |
+|                                                | Free         | Pro |
+| ---------------------------------------------- | ------------ | --- |
+| Brain dump, piles, steps, timer, wins, offline | Yes          | Yes |
+| AI helps per day                               | 5            | 60  |
+| Step size and "It's for" modes                 | Default only | All |
+| "Smaller"                                      | No           | Yes |
+| Backup and sync                                | Restore only | Yes |
 
 **Prices**: Yearly **$34.99** with a **7-day free trial** (launch offer **$24.99** for the first year), Monthly **$4.99**, Lifetime **$79.99**. Prices on screen always come from the store. Entitlement name in RevenueCat: `pro`.
 
@@ -59,6 +62,7 @@ Unstuck is an iPhone and Android app for people whose brain freezes when a task 
 **Monorepo** (npm workspaces): `shared`, `worker`, `app`. Node 24, npm 11, TypeScript ~7.0, Vitest ~5.1, Prettier (printWidth 160, single quotes).
 
 **App** (`app/`)
+
 - Capacitor 9.2 + Vite 8 + plain TypeScript (no framework). UI in `src/app.ts`, styles in `src/styles.css`, markup in `index.html`. Strict Content-Security-Policy injected at build.
 - iOS uses Swift Package Manager (no CocoaPods); Android compileSdk 37, Gradle 9.8.
 - Plugins: App, Haptics, Preferences, SplashScreen, StatusBar, LocalNotifications, `@capgo/capacitor-app-attest` (device checks), `@revenuecat/purchases-capacitor` (purchases), `capacitor-live-activity` (Lock Screen timer), `capacitor-secure-storage-plugin` (Keychain/Keystore for the backup secret).
@@ -66,6 +70,7 @@ Unstuck is an iPhone and Android app for people whose brain freezes when a task 
 - Bundle id / package: `app.unstuck.tasks`. Deep links: `unstuck://task/<id>`, `unstuck://timer`, `unstuck://add`.
 
 **Backend** (`worker/`), on Cloudflare Workers
+
 - One **UserVault** Durable Object (SQLite) per device: AI quota, Pro status, device-check binding.
 - One **BackupSpace** Durable Object per backup: encrypted rows, per-field last-writer-wins by hybrid logical clock. Idle backups delete themselves after 400 days.
 - **D1** for global switches (`ai_enabled`, `sync_enabled`, banner, minimum app version) and RevenueCat event ids.
@@ -76,7 +81,7 @@ Unstuck is an iPhone and Android app for people whose brain freezes when a task 
 - Routes: `/v1/health`, `/v1/config`, `/v1/device/challenge|register|refresh`, `/v1/me` (GET, DELETE), `/v1/me/purchases`, `/v1/ai/sort|breakdown|split`, `/v1/sync`, `/v1/sync/delete`, `/v1/webhooks/revenuecat`.
 - Environments: `staging` (device checks optional) and production (required). See `worker/wrangler.jsonc`.
 
-**Testing**: `npm run check` runs typecheck, about 170 unit tests and a production build. `npm run e2e -w app` runs 22 Playwright browser tests (first run, brain dump, breakdown, reload, timer, offline, paywall, axe-core accessibility in both themes) on desktop and phone sizes against the local backend with the mock AI. GitHub Actions (`.github/workflows/ci.yml`) runs all of these and builds the Android and iPhone apps.
+**Testing**: `npm run check` runs typecheck, about 170 unit tests and a production build. `npm run e2e -w app` runs 22 Playwright browser tests (first run, brain dump, breakdown, due dates, routines, reload, timer, offline, paywall, axe-core accessibility in both themes) on desktop and phone sizes against the local backend with the mock AI. GitHub Actions (`.github/workflows/ci.yml`) runs all of these and builds the Android and iPhone apps.
 
 **Legal and stores**: privacy policy and terms at `/privacy` and `/terms` on the backend (`worker/src/legal.ts`, owner name and email from `LEGAL_NAME` / `CONTACT_EMAIL`). Store text and privacy-label answers in `docs/STORE.md`.
 

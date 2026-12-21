@@ -1,4 +1,5 @@
 import { cut, type Bucket, type Energy, type Mode, type Spice } from '@unstuck/shared';
+import { isOpen, toRepeat } from './routine';
 
 /* ---------------- types ---------------- */
 
@@ -26,6 +27,10 @@ export interface Task {
   starts?: number[];
   /** Optional due date, a local calendar day as YYYY-MM-DD. */
   due?: string;
+  /** Weekdays it comes back on, 0 = Sunday. See routine.ts. */
+  repeat?: number[];
+  /** A routine resting until this local day (YYYY-MM-DD). */
+  wake?: string;
 }
 
 /* ---------------- constants ---------------- */
@@ -199,6 +204,8 @@ export function reviveTasks(raw: unknown): Task[] {
       touched: typeof r.touched === 'number' ? r.touched : 0,
       ...(Array.isArray(r.starts) ? { starts: r.starts.filter((x): x is number => typeof x === 'number').slice(-40) } : {}),
       ...(typeof r.due === 'string' && isDay(r.due) ? { due: r.due } : {}),
+      ...(toRepeat(r.repeat) ? { repeat: toRepeat(r.repeat)! } : {}),
+      ...(typeof r.wake === 'string' && isDay(r.wake) ? { wake: r.wake } : {}),
     });
   }
   return out;
@@ -276,6 +283,8 @@ export function pickScore(t: Task, en: Energy, rand: () => number = Math.random,
     const n = daysUntil(t.due, now);
     s += n <= 0 ? 5 : n === 1 ? 3 : n <= 3 ? 1 : 0;
   }
+  // A routine on its own day.
+  if (t.wake && daysUntil(t.wake, now) === 0) s += 2;
   const gap = LEVEL[t.energy] - LEVEL[en];
   s += gap <= 0 ? 3 + gap : -3 * gap;
   if (t.steps.some((x) => x.done) && t.steps.some((x) => !x.done)) s += 2;
@@ -284,7 +293,7 @@ export function pickScore(t: Task, en: Energy, rand: () => number = Math.random,
 }
 
 export function pickTask(tasks: Task[], en: Energy, rand: () => number = Math.random): Task | null {
-  const open = tasks.filter((t) => !t.done);
+  const open = tasks.filter((t) => isOpen(t));
   if (!open.length) return null;
   return open.map((t) => ({ t, s: pickScore(t, en, rand) })).sort((a, b) => b.s - a.s)[0]!.t;
 }
@@ -336,7 +345,7 @@ export function winsText(w: Wins): string {
 /* ---------------- resume card ---------------- */
 
 export function resumeCandidate(tasks: Task[]): Task | null {
-  return tasks.filter((t) => !t.done && t.steps.some((s) => s.done) && t.steps.some((s) => !s.done)).sort((a, b) => b.touched - a.touched)[0] ?? null;
+  return tasks.filter((t) => isOpen(t) && t.steps.some((s) => s.done) && t.steps.some((s) => !s.done)).sort((a, b) => b.touched - a.touched)[0] ?? null;
 }
 
 export function whenLabel(t: number, now: number = Date.now()): string {
