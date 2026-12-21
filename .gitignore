@@ -12,3 +12,5 @@ app/android/build/
 .env
 .env.*
 !.env.example
+app/test-results/
+app/playwright-report/
