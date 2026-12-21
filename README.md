@@ -12,7 +12,7 @@ This repository holds the whole product:
 | `docs/`   | Setup, architecture, runbook and security notes.                                                                   |
 
 
-> **AI assistants (Claude, Gemini):** start with [`AGENTS.md`](AGENTS.md). The full product and tech brief is in [`docs/ai/BRIEF.md`](docs/ai/BRIEF.md); Pip's character guide is [`docs/PIP.md`](docs/PIP.md).
+> The full product and tech brief is in [`docs/BRIEF.md`](docs/BRIEF.md); Pip's character guide is [`docs/PIP.md`](docs/PIP.md). Rules for working on the code are in [`CLAUDE.md`](CLAUDE.md).
 
 ## Quick start (about 5 minutes, no accounts needed)
 
@@ -71,9 +71,17 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 - Encrypted backup and sync for Pro: a recovery code, per-field encryption the server can't read, and a safety net so a phone that suddenly lost its tasks can't wipe them everywhere else.
 - A Settings sheet with "Delete my data", which removes everything on the phone and the server.
 - A "time's up" notification and the trial-ending reminder, and the timer now survives the app being closed or restarted.
+- Widgets and the Lock Screen timer: on iPhone, a Live Activity (Lock Screen and Dynamic Island), a "Next step" widget for the Home and Lock Screen and a "Now" widget; on Android, a countdown notification and a "Next step" widget. Taps open the right task.
 
 **Next**
 
-The live list is [docs/ai/BOARD.md](docs/ai/BOARD.md). In short: the Lock Screen timer and Home Screen widgets (in progress), privacy policy and terms pages, store listings, and a pre-generated library of about 1,000 starter breakdowns.
+1. Privacy policy and terms pages (the app links to `VITE_PRIVACY_URL` and `VITE_TERMS_URL`).
+2. App Store and Google Play listings: descriptions, privacy labels, screenshots.
+3. Move the device sign-in token from Preferences into the Keychain/Keystore (the backup secret already is).
+4. An Android "Now" list widget to match the iPhone one.
+5. Run the browser end-to-end tests (Playwright) in CI.
+6. A pre-generated library of about 1,000 starter breakdowns via the Batch API.
+
+**Waiting on the owner:** the accounts and keys in [docs/SETUP.md](docs/SETUP.md), and a real-phone test of the widgets, the Lock Screen timer, App Attest, Play Integrity, purchases and the Claude call.
 
 The real Claude call, App Attest on a physical iPhone, Play Integrity on a physical Android phone and real store purchases all need your accounts, so they have not run live yet; every test used the mock AI, genuine recorded Apple data, a fake Google server and a fake store. After adding your keys, run `npm run smoke -w worker`, then follow the phone test in docs/SETUP.md.
