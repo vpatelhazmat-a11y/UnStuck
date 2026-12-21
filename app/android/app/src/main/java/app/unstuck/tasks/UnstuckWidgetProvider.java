@@ -15,6 +15,8 @@ import android.widget.RemoteViews;
 /** The "Next step" Home Screen widget: the task in focus, its next step, and the timer. */
 public class UnstuckWidgetProvider extends AppWidgetProvider {
 
+    static final String ACTION_REDRAW_ALL = "app.unstuck.tasks.REDRAW_WIDGETS";
+
     /** Ask every placed widget to redraw from the latest snapshot. */
     static void refreshAll(Context ctx) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
@@ -76,16 +78,22 @@ public class UnstuckWidgetProvider extends AppWidgetProvider {
         for (int id : ids) mgr.updateAppWidget(id, v);
     }
 
-    /** Redraw around the moment the timer ends, so it doesn't count below zero. Inexact on purpose: no alarm permission needed. */
-    private static void scheduleRedraw(Context ctx, long atMs) {
+    /** Redraw every widget around the moment the timer ends, so none counts below zero. Inexact on purpose: no alarm permission needed. */
+    static void scheduleRedraw(Context ctx, long atMs) {
         AlarmManager am = ctx.getSystemService(AlarmManager.class);
         if (am == null) return;
-        Intent i = new Intent(ctx, UnstuckWidgetProvider.class).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
-        i.putExtra(
-            AppWidgetManager.EXTRA_APPWIDGET_IDS,
-            AppWidgetManager.getInstance(ctx).getAppWidgetIds(new ComponentName(ctx, UnstuckWidgetProvider.class))
-        );
+        Intent i = new Intent(ctx, UnstuckWidgetProvider.class).setAction(ACTION_REDRAW_ALL);
         PendingIntent pi = PendingIntent.getBroadcast(ctx, 1, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         am.setWindow(AlarmManager.RTC, atMs, 30_000L, pi);
+    }
+
+    @Override
+    public void onReceive(Context ctx, Intent intent) {
+        if (ACTION_REDRAW_ALL.equals(intent.getAction())) {
+            refreshAll(ctx);
+            NowListWidgetProvider.refreshAll(ctx);
+            return;
+        }
+        super.onReceive(ctx, intent);
     }
 }
