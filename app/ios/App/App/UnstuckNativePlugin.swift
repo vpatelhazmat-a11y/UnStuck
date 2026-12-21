@@ -3,6 +3,7 @@ import Capacitor
 import Foundation
 import Security
 import UIKit
+import UserNotifications
 import WidgetKit
 
 /// The app's own small native plugin (JS name "UnstuckNative", see app/src/native.ts).
@@ -28,6 +29,8 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getSyncedSecret", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSyncedSecret", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "removeSyncedSecret", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "quietNotifications", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "notificationStatus", returnType: CAPPluginReturnPromise),
     ]
 
     /// Must match the App Group in App.entitlements and UnstuckWidgets.entitlements.
@@ -49,6 +52,37 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
         defaults.set(json, forKey: Self.key)
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
+    }
+
+    // MARK: Notifications
+
+    /// Apple's provisional permission: Pip's nudges arrive quietly in Notification
+    /// Center with Keep and Turn Off buttons, and no prompt. Only asked when the
+    /// person has never answered; full permission is asked later, in context.
+    @objc func quietNotifications(_ call: CAPPluginCall) {
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { settings in
+            guard settings.authorizationStatus == .notDetermined else {
+                call.resolve(["ok": settings.authorizationStatus != .denied])
+                return
+            }
+            center.requestAuthorization(options: [.alert, .sound, .badge, .provisional]) { granted, _ in
+                call.resolve(["ok": granted])
+            }
+        }
+    }
+
+    @objc func notificationStatus(_ call: CAPPluginCall) {
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            let s: String
+            switch settings.authorizationStatus {
+            case .authorized: s = "full"
+            case .provisional, .ephemeral: s = "quiet"
+            case .denied: s = "denied"
+            default: s = "prompt"
+            }
+            call.resolve(["status": s])
+        }
     }
 
     @objc func showTimer(_ call: CAPPluginCall) { call.resolve() }

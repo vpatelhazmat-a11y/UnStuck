@@ -23,9 +23,25 @@ interface UnstuckNativePlugin {
   getSyncedSecret(): Promise<{ value?: string | null }>;
   setSyncedSecret(o: { value: string }): Promise<void>;
   removeSyncedSecret(): Promise<void>;
+  quietNotifications(): Promise<{ ok: boolean }>;
+  notificationStatus(): Promise<{ status: NotifyStatus }>;
 }
 
+/** 'quiet' is Apple's provisional permission: delivered to Notification Center only. */
+export type NotifyStatus = 'full' | 'quiet' | 'denied' | 'prompt';
+
 const Native = registerPlugin<UnstuckNativePlugin>('UnstuckNative');
+
+/** iPhone: turn on quiet (provisional) notifications without a prompt. False elsewhere. */
+export async function quietNotifications(): Promise<boolean> {
+  if (platform !== 'ios') return false;
+  return (await Native.quietNotifications().catch(() => ({ ok: false }))).ok;
+}
+
+export async function notificationStatus(): Promise<NotifyStatus> {
+  if (!isNative) return 'denied';
+  return (await Native.notificationStatus().catch(() => ({ status: 'prompt' as const }))).status;
+}
 
 /* ---------------- widget snapshot ---------------- */
 

@@ -121,6 +121,21 @@ public class UnstuckNativePlugin extends Plugin {
         call.resolve();
     }
 
+    /** iPhone only: Android has no quiet ("provisional") notification permission. */
+    @PluginMethod
+    public void quietNotifications(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("ok", false);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void notificationStatus(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("status", canNotify(getContext()) ? "full" : "prompt");
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void hideTimer(PluginCall call) {
         hide(getContext());

@@ -1,10 +1,13 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
+import type { Plan } from './nudge';
+import { nudgeIds } from './nudge';
 import { isNative, platform } from './platform';
 
 /**
  * Local notifications: the "five minutes are up" alert when the app is in the
- * background, and the reminder two days before a free trial renews.
- * Nothing here talks to a server; the phone schedules everything itself.
+ * background, Pip's daily nudge (planned on the phone by nudge.ts), and the
+ * reminder two days before a free trial renews. Nothing here talks to a
+ * server; the phone schedules everything itself.
  */
 
 const TIMER_ID = 1001;
@@ -31,6 +34,53 @@ async function channels(): Promise<void> {
     description: 'A heads-up before a free trial turns into a paid subscription',
     importance: 3,
   }).catch(() => {});
+  await LocalNotifications.createChannel({
+    id: 'nudge',
+    name: 'Nudges from Pip',
+    description: 'At most one gentle nudge a day, with your next step',
+    importance: 3,
+    // Private: the Lock Screen shows that Pip wrote, not what the task is.
+    visibility: 0,
+  }).catch(() => {});
+}
+
+let actionsMade = false;
+
+/** Buttons under notifications. Each one opens the app straight into that action. */
+async function actions(): Promise<void> {
+  if (actionsMade) return;
+  actionsMade = true;
+  const later = { id: 'later', title: 'Not now' };
+  await LocalNotifications.registerActionTypes({
+    types: [
+      { id: 'nudge-step', actions: [{ id: 'start', title: 'Start 5 min', foreground: true }, { id: 'open', title: 'Open', foreground: true }, later] },
+      {
+        id: 'nudge-step-pro',
+        actions: [{ id: 'start', title: 'Start 5 min', foreground: true }, { id: 'smaller', title: 'Make it smaller', foreground: true }, later],
+      },
+      { id: 'nudge-pick', actions: [{ id: 'pick', title: 'Pick for me', foreground: true }, later] },
+      { id: 'nudge-dump', actions: [{ id: 'add', title: 'Open notepad', foreground: true }, later] },
+      {
+        id: 'timer-end',
+        actions: [
+          { id: 'done', title: 'Tick it off', foreground: true },
+          { id: 'more', title: '5 more minutes', foreground: true },
+        ],
+      },
+    ],
+  }).catch(() => {});
+}
+
+/** What a tap on a notification (or one of its buttons) asks for. */
+export interface NotifyAction {
+  /** What the notification is about: 'timer', 'pro', 'nudge'. */
+  open: string;
+  /** Which button: 'tap' for the notification itself. */
+  action: string;
+  /** Nudge id, for learning. */
+  nid?: number;
+  task?: string;
+  kind?: Plan['kind'];
 }
 
 export const notify = {
@@ -85,6 +135,7 @@ export const notify = {
     if (!isNative || endsAt <= Date.now()) return;
     if ((await this.permission()) !== 'granted') return;
     await channels();
+    await actions();
     await LocalNotifications.cancel({ notifications: [{ id: TIMER_ID }] }).catch(() => {});
     await LocalNotifications.schedule({
       notifications: [
@@ -96,6 +147,7 @@ export const notify = {
           channelId: 'timer',
           foreground: false,
           isExactNotification: await this.exactAllowed(),
+          actionTypeId: 'timer-end',
           extra: { open: 'timer' },
         },
       ],
@@ -138,12 +190,49 @@ export const notify = {
     return true;
   },
 
-  /** Tapping a notification. */
-  onOpen(fn: (what: string) => void): void {
+  /**
+   * Schedule Pip's nudges, replacing any planned before. `pro` picks which
+   * buttons step nudges get ("Make it smaller" is a Pro feature).
+   */
+  async nudges(plans: readonly Plan[], pro: boolean): Promise<boolean> {
+    if (!isNative) return false;
+    await this.cancelNudges();
+    if (!plans.length || (await this.permission()) !== 'granted') return false;
+    await channels();
+    await actions();
+    await LocalNotifications.schedule({
+      notifications: plans.map((p) => ({
+        id: p.id,
+        title: p.title,
+        body: p.body,
+        schedule: { at: new Date(p.at), allowWhileIdle: true },
+        channelId: 'nudge',
+        isExactNotification: false,
+        actionTypeId: p.kind === 'step' ? (pro ? 'nudge-step-pro' : 'nudge-step') : `nudge-${p.kind}`,
+        extra: { open: 'nudge', nid: p.id, task: p.task ?? '', kind: p.kind },
+      })),
+    }).catch(() => {});
+    return true;
+  },
+
+  async cancelNudges(): Promise<void> {
+    if (!isNative) return;
+    await LocalNotifications.cancel({ notifications: nudgeIds().map((id) => ({ id })) }).catch(() => {});
+  },
+
+  /** Tapping a notification or one of its buttons. */
+  onAction(fn: (a: NotifyAction) => void): void {
     if (!isNative) return;
     void LocalNotifications.addListener('localNotificationActionPerformed', (e) => {
-      const open = (e.notification.extra as { open?: unknown } | undefined)?.open;
-      if (typeof open === 'string') fn(open);
+      const x = (e.notification.extra ?? {}) as { open?: unknown; nid?: unknown; task?: unknown; kind?: unknown };
+      if (typeof x.open !== 'string') return;
+      fn({
+        open: x.open,
+        action: e.actionId || 'tap',
+        nid: typeof x.nid === 'number' ? x.nid : undefined,
+        task: typeof x.task === 'string' && x.task ? x.task : undefined,
+        kind: x.kind === 'step' || x.kind === 'pick' || x.kind === 'dump' ? x.kind : undefined,
+      });
     });
   },
 

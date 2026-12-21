@@ -6,6 +6,7 @@ import { $, $$, esc, reducedMotion, sleep } from './dom';
 import {
   BUCKET_INFO,
   CHEER,
+  DAY,
   ENERGY_LABEL,
   POKE,
   SPICE_COUNT,
@@ -34,8 +35,11 @@ import {
   signInProvider,
   syncedSecret,
   type WidgetTask,
+  notificationStatus,
+  quietNotifications,
 } from './native';
-import { notify } from './notify';
+import { notify, type NotifyAction } from './notify';
+import { SLOTS, commit, noteActivity, noteOpened, plan as planNudges, reviveState, settle, shouldAsk, type NudgeContext, type NudgeState } from './nudge';
 import { StoreError, createStore, type Plan, type Store } from './purchases';
 import { secrets } from './secrets';
 import { SyncCodeError, Syncer } from './sync';
@@ -70,6 +74,7 @@ function persist(): void {
   store.set('used', true);
   syncer?.changed();
   publishWidgetsNow();
+  scheduleNudges();
 }
 
 function save(t: Task, opts: RenderOpts = {}): void {
@@ -742,6 +747,7 @@ async function toggleStep(t: Task, i: number): Promise<void> {
   if (s.done) {
     plip();
     buzz('tick');
+    stoneCrossed();
   }
   hopping = true;
   save(t, s.done ? { just: i } : {});
@@ -814,6 +820,7 @@ function finishTask(t: Task): void {
   celebrate(t);
   t.done = true;
   t.doneAt = now();
+  stoneCrossed();
   setFocus(null);
   save(t);
   say({ txt: `“${t.title}” is done. That’s a big pebble for the jar.`, act: ['See the jar', () => openWins()] }, { ttl: 8000 });
@@ -1665,8 +1672,126 @@ function timerSide(): void {
 
 /** The first time the timer starts, ask (once) whether Pip may alert when it ends. */
 async function maybeAskAlerts(): Promise<void> {
-  if (!notify.available || !alertsOn() || (await notify.permission()) !== 'prompt') return;
+  if (!notify.available || !alertsOn()) return;
+  // 'quiet' (iPhone provisional) would deliver the alert silently, so ask for the real thing.
+  const st = await notificationStatus();
+  if (st !== 'prompt' && st !== 'quiet') return;
   if (await notify.ask()) timerSide();
+}
+
+/* ---------------- Pip's daily nudge ---------------- */
+
+let N: NudgeState = reviveState(null);
+let nudgeT: ReturnType<typeof setTimeout> | 0 = 0;
+const saveNudge = (): void => store.set('nudge', N);
+
+function stoneCrossed(): void {
+  noteActivity(N, now(), 'stone');
+  saveNudge();
+  if (shouldAsk(N) && notify.available && !S.sample) setTimeout(() => void askToNudge(), 2600);
+}
+
+/** What Pip can point at right now. */
+function nudgeContext(): { ctx: NudgeContext; task?: string } {
+  const open = S.tasks.filter((t) => !t.done);
+  const f = byId(S.focus);
+  const started = (t: Task): boolean => t.steps.some((x) => x.done) && t.steps.some((x) => !x.done);
+  const h = f && !f.done && started(f) ? f : open.find(started);
+  const y = new Date(now());
+  y.setHours(0, 0, 0, 0);
+  const to = y.getTime();
+  const from = to - DAY;
+  let yesterday = 0;
+  for (const t of S.tasks) for (const x of t.steps) if (x.done && x.at >= from && x.at < to) yesterday++;
+  const fStep = f && !f.done ? nextStepOf(f) : '';
+  return {
+    ctx: {
+      focus: f && !f.done ? { title: f.title, step: fStep || null } : null,
+      half: h ? { title: h.title, step: nextStepOf(h), left: h.steps.filter((x) => !x.done).length } : null,
+      open: open.length,
+      yesterday,
+    },
+    task: h?.id ?? (fStep ? f!.id : undefined),
+  };
+}
+
+/** Re-plan Pip's nudges soon (batched, so a burst of changes plans once). */
+function scheduleNudges(): void {
+  if (!notify.available) return;
+  if (nudgeT) clearTimeout(nudgeT);
+  nudgeT = setTimeout(() => void planNudgesNow(), 1500);
+}
+
+async function planNudgesNow(): Promise<void> {
+  nudgeT = 0;
+  if (S.sample) return void notify.cancelNudges();
+  settle(N, now());
+  const { ctx, task } = nudgeContext();
+  const plans = planNudges(N, ctx, now(), Math.random, task);
+  commit(N, (await notify.nudges(plans, isPro())) ? plans : [], now());
+  saveNudge();
+}
+
+/** After the first crossed stone, Pip offers to nudge. Asked once, never as a pop-up on launch. */
+async function askToNudge(): Promise<void> {
+  if (!shouldAsk(N)) return;
+  const st = await notificationStatus();
+  N.asked = now();
+  saveNudge();
+  if (st === 'full' || st === 'denied') return;
+  say(
+    {
+      txt: 'Want a nudge tomorrow with your next stone? One a day, never more.',
+      act: [
+        'Yes, nudge me',
+        () =>
+          void notify.ask().then((ok) => {
+            say(ok ? 'Deal. One gentle nudge a day. Change it in Settings.' : 'No nudges, then. Your list still works.', { ttl: 5000 });
+            scheduleNudges();
+          }),
+      ],
+    },
+    { ttl: 15000 },
+  );
+}
+
+/** A tap on a notification, or one of its buttons. */
+function onNotify(a: NotifyAction): void {
+  if (a.open === 'nudge') {
+    if (a.nid) {
+      noteOpened(N, a.nid);
+      saveNudge();
+    }
+    if (a.action === 'later') return;
+    const t = a.task ? byId(a.task) : null;
+    if (a.action === 'pick' || (a.action === 'tap' && a.kind === 'pick')) {
+      openLink('home');
+      openPick();
+    } else if (a.action === 'add' || (a.action === 'tap' && a.kind === 'dump')) openLink('add');
+    else if (t && !t.done) {
+      openLink('task', t.id);
+      const i = t.steps.findIndex((x) => !x.done);
+      if (a.action === 'start') setTimeout(() => !T.run && $<HTMLButtonElement>('#tMain').click(), 500);
+      else if (a.action === 'smaller' && i >= 0) {
+        if (isPro()) void breakDown(t, i);
+        else void openPaywall('“Smaller” is part of Pro.');
+      }
+    } else openLink('home');
+    return;
+  }
+  if (a.open === 'timer' && a.action === 'done') {
+    openLink('timer');
+    const t = byId(S.focus);
+    const i = t ? t.steps.findIndex((x) => !x.done) : -1;
+    if (t && i >= 0) void toggleStep(t, i);
+    return;
+  }
+  if (a.open === 'timer' && a.action === 'more') {
+    openLink('timer');
+    if (!T.run) $<HTMLButtonElement>('#tMain').click();
+    return;
+  }
+  openLink(a.open);
 }
 
 function widgetTask(t: Task): WidgetTask {
@@ -2136,6 +2261,14 @@ async function drawAlerts(): Promise<void> {
   }
 }
 
+function drawNudges(): void {
+  $('#ndSec').hidden = !notify.available;
+  $<HTMLInputElement>('#ndOn').checked = N.on;
+  const sel = $<HTMLSelectElement>('#ndSlot');
+  sel.value = String(N.slot);
+  sel.disabled = !N.on;
+}
+
 function openSettings(): void {
   bkView = 'main';
   bkCode = '';
@@ -2149,6 +2282,7 @@ function openSettings(): void {
   tidySeparators($('#setVer').parentElement);
   openSheet($('#setOv'), $('#setClose'));
   void drawAlerts();
+  drawNudges();
   if (syncer.on) void syncer.run();
 }
 
@@ -2223,6 +2357,20 @@ function wireSettings(): void {
     } else store.set('alerts', false);
     timerSide();
     await drawAlerts();
+  });
+  $('#ndOn').addEventListener('change', async (e) => {
+    N.on = (e.target as HTMLInputElement).checked;
+    N.asked ||= now();
+    saveNudge();
+    drawNudges();
+    if (N.on && (await notificationStatus()) === 'prompt') await notify.ask();
+    scheduleNudges();
+  });
+  $('#ndSlot').addEventListener('change', (e) => {
+    const v = (e.target as HTMLSelectElement).value;
+    N.slot = v === 'learn' ? 'learn' : Math.max(0, Math.min(SLOTS.length - 1, Number(v)));
+    saveNudge();
+    scheduleNudges();
   });
   $('#ntExact').addEventListener('click', async () => {
     await notify.allowExact();
@@ -2504,6 +2652,8 @@ export async function start(apiBase: string): Promise<void> {
   if (!S.sample) restoreTimer();
   syncer = makeSyncer();
   account = makeAccount();
+  N = reviveState(store.get<unknown>('nudge', null));
+  if (!S.sample) noteActivity(N, now(), 'open');
   setSoundEnabled(store.get('sound', true));
   dark = store.get('dark', false);
 
@@ -2524,7 +2674,18 @@ export async function start(apiBase: string): Promise<void> {
   requestAnimationFrame(() => setTimeout(resumePip, 900));
   void loadRemoteConfig();
   onOpenUrl((u) => openLink(u.host, u.pathname.replace(/^\//, '')));
-  notify.onOpen((what) => openLink(what));
+  notify.onAction(onNotify);
+  onAppState((active) => {
+    if (!active) void planNudgesNow();
+    else if (!S.sample) {
+      noteActivity(N, now(), 'open');
+      scheduleNudges();
+    }
+  });
+  if (notify.available && !S.sample && N.on)
+    void notificationStatus()
+      .then((st) => (st === 'prompt' ? quietNotifications() : false))
+      .finally(scheduleNudges);
   void loadStarters();
   void adoptLiveTimer().then(timerSide);
   if (api.enabled)
