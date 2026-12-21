@@ -8,7 +8,7 @@ Keep claims modest: no "treats", "cures" or "clinically proven", and no promises
 
 **Name** [30]: `Unstuck: Task Breaker`
 
-**Subtitle (App Store)** [30]: `Big task? Cross it stone by stone`
+**Subtitle (App Store)** [30]: `Cross big tasks stone by stone`
 
 **Short description (Google Play)** [80]: `Dump your brain, break big tasks into tiny steps, and just start for 5 minutes.`
 
@@ -57,7 +57,7 @@ Privacy: <your server URL>/privacy
 ```
 
 **Keywords (App Store)** [100, comma-separated, no spaces needed]:
-`adhd,to do,todo,task,planner,procrastination,focus,timer,steps,break down,routine,executive,brain dump`
+`adhd,to do,todo,task,planner,procrastination,focus,timer,steps,break down,routine,brain dump`
 
 **Category**: Productivity (primary), Health & Fitness is _not_ recommended (it invites medical review). Google Play: Productivity.
 
