@@ -4,12 +4,13 @@ The task breaker for brains that freeze on big tasks. Dump everything on your mi
 
 This repository holds the whole product:
 
-| Folder    | What it is                                                                                                            |
-| --------- | --------------------------------------------------------------------------------------------------------------------- |
+| Folder    | What it is                                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------------------------ |
 | `app/`    | The iPhone and Android app (Capacitor + Vite + TypeScript). Works fully offline; AI is an extra, never a requirement. |
-| `worker/` | The backend on Cloudflare Workers. Holds the Claude API key, enforces quotas, verifies purchases, syncs Pro data.     |
-| `shared/` | The contract both sides use: limits, types and the validators that clean every AI answer.                             |
-| `docs/`   | Setup, architecture, runbook and security notes.                                                                      |
+| `worker/` | The backend on Cloudflare Workers. Holds the Claude API key, enforces quotas, verifies purchases, syncs Pro data. |
+| `shared/` | The contract both sides use: limits, types and the validators that clean every AI answer.                         |
+| `docs/`   | Setup, architecture, runbook and security notes.                                                                   |
+
 
 > The full product and tech brief is in [`docs/BRIEF.md`](docs/BRIEF.md); Pip's character guide is [`docs/PIP.md`](docs/PIP.md). Rules for working on the code are in [`CLAUDE.md`](CLAUDE.md).
 
@@ -35,11 +36,11 @@ npm run check          # typecheck + all tests + production build
 npm run smoke -w worker -- http://localhost:8787    # end-to-end against a running backend
 ```
 
-| Suite               | What it proves                                                                                                                                    |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shared` (13 tests) | Every AI answer is cleaned, capped and typed before anyone sees it; requests are validated.                                                       |
-| `worker` (93 tests) | Tokens, quotas, refunds, fallbacks, kill switches, RevenueCat, sync, App Attest on genuine Apple data, Play Integrity.                            |
-| `app` (48 tests)    | API client retries, errors and device checks, offline sorting, starter steps, data recovery, river geometry, encrypted backup and two-phone sync. |
+| Suite                     | What it proves                                                                                                    |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `shared` (13 tests)       | Every AI answer is cleaned, capped and typed before anyone sees it; requests are validated.                       |
+| `worker` (93 tests)       | Tokens, quotas, refunds, fallbacks, kill switches, RevenueCat, sync, App Attest on genuine Apple data, Play Integrity. |
+| `app` (48 tests)          | API client retries, errors and device checks, offline sorting, starter steps, data recovery, river geometry, encrypted backup and two-phone sync. |
 
 ## Running on a phone
 

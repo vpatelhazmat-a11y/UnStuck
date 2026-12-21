@@ -1,470 +1,208 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta http-equiv="Content-Security-Policy" content="%UNSTUCK_CSP%" />
-    <meta name="theme-color" content="#f3efe7" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
-    <meta name="color-scheme" content="light dark" />
-    <meta name="format-detection" content="telephone=no" />
-    <meta name="description" content="Unstuck: dump everything on your mind, sort it into piles, and cross the scariest task one small stone at a time." />
-    <title>Unstuck</title>
-    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  </head>
-  <body>
-    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
-      <defs>
-        <symbol id="pipS" viewBox="-30 -50 60 54" overflow="visible">
-          <ellipse cx="-10" cy="-3" rx="8" ry="4.2" fill="#1e9e57" />
-          <ellipse cx="10" cy="-3" rx="8" ry="4.2" fill="#1e9e57" />
-          <path d="M-23 -17C-23 -35 23 -35 23 -17C23 -6 13 -2 0 -2C-13 -2 -23 -6 -23 -17Z" fill="#2fc46a" />
-          <ellipse cx="0" cy="-10" rx="13" ry="6.5" fill="#a9f0bd" />
-          <circle cx="-10.5" cy="-33" r="9.5" fill="#2fc46a" />
-          <circle cx="10.5" cy="-33" r="9.5" fill="#2fc46a" />
-          <circle cx="-10.5" cy="-33" r="6.3" fill="#fff" />
-          <circle cx="10.5" cy="-33" r="6.3" fill="#fff" />
-          <circle cx="-9.4" cy="-32.4" r="3.4" fill="#14110f" />
-          <circle cx="11.6" cy="-32.4" r="3.4" fill="#14110f" />
-          <circle cx="-8.3" cy="-34" r="1.1" fill="#fff" />
-          <circle cx="12.7" cy="-34" r="1.1" fill="#fff" />
-          <circle cx="-15" cy="-19" r="3.2" fill="#ff8a7a" opacity=".85" />
-          <circle cx="15" cy="-19" r="3.2" fill="#ff8a7a" opacity=".85" />
-          <path d="M-8 -22Q0 -13 8 -22" fill="#14110f" />
-        </symbol>
-      </defs>
-    </svg>
-    <div id="splash" hidden aria-hidden="true">
-      <div class="sp">
-        <svg viewBox="0 0 260 110">
-          <ellipse class="st1" cx="20" cy="88" rx="24" ry="10" fill="#ffd84d" />
-          <ellipse class="st1" cx="130" cy="88" rx="24" ry="10" fill="#fff" style="animation-delay: 0.1s" />
-          <ellipse class="st1" cx="240" cy="88" rx="24" ry="10" fill="#fff" style="animation-delay: 0.2s" />
-          <g class="spip"><use href="#pipS" x="-30" y="-50" width="60" height="54" /></g></svg
-        ><b>unstuck</b>
-      </div>
-    </div>
-    <div id="cele" hidden role="status" aria-live="polite">
-      <div>
-        <svg viewBox="-60 -110 120 120">
-          <g class="cpip"><use href="#pipS" x="-60" y="-100" width="120" height="108" /></g>
-        </svg>
-        <h2>Crossed!</h2>
-        <p id="celeT"></p>
-        <small>Tap anywhere to keep going</small>
-      </div>
-    </div>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="%UNSTUCK_CSP%">
+<meta name="theme-color" content="#f3efe7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="Unstuck: dump everything on your mind, sort it into piles, and cross the scariest task one small stone at a time.">
+<title>Unstuck</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="pipS" viewBox="-30 -50 60 54" overflow="visible"><ellipse cx="-10" cy="-3" rx="8" ry="4.2" fill="#1e9e57"/><ellipse cx="10" cy="-3" rx="8" ry="4.2" fill="#1e9e57"/><path d="M-23 -17C-23 -35 23 -35 23 -17C23 -6 13 -2 0 -2C-13 -2 -23 -6 -23 -17Z" fill="#2fc46a"/><ellipse cx="0" cy="-10" rx="13" ry="6.5" fill="#a9f0bd"/><circle cx="-10.5" cy="-33" r="9.5" fill="#2fc46a"/><circle cx="10.5" cy="-33" r="9.5" fill="#2fc46a"/><circle cx="-10.5" cy="-33" r="6.3" fill="#fff"/><circle cx="10.5" cy="-33" r="6.3" fill="#fff"/><circle cx="-9.4" cy="-32.4" r="3.4" fill="#14110f"/><circle cx="11.6" cy="-32.4" r="3.4" fill="#14110f"/><circle cx="-8.3" cy="-34" r="1.1" fill="#fff"/><circle cx="12.7" cy="-34" r="1.1" fill="#fff"/><circle cx="-15" cy="-19" r="3.2" fill="#ff8a7a" opacity=".85"/><circle cx="15" cy="-19" r="3.2" fill="#ff8a7a" opacity=".85"/><path d="M-8 -22Q0 -13 8 -22" fill="#14110f"/></symbol></defs></svg>
+<div id="splash" hidden aria-hidden="true"><div class="sp"><svg viewBox="0 0 260 110"><ellipse class="st1" cx="20" cy="88" rx="24" ry="10" fill="#ffd84d"/><ellipse class="st1" cx="130" cy="88" rx="24" ry="10" fill="#fff" style="animation-delay:.1s"/><ellipse class="st1" cx="240" cy="88" rx="24" ry="10" fill="#fff" style="animation-delay:.2s"/><g class="spip"><use href="#pipS" x="-30" y="-50" width="60" height="54"/></g></svg><b>unstuck</b></div></div>
+<div id="cele" hidden role="status" aria-live="polite"><div><svg viewBox="-60 -110 120 120"><g class="cpip"><use href="#pipS" x="-60" y="-100" width="120" height="108"/></g></svg><h2>Crossed!</h2><p id="celeT"></p><small>Tap anywhere to keep going</small></div></div>
 
-    <header class="top">
-      <span class="logo"
-        ><svg viewBox="0 0 40 40" aria-hidden="true">
-          <circle cx="12" cy="13" r="7" fill="#2fc46a" />
-          <circle cx="28" cy="13" r="7" fill="#2fc46a" />
-          <path d="M3 24c0-9 7-12 17-12s17 3 17 12c0 7-7 11-17 11S3 31 3 24z" fill="#2fc46a" />
-          <circle cx="12" cy="13" r="4.6" fill="#fff" />
-          <circle cx="28" cy="13" r="4.6" fill="#fff" />
-          <circle cx="13" cy="13.5" r="2.5" fill="#14110f" />
-          <circle cx="29" cy="13.5" r="2.5" fill="#14110f" />
-          <path d="M14 25q6 4.5 12 0" fill="none" stroke="#14110f" stroke-width="2.4" stroke-linecap="round" /></svg
-        ><span class="word">unstuck</span></span
-      >
-      <span id="saveSt" role="status"></span>
-      <button class="ico" id="soundBtn" aria-pressed="true" aria-label="Sound">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" />
-          <path id="soundWave" d="M15.5 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
-        </svg>
-      </button>
-      <button class="ico" id="themeBtn" aria-pressed="false" aria-label="Dark mode">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path id="themeMoon" d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
-          <g id="themeSun" style="display: none">
-            <circle cx="12" cy="12" r="4.2" />
-            <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
-          </g>
-        </svg>
-      </button>
-      <button class="btn soft" id="toDump" aria-label="Brain dump" title="Brain dump">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
-          <path d="M12 5v14M5 12h14" /></svg
-        ><span class="lbl">Brain dump</span>
-      </button>
-      <button class="ico" id="setBtn" aria-label="Settings" aria-haspopup="dialog">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="3" />
-          <path
-            d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
-          />
-        </svg>
-      </button>
-      <button class="btn soft" id="winsBtn" aria-label="Tiny wins jar" title="Tiny wins">
-        <svg
-          viewBox="0 0 24 24"
-          width="18"
-          height="18"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M8 3h8M9 3v2.5C6.6 6.4 5.5 8.3 5.5 10.5V19a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-8.5c0-2.2-1.1-4.1-3.5-5V3" />
-          <circle cx="10" cy="16.5" r="1.3" fill="currentColor" />
-          <circle cx="14" cy="17" r="1.3" fill="currentColor" />
-          <circle cx="12" cy="13.5" r="1.3" fill="currentColor" /></svg
-        ><span class="lbl">Tiny wins</span>
-      </button>
-      <button class="btn soft" id="proBtn" aria-label="Go Pro: get Unstuck Pro">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" /></svg
-        ><span class="lbl" id="proLbl">Go Pro</span>
-      </button>
-      <button class="btn tom" id="pickBtn" aria-haspopup="true" aria-expanded="false">Pick for me</button>
-      <div id="pickPop" class="pop" hidden>
-        <p>How much energy have you got?</p>
-        <div class="chips">
-          <button data-en="low">
-            Running low<i><b></b></i></button
-          ><button data-en="medium">
-            Some<i><b></b><b></b></i></button
-          ><button data-en="high">
-            Plenty<i><b></b><b></b><b></b></i>
-          </button>
-        </div>
-      </div>
-    </header>
+<header class="top">
+ <span class="logo"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="12" cy="13" r="7" fill="#2fc46a"/><circle cx="28" cy="13" r="7" fill="#2fc46a"/><path d="M3 24c0-9 7-12 17-12s17 3 17 12c0 7-7 11-17 11S3 31 3 24z" fill="#2fc46a"/><circle cx="12" cy="13" r="4.6" fill="#fff"/><circle cx="28" cy="13" r="4.6" fill="#fff"/><circle cx="13" cy="13.5" r="2.5" fill="#14110f"/><circle cx="29" cy="13.5" r="2.5" fill="#14110f"/><path d="M14 25q6 4.5 12 0" fill="none" stroke="#14110f" stroke-width="2.4" stroke-linecap="round"/></svg><span class="word">unstuck</span></span>
+ <span id="saveSt" role="status"></span>
+ <button class="ico" id="soundBtn" aria-pressed="true" aria-label="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path id="soundWave" d="M15.5 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>
+ <button class="ico" id="themeBtn" aria-pressed="false" aria-label="Dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path id="themeMoon" d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/><g id="themeSun" style="display:none"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg></button>
+ <button class="btn soft" id="toDump" aria-label="Brain dump" title="Brain dump"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Brain dump</span></button>
+ <button class="ico" id="setBtn" aria-label="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+ <button class="btn soft" id="winsBtn" aria-label="Tiny wins jar" title="Tiny wins"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8M9 3v2.5C6.6 6.4 5.5 8.3 5.5 10.5V19a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-8.5c0-2.2-1.1-4.1-3.5-5V3"/><circle cx="10" cy="16.5" r="1.3" fill="currentColor"/><circle cx="14" cy="17" r="1.3" fill="currentColor"/><circle cx="12" cy="13.5" r="1.3" fill="currentColor"/></svg><span class="lbl">Tiny wins</span></button>
+ <button class="btn soft" id="proBtn" aria-label="Go Pro: get Unstuck Pro"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg><span class="lbl" id="proLbl">Go Pro</span></button>
+ <button class="btn tom" id="pickBtn" aria-haspopup="true" aria-expanded="false">Pick for me</button>
+ <div id="pickPop" class="pop" hidden>
+  <p>How much energy have you got?</p>
+  <div class="chips"><button data-en="low">Running low<i><b></b></i></button><button data-en="medium">Some<i><b></b><b></b></i></button><button data-en="high">Plenty<i><b></b><b></b><b></b></i></button></div>
+ </div>
+</header>
 
-    <main>
-      <div id="banner" class="banner" role="status" hidden><span id="bannerTxt"></span><button id="bannerX" aria-label="Dismiss">✕</button></div>
-      <div class="hero">
-        <section class="blk" id="focus" aria-label="Your focus">
-          <div class="fhead">
-            <h1 id="sTitle">Nothing picked yet</h1>
-            <p id="sMeta"></p>
-            <p id="sNext" hidden></p>
-          </div>
-          <div id="track">
-            <svg id="tr" aria-hidden="true">
-              <g id="pathG"></g>
-              <g id="ringsG"></g>
-              <g id="stonesG"></g>
-              <g id="flagG"></g>
-              <g id="pip" class="pip">
-                <g class="bob">
-                  <ellipse cx="0" cy="0" rx="21" ry="5" fill="#000" opacity=".22" />
-                  <ellipse cx="-10" cy="-3" rx="8" ry="4.2" fill="#1e9e57" />
-                  <ellipse cx="10" cy="-3" rx="8" ry="4.2" fill="#1e9e57" />
-                  <path d="M-23 -17C-23 -35 23 -35 23 -17C23 -6 13 -2 0 -2C-13 -2 -23 -6 -23 -17Z" fill="#2fc46a" />
-                  <ellipse cx="0" cy="-10" rx="13" ry="6.5" fill="#a9f0bd" />
-                  <circle cx="-10.5" cy="-33" r="9.5" fill="#2fc46a" />
-                  <circle cx="10.5" cy="-33" r="9.5" fill="#2fc46a" />
-                  <circle cx="-10.5" cy="-33" r="6.3" fill="#fff" />
-                  <circle cx="10.5" cy="-33" r="6.3" fill="#fff" />
-                  <circle cx="-9.4" cy="-32.4" r="3.4" fill="#14110f" />
-                  <circle cx="11.6" cy="-32.4" r="3.4" fill="#14110f" />
-                  <circle cx="-8.3" cy="-34" r="1.1" fill="#fff" />
-                  <circle cx="12.7" cy="-34" r="1.1" fill="#fff" />
-                  <g class="lids">
-                    <ellipse cx="-10.5" cy="-33" rx="7" ry="7" fill="#2fc46a" />
-                    <ellipse cx="10.5" cy="-33" rx="7" ry="7" fill="#2fc46a" />
-                  </g>
-                  <circle cx="-15" cy="-19" r="3.2" fill="#ff8a7a" opacity=".85" />
-                  <circle cx="15" cy="-19" r="3.2" fill="#ff8a7a" opacity=".85" />
-                  <path d="M-7.5 -21Q0 -15 7.5 -21" fill="none" stroke="#14110f" stroke-width="2.6" stroke-linecap="round" />
-                </g>
-              </g>
-            </svg>
-            <div id="bubble" role="status"><b>Pip</b><span id="bTxt"></span><button class="btn tom" id="bAct" hidden></button></div>
-          </div>
-        </section>
+<main>
+<div id="banner" class="banner" role="status" hidden><span id="bannerTxt"></span><button id="bannerX" aria-label="Dismiss">✕</button></div>
+<div class="hero">
+ <section class="blk" id="focus" aria-label="Your focus">
+  <div class="fhead"><h1 id="sTitle">Nothing picked yet</h1><p id="sMeta"></p><p id="sNext" hidden></p></div>
+  <div id="track">
+   <svg id="tr" aria-hidden="true">
+    <g id="pathG"></g><g id="ringsG"></g><g id="stonesG"></g><g id="flagG"></g>
+    <g id="pip" class="pip"><g class="bob">
+     <ellipse cx="0" cy="0" rx="21" ry="5" fill="#000" opacity=".22"/>
+     <ellipse cx="-10" cy="-3" rx="8" ry="4.2" fill="#1e9e57"/><ellipse cx="10" cy="-3" rx="8" ry="4.2" fill="#1e9e57"/>
+     <path d="M-23 -17C-23 -35 23 -35 23 -17C23 -6 13 -2 0 -2C-13 -2 -23 -6 -23 -17Z" fill="#2fc46a"/>
+     <ellipse cx="0" cy="-10" rx="13" ry="6.5" fill="#a9f0bd"/>
+     <circle cx="-10.5" cy="-33" r="9.5" fill="#2fc46a"/><circle cx="10.5" cy="-33" r="9.5" fill="#2fc46a"/>
+     <circle cx="-10.5" cy="-33" r="6.3" fill="#fff"/><circle cx="10.5" cy="-33" r="6.3" fill="#fff"/>
+     <circle cx="-9.4" cy="-32.4" r="3.4" fill="#14110f"/><circle cx="11.6" cy="-32.4" r="3.4" fill="#14110f"/>
+     <circle cx="-8.3" cy="-34" r="1.1" fill="#fff"/><circle cx="12.7" cy="-34" r="1.1" fill="#fff"/>
+     <g class="lids"><ellipse cx="-10.5" cy="-33" rx="7" ry="7" fill="#2fc46a"/><ellipse cx="10.5" cy="-33" rx="7" ry="7" fill="#2fc46a"/></g>
+     <circle cx="-15" cy="-19" r="3.2" fill="#ff8a7a" opacity=".85"/><circle cx="15" cy="-19" r="3.2" fill="#ff8a7a" opacity=".85"/>
+     <path d="M-7.5 -21Q0 -15 7.5 -21" fill="none" stroke="#14110f" stroke-width="2.6" stroke-linecap="round"/>
+    </g></g>
+   </svg>
+   <div id="bubble" role="status"><b>Pip</b><span id="bTxt"></span><button class="btn tom" id="bAct" hidden></button></div>
+  </div>
+ </section>
 
-        <aside class="blk" id="sun" aria-labelledby="sunH">
-          <h2 id="sunH">Five-minute start</h2>
-          <div class="dial">
-            <svg viewBox="-115 -115 230 230" aria-hidden="true">
-              <g id="rays" class="rays"></g>
-              <circle r="78" fill="none" stroke="rgba(20,17,15,.14)" stroke-width="14" />
-              <circle id="arc" r="78" fill="none" stroke="#14110f" stroke-width="14" stroke-linecap="round" transform="rotate(-90)" /></svg
-            ><b id="tTime" aria-live="off">5:00</b>
-          </div>
-          <p id="tMsg">Just five minutes. Stopping after counts.</p>
-          <div class="tbtns">
-            <button class="btn" id="tMain">Start 5 minutes</button><button class="btn line" id="tPlus" hidden>+5</button
-            ><button class="btn line" id="tReset" hidden>Reset</button>
-          </div>
-          <div class="buddy">
-            <label class="switch"><input type="checkbox" id="bdOn" /> Pip keeps me company</label
-            ><select id="bdEvery" aria-label="Check-in interval">
-              <option value="5">every 5 min</option>
-              <option value="10" selected>every 10 min</option>
-              <option value="15">every 15 min</option>
-              <option value="25">every 25 min</option>
-            </select>
-          </div>
-        </aside>
-      </div>
+ <aside class="blk" id="sun" aria-labelledby="sunH">
+  <h2 id="sunH">Five-minute start</h2>
+  <div class="dial"><svg viewBox="-115 -115 230 230" aria-hidden="true"><g id="rays" class="rays"></g><circle r="78" fill="none" stroke="rgba(20,17,15,.14)" stroke-width="14"/><circle id="arc" r="78" fill="none" stroke="#14110f" stroke-width="14" stroke-linecap="round" transform="rotate(-90)"/></svg><b id="tTime" aria-live="off">5:00</b></div>
+  <p id="tMsg">Just five minutes. Stopping after counts.</p>
+  <div class="tbtns"><button class="btn" id="tMain">Start 5 minutes</button><button class="btn line" id="tPlus" hidden>+5</button><button class="btn line" id="tReset" hidden>Reset</button></div>
+  <div class="buddy"><label class="switch"><input type="checkbox" id="bdOn"> Pip keeps me company</label><select id="bdEvery" aria-label="Check-in interval"><option value="5">every 5 min</option><option value="10" selected>every 10 min</option><option value="15">every 15 min</option><option value="25">every 25 min</option></select></div>
+ </aside>
+</div>
 
-      <div class="work">
-        <section class="blk" id="plan" aria-labelledby="planH">
-          <div class="phead">
-            <h2 id="planH">The plan</h2>
-            <p id="planSub" class="num"></p>
-          </div>
-          <div class="fempty" id="fEmpty">
-            <h3>Pick a river to cross</h3>
-            <p>Tap a task in your piles, or let Pip choose one that fits your energy.</p>
-            <button class="btn tom" id="emptyPick">Pick for me</button>
-          </div>
-          <div id="fBody" hidden>
-            <div class="thead">
-              <input id="fTitle" aria-label="Task name" maxlength="90" /><button class="fdone" id="fDone">
-                <svg
-                  viewBox="0 0 24 24"
-                  width="18"
-                  height="18"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="3.2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M5 12.5l4.5 4.5L19 7.5" /></svg
-                >Done
-              </button>
-            </div>
-            <div class="frow">
-              <div class="seg" id="fBucket" role="group" aria-label="When">
-                <span class="segpill" aria-hidden="true"></span><button data-b="now">Now</button><button data-b="soon">Soon</button
-                ><button data-b="someday">Someday</button>
-              </div>
-              <label class="duebox"><span>Due</span><input type="date" id="fDue" aria-label="Due date (optional)" /></label>
-              <select class="sel" id="fEnergy" aria-label="Energy needed">
-                <option value="low">Low energy</option>
-                <option value="medium">Some energy</option>
-                <option value="high">High energy</option>
-              </select>
-              <select class="sel" id="fRepeat" aria-label="Repeats"></select>
-              <button class="del" id="fDel">Delete task</button>
-            </div>
-            <ol id="fSteps"></ol>
-            <form id="fAdd">
-              <input id="fAddIn" placeholder="Add a stone yourself" aria-label="Add a step" maxlength="120" /><button class="btn" type="submit">Add</button>
-            </form>
-            <div class="breaker" id="breaker">
-              <h3>Break it down</h3>
-              <div class="srow">
-                <label for="fSpice">Step size <span class="prochip" hidden>Pro</span></label
-                ><input type="range" id="fSpice" min="1" max="5" step="1" value="3" /><svg id="peb" viewBox="0 0 132 30" aria-hidden="true"></svg
-                ><span id="spiceName"></span>
-              </div>
-              <div class="srow">
-                <label for="fMode">It’s for <span class="prochip" hidden>Pro</span></label
-                ><select class="sel" id="fMode">
-                  <option value="">Anything</option>
-                  <option value="studying">Studying</option>
-                  <option value="cleaning">Cleaning</option>
-                  <option value="work">Work</option>
-                  <option value="admin">Admin and errands</option>
-                  <option value="creative">A creative project</option></select
-                ><button class="btn cob" id="fBreak">Break it down</button>
-              </div>
-            </div>
-          </div>
-        </section>
+<div class="work">
+ <section class="blk" id="plan" aria-labelledby="planH">
+  <div class="phead"><h2 id="planH">The plan</h2><p id="planSub" class="num"></p></div>
+  <div class="fempty" id="fEmpty"><h3>Pick a river to cross</h3><p>Tap a task in your piles, or let Pip choose one that fits your energy.</p><button class="btn tom" id="emptyPick">Pick for me</button></div>
+  <div id="fBody" hidden>
+   <div class="thead"><input id="fTitle" aria-label="Task name" maxlength="90"><button class="fdone" id="fDone"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Done</button></div>
+   <div class="frow">
+    <div class="seg" id="fBucket" role="group" aria-label="When"><span class="segpill" aria-hidden="true"></span><button data-b="now">Now</button><button data-b="soon">Soon</button><button data-b="someday">Someday</button></div>
+    <label class="duebox"><span>Due</span><input type="date" id="fDue" aria-label="Due date (optional)"></label>
+    <select class="sel" id="fEnergy" aria-label="Energy needed"><option value="low">Low energy</option><option value="medium">Some energy</option><option value="high">High energy</option></select>
+    <select class="sel" id="fRepeat" aria-label="Repeats"></select>
+    <button class="del" id="fDel">Delete task</button>
+   </div>
+   <ol id="fSteps"></ol>
+   <form id="fAdd"><input id="fAddIn" placeholder="Add a stone yourself" aria-label="Add a step" maxlength="120"><button class="btn" type="submit">Add</button></form>
+   <div class="breaker" id="breaker">
+    <h3>Break it down</h3>
+    <div class="srow"><label for="fSpice">Step size <span class="prochip" hidden>Pro</span></label><input type="range" id="fSpice" min="1" max="5" step="1" value="3"><svg id="peb" viewBox="0 0 132 30" aria-hidden="true"></svg><span id="spiceName"></span></div>
+    <div class="srow"><label for="fMode">It’s for <span class="prochip" hidden>Pro</span></label><select class="sel" id="fMode"><option value="">Anything</option><option value="studying">Studying</option><option value="cleaning">Cleaning</option><option value="work">Work</option><option value="admin">Admin and errands</option><option value="creative">A creative project</option></select><button class="btn cob" id="fBreak">Break it down</button></div>
+   </div>
+  </div>
+ </section>
 
-        <section class="blk" id="dumpP" aria-labelledby="dumpH">
-          <div class="phead">
-            <h2 id="dumpH">Brain dump</h2>
-            <p>any order, any mess</p>
-          </div>
-          <form id="dump">
-            <label for="dumpText" class="sr">Everything on your mind</label>
-            <textarea id="dumpText" placeholder="taxes, call mom back, gym bag still in the car, reply to Priya, renew passport…"></textarea>
-            <div class="drow">
-              <button class="btn tom" id="sortBtn" type="submit">Sort it into piles</button
-              ><small id="dumpNote">One thought per line or comma. Ctrl+Enter works too.</small>
-            </div>
-          </form>
-          <ol class="steps3" aria-label="How it works">
-            <li>Dump it</li>
-            <li>Crack it into stones</li>
-            <li>Give it five minutes</li>
-          </ol>
-        </section>
-      </div>
+ <section class="blk" id="dumpP" aria-labelledby="dumpH">
+  <div class="phead"><h2 id="dumpH">Brain dump</h2><p>any order, any mess</p></div>
+  <form id="dump">
+   <label for="dumpText" class="sr">Everything on your mind</label>
+   <textarea id="dumpText" placeholder="taxes, call mom back, gym bag still in the car, reply to Priya, renew passport…"></textarea>
+   <div class="drow"><button class="btn tom" id="sortBtn" type="submit">Sort it into piles</button><small id="dumpNote">One thought per line or comma. Ctrl+Enter works too.</small></div>
+  </form>
+  <ol class="steps3" aria-label="How it works"><li>Dump it</li><li>Crack it into stones</li><li>Give it five minutes</li></ol>
+ </section>
+</div>
 
-      <section class="piles" id="piles" aria-labelledby="pilesH">
-        <div class="bhead">
-          <h2 id="pilesH">Your piles</h2>
-          <span class="samplenote" id="sampleNote" hidden
-            >Sample tasks so you can try it. Your first brain dump replaces them. <button id="clearSample">Clear sample</button></span
-          >
-        </div>
-        <div class="board" id="board"></div>
-        <div class="rest" id="restSec" hidden>
-          <h3 id="restH">Resting routines</h3>
-          <ul id="restList" aria-labelledby="restH"></ul>
-        </div>
-      </section>
-      <p class="foot">
-        Your piles are saved on this device. When Pip’s AI is offline, sorting and starter steps still work on your phone. Unstuck is a helper for getting
-        started, not a treatment, and Pip is a frog, not a therapist.
-      </p>
-    </main>
+<section class="piles" id="piles" aria-labelledby="pilesH">
+ <div class="bhead"><h2 id="pilesH">Your piles</h2><span class="samplenote" id="sampleNote" hidden>Sample tasks so you can try it. Your first brain dump replaces them. <button id="clearSample">Clear sample</button></span></div>
+ <div class="board" id="board"></div>
+ <div class="rest" id="restSec" hidden><h3 id="restH">Resting routines</h3><ul id="restList" aria-labelledby="restH"></ul></div>
+</section>
+<p class="foot">Your piles are saved on this device. When Pip’s AI is offline, sorting and starter steps still work on your phone. Unstuck is a helper for getting started, not a treatment, and Pip is a frog, not a therapist.</p>
+</main>
 
-    <nav id="tabs" aria-label="Sections">
-      <button data-go="focus" class="on">
-        <svg viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="8" />
-          <circle cx="12" cy="12" r="3.2" /></svg
-        >Focus
-      </button>
-      <button data-go="plan">
-        <svg viewBox="0 0 24 24">
-          <path d="M9 6h11M9 12h11M9 18h11" />
-          <circle cx="4.5" cy="6" r="1.3" />
-          <circle cx="4.5" cy="12" r="1.3" />
-          <circle cx="4.5" cy="18" r="1.3" /></svg
-        >Plan
-      </button>
-      <button data-go="dumpP">
-        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>Dump
-      </button>
-      <button data-go="piles">
-        <svg viewBox="0 0 24 24">
-          <path d="M12 3l9 5-9 5-9-5z" />
-          <path d="M3 13l9 5 9-5" /></svg
-        >Piles
-      </button>
-    </nav>
-    <div class="ovl" id="winsOv" hidden role="dialog" aria-modal="true" aria-labelledby="winsH">
-      <div class="sheet">
-        <h2 id="winsH">Today’s jar</h2>
-        <p class="sub" id="winsSub"></p>
-        <div class="jarwrap">
-          <svg id="jar" viewBox="0 0 170 190" aria-hidden="true"></svg>
-          <p id="winsSum"></p>
-        </div>
-        <ul class="wins" id="winsList"></ul>
-        <div class="sheetbtns"><button class="btn tom" id="winsCopy">Copy to share</button><button class="btn line" id="winsClose">Close</button></div>
-        <textarea id="copyBox" hidden readonly aria-label="Text to copy"></textarea>
-      </div>
-    </div>
-    <div class="ovl" id="proOv" hidden role="dialog" aria-modal="true" aria-labelledby="proH">
-      <div class="sheet pro">
-        <h2 id="proH">Unstuck Pro</h2>
-        <p class="sub" id="proWhy">More help from Pip on the hard days.</p>
-        <ul class="prolist">
-          <li><b>60 AI helps a day</b> instead of 5</li>
-          <li><b>All five step sizes</b>, from big chunks to tiny crumbs</li>
-          <li><b>“It’s for” modes</b> that shape steps for studying, cleaning, work, admin or creative projects</li>
-          <li><b>“Smaller”</b> on any stone, to split it into tinier ones</li>
-          <li><b>Every Pro feature we add</b>, included</li>
-        </ul>
-        <div class="plans" id="plans" role="radiogroup" aria-label="Choose a plan"></div>
-        <p class="pmsg" id="proMsg" role="status"></p>
-        <button class="btn tom wide" id="proBuy">Continue</button>
-        <p class="fine" id="proFine"></p>
-        <p class="prolinks">
-          <button class="linkbtn" id="proRestore">Restore purchases</button><span aria-hidden="true">·</span
-          ><a id="proTerms" target="_blank" rel="noopener noreferrer">Terms of Use</a><span aria-hidden="true">·</span
-          ><a id="proPrivacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
-        </p>
-        <button class="btn line wide" id="proClose">Not now</button>
-      </div>
-    </div>
-    <div class="ovl" id="careOv" hidden role="dialog" aria-modal="true" aria-labelledby="careH">
-      <div class="sheet care">
-        <h2 id="careH">That sounds like a lot</h2>
-        <p class="sub">
-          Something in what you wrote made Pip want to check on you. If you’re thinking about hurting yourself, or you don’t feel safe, you deserve support from
-          a real person right now.
-        </p>
-        <ul class="carelist">
-          <li><b>In the US:</b> call or text <a href="tel:988">988</a> (Suicide &amp; Crisis Lifeline), any time.</li>
-          <li>
-            <b>Anywhere else:</b> <a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer">findahelpline.com</a> lists free, confidential
-            helplines by country.
-          </li>
-          <li><b>In immediate danger:</b> call your local emergency number.</li>
-        </ul>
-        <p class="sub">Your list is still here whenever you want it. Nothing you typed is kept by Pip.</p>
-        <div class="sheetbtns"><a class="btn tom" href="tel:988">Call or text 988</a><button class="btn line" id="careClose">Back to my list</button></div>
-      </div>
-    </div>
-    <div class="ovl" id="setOv" hidden role="dialog" aria-modal="true" aria-labelledby="setH">
-      <div class="sheet set">
-        <h2 id="setH">Settings</h2>
-        <section class="setsec" id="acSec" aria-labelledby="acH" hidden>
-          <h3 id="acH">Account <span class="opt">Optional</span></h3>
-          <div id="acBody" aria-live="polite"></div>
-        </section>
-        <section class="setsec" id="bkSec" aria-labelledby="bkH">
-          <h3 id="bkH">Backup and sync <span class="prochip" hidden>Pro</span></h3>
-          <div id="bkBody" aria-live="polite"></div>
-        </section>
-        <section class="setsec" id="ntSec" aria-labelledby="ntH">
-          <h3 id="ntH">Timer alerts</h3>
-          <label class="swrow"
-            ><span><b>Tell me when five minutes are up</b><small>Even if Unstuck is closed. Shows the countdown on your Lock Screen too.</small></span
-            ><input type="checkbox" role="switch" id="ntTimer"
-          /></label>
-          <p class="fine" id="ntNote" hidden></p>
-          <button class="linkbtn" id="ntExact" hidden>Ring right on time</button>
-        </section>
-        <section class="setsec" id="ndSec" aria-labelledby="ndH">
-          <h3 id="ndH">Nudges from Pip</h3>
-          <label class="swrow"
-            ><span
-              ><b>A daily nudge with your next step</b
-              ><small>One a day at most, never between 9 PM and 8 AM, and none once you’ve crossed a stone that day.</small></span
-            ><input type="checkbox" role="switch" id="ndOn"
-          /></label>
-          <label class="selrow" for="ndSlot"
-            ><span><b>When</b><small>Pip can learn which time helps you most.</small></span
-            ><select class="sel" id="ndSlot">
-              <option value="learn">Learn the best time</option>
-              <option value="0">Morning</option>
-              <option value="1">Midday</option>
-              <option value="2">Afternoon</option>
-              <option value="3">Evening</option>
-            </select></label
-          >
-        </section>
-        <section class="setsec" aria-labelledby="lookH">
-          <h3 id="lookH">Look and sound</h3>
-          <label class="swrow"
-            ><span><b>Dark mode</b><small>Easier on tired eyes at night.</small></span
-            ><input type="checkbox" role="switch" id="stDark"
-          /></label>
-          <label class="swrow"
-            ><span><b>Sounds</b><small>Little plips when you cross a stone.</small></span
-            ><input type="checkbox" role="switch" id="stSound"
-          /></label>
-        </section>
-        <section class="setsec" aria-labelledby="dataH">
-          <h3 id="dataH">Your data</h3>
-          <p class="sub" id="dataSub">Your tasks live on this phone. What you type is sent to Pip’s AI only when you ask for help, and is not kept.</p>
-          <button class="btn line" id="delBtn">Delete my data</button>
-        </section>
-        <p class="prolinks">
-          <a id="setPrivacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a><span aria-hidden="true">·</span
-          ><a id="setTerms" target="_blank" rel="noopener noreferrer">Terms of Use</a><span aria-hidden="true">·</span><span class="ver" id="setVer"></span>
-        </p>
-        <button class="btn line wide" id="setClose">Done</button>
-      </div>
-    </div>
-    <div class="ovl" id="askOv" hidden role="alertdialog" aria-modal="true" aria-labelledby="askH" aria-describedby="askBody">
-      <div class="sheet ask">
-        <h2 id="askH"></h2>
-        <div id="askBody"></div>
-        <p class="pmsg" id="askMsg" role="status"></p>
-        <div class="askbtns" id="askBtns"></div>
-      </div>
-    </div>
-    <div id="toast" hidden role="status"><span id="toastTxt"></span><button id="toastUndo" hidden>Undo</button></div>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+<nav id="tabs" aria-label="Sections">
+ <button data-go="focus" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/></svg>Focus</button>
+ <button data-go="plan"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3"/><circle cx="4.5" cy="12" r="1.3"/><circle cx="4.5" cy="18" r="1.3"/></svg>Plan</button>
+ <button data-go="dumpP"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Dump</button>
+ <button data-go="piles"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Piles</button>
+</nav>
+<div class="ovl" id="winsOv" hidden role="dialog" aria-modal="true" aria-labelledby="winsH">
+ <div class="sheet">
+  <h2 id="winsH">Today’s jar</h2>
+  <p class="sub" id="winsSub"></p>
+  <div class="jarwrap"><svg id="jar" viewBox="0 0 170 190" aria-hidden="true"></svg><p id="winsSum"></p></div>
+  <ul class="wins" id="winsList"></ul>
+  <div class="sheetbtns"><button class="btn tom" id="winsCopy">Copy to share</button><button class="btn line" id="winsClose">Close</button></div>
+  <textarea id="copyBox" hidden readonly aria-label="Text to copy"></textarea>
+ </div>
+</div>
+<div class="ovl" id="proOv" hidden role="dialog" aria-modal="true" aria-labelledby="proH">
+ <div class="sheet pro">
+  <h2 id="proH">Unstuck Pro</h2>
+  <p class="sub" id="proWhy">More help from Pip on the hard days.</p>
+  <ul class="prolist">
+   <li><b>60 AI helps a day</b> instead of 5</li>
+   <li><b>All five step sizes</b>, from big chunks to tiny crumbs</li>
+   <li><b>“It’s for” modes</b> that shape steps for studying, cleaning, work, admin or creative projects</li>
+   <li><b>“Smaller”</b> on any stone, to split it into tinier ones</li>
+   <li><b>Every Pro feature we add</b>, included</li>
+  </ul>
+  <div class="plans" id="plans" role="radiogroup" aria-label="Choose a plan"></div>
+  <p class="pmsg" id="proMsg" role="status"></p>
+  <button class="btn tom wide" id="proBuy">Continue</button>
+  <p class="fine" id="proFine"></p>
+  <p class="prolinks"><button class="linkbtn" id="proRestore">Restore purchases</button><span aria-hidden="true">·</span><a id="proTerms" target="_blank" rel="noopener noreferrer">Terms of Use</a><span aria-hidden="true">·</span><a id="proPrivacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
+  <button class="btn line wide" id="proClose">Not now</button>
+ </div>
+</div>
+<div class="ovl" id="careOv" hidden role="dialog" aria-modal="true" aria-labelledby="careH">
+ <div class="sheet care">
+  <h2 id="careH">That sounds like a lot</h2>
+  <p class="sub">Something in what you wrote made Pip want to check on you. If you’re thinking about hurting yourself, or you don’t feel safe, you deserve support from a real person right now.</p>
+  <ul class="carelist">
+   <li><b>In the US:</b> call or text <a href="tel:988">988</a> (Suicide &amp; Crisis Lifeline), any time.</li>
+   <li><b>Anywhere else:</b> <a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer">findahelpline.com</a> lists free, confidential helplines by country.</li>
+   <li><b>In immediate danger:</b> call your local emergency number.</li>
+  </ul>
+  <p class="sub">Your list is still here whenever you want it. Nothing you typed is kept by Pip.</p>
+  <div class="sheetbtns"><a class="btn tom" href="tel:988">Call or text 988</a><button class="btn line" id="careClose">Back to my list</button></div>
+ </div>
+</div>
+<div class="ovl" id="setOv" hidden role="dialog" aria-modal="true" aria-labelledby="setH">
+ <div class="sheet set">
+  <h2 id="setH">Settings</h2>
+  <section class="setsec" id="acSec" aria-labelledby="acH" hidden>
+   <h3 id="acH">Account <span class="opt">Optional</span></h3>
+   <div id="acBody" aria-live="polite"></div>
+  </section>
+  <section class="setsec" id="bkSec" aria-labelledby="bkH">
+   <h3 id="bkH">Backup and sync <span class="prochip" hidden>Pro</span></h3>
+   <div id="bkBody" aria-live="polite"></div>
+  </section>
+  <section class="setsec" id="ntSec" aria-labelledby="ntH">
+   <h3 id="ntH">Timer alerts</h3>
+   <label class="swrow"><span><b>Tell me when five minutes are up</b><small>Even if Unstuck is closed. Shows the countdown on your Lock Screen too.</small></span><input type="checkbox" role="switch" id="ntTimer"></label>
+   <p class="fine" id="ntNote" hidden></p>
+   <button class="linkbtn" id="ntExact" hidden>Ring right on time</button>
+  </section>
+  <section class="setsec" id="ndSec" aria-labelledby="ndH">
+   <h3 id="ndH">Nudges from Pip</h3>
+   <label class="swrow"><span><b>A daily nudge with your next step</b><small>One a day at most, never between 9 PM and 8 AM, and none once you’ve crossed a stone that day.</small></span><input type="checkbox" role="switch" id="ndOn"></label>
+   <label class="selrow" for="ndSlot"><span><b>When</b><small>Pip can learn which time helps you most.</small></span><select class="sel" id="ndSlot"><option value="learn">Learn the best time</option><option value="0">Morning</option><option value="1">Midday</option><option value="2">Afternoon</option><option value="3">Evening</option></select></label>
+  </section>
+  <section class="setsec" aria-labelledby="lookH">
+   <h3 id="lookH">Look and sound</h3>
+   <label class="swrow"><span><b>Dark mode</b><small>Easier on tired eyes at night.</small></span><input type="checkbox" role="switch" id="stDark"></label>
+   <label class="swrow"><span><b>Sounds</b><small>Little plips when you cross a stone.</small></span><input type="checkbox" role="switch" id="stSound"></label>
+  </section>
+  <section class="setsec" aria-labelledby="dataH">
+   <h3 id="dataH">Your data</h3>
+   <p class="sub" id="dataSub">Your tasks live on this phone. What you type is sent to Pip’s AI only when you ask for help, and is not kept.</p>
+   <button class="btn line" id="delBtn">Delete my data</button>
+  </section>
+  <p class="prolinks"><a id="setPrivacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a><span aria-hidden="true">·</span><a id="setTerms" target="_blank" rel="noopener noreferrer">Terms of Use</a><span aria-hidden="true">·</span><span class="ver" id="setVer"></span></p>
+  <button class="btn line wide" id="setClose">Done</button>
+ </div>
+</div>
+<div class="ovl" id="askOv" hidden role="alertdialog" aria-modal="true" aria-labelledby="askH" aria-describedby="askBody">
+ <div class="sheet ask">
+  <h2 id="askH"></h2>
+  <div id="askBody"></div>
+  <p class="pmsg" id="askMsg" role="status"></p>
+  <div class="askbtns" id="askBtns"></div>
+ </div>
+</div>
+<div id="toast" hidden role="status"><span id="toastTxt"></span><button id="toastUndo" hidden>Undo</button></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
 </html>

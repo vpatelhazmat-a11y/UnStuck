@@ -18,7 +18,6 @@ Unstuck is an iPhone and Android app for people whose brain freezes when a task 
 ## 3. Features
 
 **The core loop**
-
 - **Brain dump**: one thought per line or comma; AI (or offline rules) turns it into tasks with a pile, energy level and time estimate.
 - **Piles**: Now (at most 3), Soon, Someday. Energy filter (low, some, high). "Pick for me" chooses a task that fits your energy.
 - **Stepping stones**: AI breaks a task into steps. **Step size** slider 1–5 (3–4 big chunks up to 12–16 tiny steps). **"It's for"** modes: studying, cleaning, work, admin, creative. **"Smaller"** splits one step into smaller ones.
@@ -31,7 +30,6 @@ Unstuck is an iPhone and Android app for people whose brain freezes when a task 
 **Safety**: if the AI flags someone may be in crisis, the app shows a calm safety card (988 in the US, findahelpline.com elsewhere) and never turns self-harm into a task.
 
 **Stage 3 additions**
-
 - **Backup and sync (Pro)**: encrypted on the phone with a key from a 28-character recovery code only the user holds; the server cannot read it. Restore on any phone with the code. A phone without Pro can still restore, but not upload.
 - **Settings sheet**: account, backup, timer alerts, look and sound, delete my data, privacy and terms links, version.
 - **Optional sign-in**: Sign in with Apple (iPhone) or Google (Android), in Settings → Account. Never required. The server keeps only a hash of the provider's user id and a random account id: no name, no email. With backup on, the recovery code is saved in the person's iCloud Keychain or Google account (Block Store), so a new phone signed in the same way restores the backup without typing the code; the server still can't read it. Moving between iPhone and Android still needs the code. Sign out keeps the saved code; **Delete my account** removes the account, its sign-ins and the saved code, signs out every phone, and on iPhone asks Apple to revoke the sign-in.
@@ -47,13 +45,13 @@ Unstuck is an iPhone and Android app for people whose brain freezes when a task 
 
 ## 4. Free and Pro
 
-|                                                | Free         | Pro |
-| ---------------------------------------------- | ------------ | --- |
-| Brain dump, piles, steps, timer, wins, offline | Yes          | Yes |
-| AI helps per day                               | 5            | 60  |
-| Step size and "It's for" modes                 | Default only | All |
-| "Smaller"                                      | No           | Yes |
-| Backup and sync                                | Restore only | Yes |
+| | Free | Pro |
+| --- | --- | --- |
+| Brain dump, piles, steps, timer, wins, offline | Yes | Yes |
+| AI helps per day | 5 | 60 |
+| Step size and "It's for" modes | Default only | All |
+| "Smaller" | No | Yes |
+| Backup and sync | Restore only | Yes |
 
 **Prices**: Yearly **$34.99** with a **7-day free trial** (launch offer **$24.99** for the first year), Monthly **$4.99**, Lifetime **$79.99**. Prices on screen always come from the store. Entitlement name in RevenueCat: `pro`.
 
@@ -62,7 +60,6 @@ Unstuck is an iPhone and Android app for people whose brain freezes when a task 
 **Monorepo** (npm workspaces): `shared`, `worker`, `app`. Node 24, npm 11, TypeScript ~7.0, Vitest ~5.1, Prettier (printWidth 160, single quotes).
 
 **App** (`app/`)
-
 - Capacitor 9.2 + Vite 8 + plain TypeScript (no framework). UI in `src/app.ts`, styles in `src/styles.css`, markup in `index.html`. Strict Content-Security-Policy injected at build.
 - iOS uses Swift Package Manager (no CocoaPods); Android compileSdk 37, Gradle 9.8.
 - Plugins: App, Haptics, Preferences, SplashScreen, StatusBar, LocalNotifications, `@capgo/capacitor-app-attest` (device checks), `@revenuecat/purchases-capacitor` (purchases), `capacitor-live-activity` (Lock Screen timer), `capacitor-secure-storage-plugin` (Keychain/Keystore for the backup secret).
@@ -70,7 +67,6 @@ Unstuck is an iPhone and Android app for people whose brain freezes when a task 
 - Bundle id / package: `app.unstuck.tasks`. Deep links: `unstuck://task/<id>`, `unstuck://timer`, `unstuck://add`.
 
 **Backend** (`worker/`), on Cloudflare Workers
-
 - One **UserVault** Durable Object (SQLite) per device: AI quota, Pro status, device-check binding.
 - One **BackupSpace** Durable Object per backup: encrypted rows, per-field last-writer-wins by hybrid logical clock. Idle backups delete themselves after 400 days.
 - **D1** for global switches (`ai_enabled`, `sync_enabled`, banner, minimum app version) and RevenueCat event ids.
