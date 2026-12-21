@@ -71,14 +71,14 @@ Privacy: <your server URL>/privacy
 
 Take them from the app with the sample tasks (they appear on a fresh install), light theme, then two in dark. Suggested order and captions (keep captions under about 30 characters):
 
-Done: a set of six is in the shared project files (`store-screenshots/`), one idea per picture, big headline on a cobalt background, the phone in a frame, one detail popped out:
+Done: a set of six is in the shared project files (`store-screenshots/`, preview in `store-preview-iphone.png`). One river of stepping stones runs along the bottom of all six, so the set reads as one picture when swiped, and each picture has its own bold color. Big headline, a large phone, one detail popped out:
 
-1. River with Pip mid-hop, tagged "For brains that freeze on big tasks": **Big task? Cross it stone by stone.**
-2. A messy sticky note next to the sorted piles: **Dump the mess. Pip sorts it.**
-3. The plan, with the next step enlarged: **Only the next tiny step.**
-4. Sun timer running: **Just start. Five minutes.**
-5. "Crossed!" and the wins jar: **Every hop counts.**
-6. Four trust cards (encrypted backup, works offline, no sign-up, never shames): **Private. Offline. No sign-up.**
+1. Cobalt, "The ADHD task-breaker" tag, river screen, Pip on a stone saying "Just this one.": **Big task? Cross it stone by stone.**
+2. Tomato, a messy sticky note, an arrow, and Now / Soon / Someday chips: **Dump the mess. Pip sorts it.**
+3. Lemon, the plan with the next stone enlarged: **See only the next tiny step.**
+4. Mint, the sun timer with the Lock Screen timer above it: **Can't start? Give it five minutes.**
+5. Cobalt, "Crossed!" with confetti and the wins jar: **Every hop counts.**
+6. Paper, four trust cards (encrypted backup, works offline, no sign-up, no streaks or guilt), Pip saying "Missed a day? That's okay.": **Kind. Private. No sign-up.**
 
 Still to take on a real phone: the Lock Screen timer and widgets (**Your next step, always in view.**).
 
