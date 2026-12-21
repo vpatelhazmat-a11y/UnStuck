@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { DAY, buddyLine, newId, pruneDone, pickTask, resumeCandidate, reviveTasks, sampleTasks, whenLabel, winsData, winsText, type Task } from '../src/model';
+import {
+  DAY,
+  buddyLine,
+  dayString,
+  daysUntil,
+  dueLabel,
+  isDay,
+  pickScore,
+  newId,
+  pruneDone,
+  pickTask,
+  resumeCandidate,
+  reviveTasks,
+  sampleTasks,
+  whenLabel,
+  winsData,
+  winsText,
+  type Task,
+} from '../src/model';
 
 const task = (over: Partial<Task> = {}): Task => ({
   id: newId(),
@@ -118,5 +136,47 @@ describe('pruneDone', () => {
     expect(pruneDone([old, recent, open], now).map((t) => t.title)).toEqual(['recent', 'open']);
     const many = Array.from({ length: 600 }, (_, i) => task({ done: true, doneAt: now - i * 1000 }));
     expect(pruneDone(many, now)).toHaveLength(500);
+  });
+});
+
+describe('due dates', () => {
+  const noon = new Date(2026, 5, 15, 12).getTime();
+  it('accepts only real calendar days', () => {
+    expect(isDay('2026-06-15')).toBe(true);
+    expect(isDay('2026-02-30')).toBe(false);
+    expect(isDay('15/06/2026')).toBe(false);
+    expect(dayString(noon)).toBe('2026-06-15');
+  });
+
+  it('counts days across month ends and daylight-saving changes', () => {
+    expect(daysUntil('2026-06-15', noon)).toBe(0);
+    expect(daysUntil('2026-06-16', noon)).toBe(1);
+    expect(daysUntil('2026-06-14', noon)).toBe(-1);
+    expect(daysUntil('2026-07-01', noon)).toBe(16);
+    expect(daysUntil('2026-11-02', new Date(2026, 9, 31, 23).getTime())).toBe(2);
+  });
+
+  it('labels gently, never "overdue"', () => {
+    expect(dueLabel('2026-06-15', noon)).toBe('Due today');
+    expect(dueLabel('2026-06-16', noon)).toBe('Due tomorrow');
+    expect(dueLabel('2026-06-10', noon)).toMatch(/^Was due /);
+    expect(dueLabel('2026-06-18', noon)).toMatch(/^Due /);
+  });
+
+  it('keeps a valid due date through saving, and drops a broken one', () => {
+    const [a, b] = reviveTasks([
+      { id: 'a', title: 'A', due: '2026-06-16' },
+      { id: 'b', title: 'B', due: 'tomorrow' },
+    ]);
+    expect(a!.due).toBe('2026-06-16');
+    expect(b!.due).toBeUndefined();
+  });
+
+  it('lets Pip’s pick favour what is due soon', () => {
+    const [t] = reviveTasks([{ id: 'a', title: 'A', bucket: 'someday', energy: 'medium' }]);
+    const base = pickScore(t!, 'medium', () => 0, noon);
+    expect(pickScore({ ...t!, due: '2026-06-15' }, 'medium', () => 0, noon)).toBe(base + 5);
+    expect(pickScore({ ...t!, due: '2026-06-16' }, 'medium', () => 0, noon)).toBe(base + 3);
+    expect(pickScore({ ...t!, due: '2026-08-01' }, 'medium', () => 0, noon)).toBe(base);
   });
 });

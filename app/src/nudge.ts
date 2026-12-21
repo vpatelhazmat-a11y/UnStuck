@@ -98,6 +98,8 @@ export interface NudgeContext {
   open: number;
   /** Stones crossed yesterday. */
   yesterday: number;
+  /** An open task due today or tomorrow: it takes priority. */
+  due?: { title: string; step: string | null; when: 'today' | 'tomorrow' } | null;
 }
 
 export interface Plan {
@@ -303,6 +305,7 @@ function timeIn(s: NudgeState, slot: number, day: number, rand: () => number): n
 }
 
 function families(ctx: NudgeContext): Family[] {
+  if (ctx.due) return ['due'];
   const f: Family[] = [];
   if (ctx.focus?.step) f.push('next');
   if (ctx.half) f.push('half');
@@ -313,7 +316,7 @@ function families(ctx: NudgeContext): Family[] {
 }
 
 function kindOf(fam: Family): Plan['kind'] {
-  return fam === 'next' || fam === 'half' ? 'step' : fam === 'dump' ? 'dump' : 'pick';
+  return fam === 'next' || fam === 'half' || fam === 'due' ? 'step' : fam === 'dump' ? 'dump' : 'pick';
 }
 
 /**
@@ -346,7 +349,7 @@ export function plan(s: NudgeState, ctx: NudgeContext, now: number, rand: () => 
       title: m.title,
       body: m.body,
       kind: kindOf(fam),
-      task: fam === 'next' || fam === 'half' ? taskId : undefined,
+      task: fam === 'next' || fam === 'half' || fam === 'due' ? taskId : undefined,
     });
   };
 

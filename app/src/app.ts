@@ -7,6 +7,9 @@ import {
   BUCKET_INFO,
   CHEER,
   DAY,
+  daysUntil,
+  dueLabel,
+  isDay,
   ENERGY_LABEL,
   POKE,
   SPICE_COUNT,
@@ -796,6 +799,7 @@ function renderPlan(): void {
   });
   requestAnimationFrame(segPill);
   $<HTMLSelectElement>('#fEnergy').value = t.energy;
+  $<HTMLInputElement>('#fDue').value = t.due ?? '';
   $<HTMLInputElement>('#fSpice').value = String(t.spice);
   $<HTMLSelectElement>('#fMode').value = t.mode;
   drawSpice();
@@ -843,7 +847,7 @@ function renderBoard(): void {
           .map((t) => {
             const n = t.steps.length;
             const d = t.steps.filter((s) => s.done).length;
-            return `<article class="card${S.focus === t.id ? ' on' : ''}" data-id="${esc(t.id)}"><button class="tick" data-act="done" aria-label="Mark ${esc(t.title)} done" title="Mark done"></button><button class="open" data-act="open"><span class="t">${esc(t.title)}</span><span class="meta"><span class="en ${t.energy}" aria-hidden="true"><b></b><b></b><b></b></span>${ENERGY_LABEL[t.energy]}${t.minutes ? ` · ~${t.minutes} min` : ''}</span>${n ? `<span class="bar" role="img" aria-label="${d} of ${n} steps done"><b style="width:${Math.round((d / n) * 100)}%"></b></span>` : ''}</button></article>`;
+            return `<article class="card${S.focus === t.id ? ' on' : ''}" data-id="${esc(t.id)}"><button class="tick" data-act="done" aria-label="Mark ${esc(t.title)} done" title="Mark done"></button><button class="open" data-act="open"><span class="t">${esc(t.title)}</span><span class="meta"><span class="en ${t.energy}" aria-hidden="true"><b></b><b></b><b></b></span>${ENERGY_LABEL[t.energy]}${t.minutes ? ` · ~${t.minutes} min` : ''}</span>${t.due ? `<span class="duetag${daysUntil(t.due, now()) <= 1 ? ' soon' : ''}">${esc(dueLabel(t.due, now()))}</span>` : ''}${n ? `<span class="bar" role="img" aria-label="${d} of ${n} steps done"><b style="width:${Math.round((d / n) * 100)}%"></b></span>` : ''}</button></article>`;
           })
           .join('')
       : `<p class="empty">${b.k === 'now' ? 'Nothing urgent. Lovely.' : b.k === 'soon' ? 'Clear for now.' : 'Nothing waiting. Dream bigger?'}</p>`;
@@ -1307,6 +1311,15 @@ function wire(): void {
       save(t);
     }
   });
+  $('#fDue').addEventListener('change', (e) => {
+    const t = byId(S.focus);
+    if (!t) return;
+    const v = (e.target as HTMLInputElement).value;
+    if (v && isDay(v)) t.due = v;
+    else delete t.due;
+    save(t);
+    if (t.due) say(daysUntil(t.due, now()) <= 1 ? 'Noted. I’ll keep this one near the top.' : 'Noted. I’ll nudge you the day before.', { ttl: 4000 });
+  });
   $('#fEnergy').addEventListener('change', (e) => {
     const t = byId(S.focus);
     const v = (e.target as HTMLSelectElement).value;
@@ -1704,14 +1717,19 @@ function nudgeContext(): { ctx: NudgeContext; task?: string } {
   let yesterday = 0;
   for (const t of S.tasks) for (const x of t.steps) if (x.done && x.at >= from && x.at < to) yesterday++;
   const fStep = f && !f.done ? nextStepOf(f) : '';
+  // A task due today or tomorrow comes first; the soonest wins.
+  const d = open
+    .filter((t) => t.due && daysUntil(t.due, now()) >= 0 && daysUntil(t.due, now()) <= 1)
+    .sort((a, b) => daysUntil(a.due!, now()) - daysUntil(b.due!, now()))[0];
   return {
     ctx: {
       focus: f && !f.done ? { title: f.title, step: fStep || null } : null,
       half: h ? { title: h.title, step: nextStepOf(h), left: h.steps.filter((x) => !x.done).length } : null,
       open: open.length,
       yesterday,
+      due: d ? { title: d.title, step: nextStepOf(d) || null, when: daysUntil(d.due!, now()) === 0 ? 'today' : 'tomorrow' } : null,
     },
-    task: h?.id ?? (fStep ? f!.id : undefined),
+    task: d?.id ?? h?.id ?? (fStep ? f!.id : undefined),
   };
 }
 

@@ -9,7 +9,7 @@ import type { NudgeContext } from './nudge';
  * test/nudgeText.test.ts checks every combination.
  */
 
-export type Family = 'next' | 'half' | 'pick' | 'wins' | 'dump' | 'back';
+export type Family = 'next' | 'half' | 'pick' | 'wins' | 'dump' | 'back' | 'due';
 export type Tone = 'calm' | 'playful' | 'cheer' | 'plain' | 'cosy';
 export const TONES: readonly Tone[] = ['calm', 'playful', 'cheer', 'plain', 'cosy'];
 
@@ -50,6 +50,12 @@ export const CORES: Readonly<Record<Family, readonly string[]>> = {
     'Anything rattling around? Pop it in the notepad.',
     'Head full? Dump it here. Messy is perfect.',
     'If something’s nagging you, write it down. I’ll sort it.',
+  ],
+  due: [
+    '{task} is due {when}.',
+    'Heads up: {task} is due {when}.',
+    '{task}, due {when}. One stone now makes it lighter.',
+    '{task} is due {when}. Next stone: {step}.',
   ],
   back: [
     'Your piles are just as you left them.',
@@ -98,6 +104,7 @@ export const ASKS: Readonly<Record<Family, readonly string[]>> = {
   wins: LIGHT_ASKS,
   dump: LIGHT_ASKS,
   back: LIGHT_ASKS,
+  due: STEP_ASKS,
 };
 
 /** Optional sign-offs. '' means none. */
@@ -123,10 +130,12 @@ function clip(s: string, n: number): string {
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 /** Fill a part with the person's own task, step and counts. */
-export function fill(text: string, ctx: NudgeContext): string {
-  const step = ctx.half?.step ?? ctx.focus?.step ?? '';
-  const task = ctx.half?.title ?? ctx.focus?.title ?? '';
+export function fill(text: string, ctx: NudgeContext, fam?: Family): string {
+  const due = fam === 'due' ? ctx.due : null;
+  const step = due ? (due.step ?? '') : (ctx.half?.step ?? ctx.focus?.step ?? '');
+  const task = due ? due.title : (ctx.half?.title ?? ctx.focus?.title ?? '');
   const out = text
+    .replace('{when}', due?.when ?? 'soon')
     .replace('{step}', clip(step, MAX_STEP))
     .replace('{task}', clip(task, MAX_TASK))
     .replace('{left}', plural(ctx.half?.left ?? 1, 'stone', 'stones'))
@@ -151,10 +160,12 @@ export function compose(fam: Family, tone: Tone, ctx: NudgeContext, rand: () => 
   const asks = ASKS[fam];
   const all: Array<[number, number]> = [];
   for (let c = 0; c < cores.length; c++) for (let a = 0; a < asks.length; a++) all.push([c, a]);
-  const fresh = all.filter(([c, a]) => !avoid.has(`${fam}.${c}.${a}`));
-  const [c, a] = at(fresh.length ? fresh : all, rand);
+  // A line about the next step needs a step to point at.
+  const usable = all.filter(([c]) => !(fam === 'due' && !ctx.due?.step && cores[c]!.includes('{step}')));
+  const fresh = usable.filter(([c, a]) => !avoid.has(`${fam}.${c}.${a}`));
+  const [c, a] = at(fresh.length ? fresh : usable, rand);
   const closer = rand() < 0.5 ? '' : at(CLOSERS[tone], rand);
-  const body = [fill(cores[c]!, ctx), asks[a]!, closer].filter(Boolean).join(' ');
+  const body = [fill(cores[c]!, ctx, fam), asks[a]!, closer].filter(Boolean).join(' ');
   return { title: at(TITLES[tone], rand), body, tpl: `${fam}.${c}.${a}` };
 }
 
