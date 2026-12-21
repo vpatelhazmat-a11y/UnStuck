@@ -28,7 +28,6 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.android.gms.auth.blockstore.Blockstore;
 import com.google.android.gms.auth.blockstore.BlockstoreClient;
-import com.google.android.gms.auth.blockstore.BlockstoreData;
 import com.google.android.gms.auth.blockstore.DeleteBytesRequest;
 import com.google.android.gms.auth.blockstore.RetrieveBytesRequest;
 import com.google.android.gms.auth.blockstore.StoreBytesData;
@@ -37,7 +36,6 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Locale;
-import java.util.Map;
 import java.util.concurrent.Executors;
 
 /**
@@ -236,8 +234,8 @@ public class UnstuckNativePlugin extends Plugin {
             .retrieveBytes(request)
             .addOnSuccessListener(response -> {
                 JSObject out = new JSObject();
-                Map<String, BlockstoreData> map = response.getBlockstoreDataMap();
-                BlockstoreData data = map.get(BLOCK_KEY);
+                // The map's value type is nested in RetrieveBytesResponse; `var` keeps this independent of where it lives.
+                var data = response.getBlockstoreDataMap().get(BLOCK_KEY);
                 if (data != null) out.put("value", new String(data.getBytes(), StandardCharsets.UTF_8));
                 call.resolve(out);
             })
