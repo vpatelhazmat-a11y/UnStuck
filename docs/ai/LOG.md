@@ -14,6 +14,13 @@ Newest first. Every assistant adds an entry at the end of each working session. 
 
 ---
 
+## 2026-12-20: Claude — widgets and Lock Screen timer
+
+**Did:** Branch `claude/widgets`. iPhone: `UnstuckNative` plugin (writes the widget snapshot to App Group `group.app.unstuck.tasks`), registered in `UnstuckBridgeViewController`; new `UnstuckWidgets` extension target with the Live Activity timer (Lock Screen and Dynamic Island), a "Next step" widget (Home small, Lock Screen rectangular, circular and inline) and a "Now" medium widget; `unstuck://` URL scheme; `NSSupportsLiveActivities`. Android: same plugin with an ongoing countdown notification, a "Next step" Home Screen widget, and the `unstuck://` intent filter.
+**Checked:** `npm run check` and `format:check` pass; the Xcode project parses and every object it references exists. The native code is compiled by the iOS and Android jobs in CI (no Xcode or Android SDK in this workspace).
+**Left / next:** real-phone check of all three surfaces. Android has no "Now" list widget yet.
+**For the other assistant:** the snapshot format is `WidgetData` in `app/src/native.ts`; the Swift (`WidgetData.swift`) and Java (`WidgetStore.java`) readers must change with it. `GenericAttributes.swift` in `UnstuckWidgets/` is a copy from capacitor-live-activity and must match the plugin's version.
+
 ## 2026-12-18: Claude — repository set up, shared AI space, Pip's guide
 
 **Did:** Pushed stages 1–3 (part 1) to `main`. Added `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and this `docs/ai/` folder (brief, board, log) so Claude and Gemini can work side by side. Wrote `docs/PIP.md`: Pip is a she, and the guide covers her voice and the lines she already says.
