@@ -414,3 +414,29 @@ html.dark .pmsg.err,html.dark .sheet.ask .pmsg{color:#ff8a70}
 .dellist li{padding:10px 14px;border-radius:14px;background:color-mix(in srgb,var(--ink) 5%,transparent);line-height:1.4}
 .ver{color:var(--mute);font-size:13px}
 @media(max-width:440px){.sheet{padding:22px 18px;border-radius:26px}.sheet.set h2{font-size:32px}.setsec .sheetbtns .btn{flex:1 1 100%}}
+
+/* ---------- polish ---------- */
+/* narrower screens: icon-only header buttons so it stays on one row */
+@media(max-width:1240px){.top .lbl{display:none}#saveSt{display:none}.top .btn.soft{width:44px;padding:0}}
+/* phones: one tidy header row. Sound and dark mode live in Settings there. */
+@media(max-width:700px){#soundBtn,#themeBtn{display:none!important}.top{flex-wrap:nowrap;gap:6px}.top .btn{padding:0 14px}}
+@media(max-width:440px){.logo .word{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+/* sample note: the link keeps a big tap area without stretching the lines */
+.samplenote{line-height:1.5}
+.samplenote button{display:inline-block;min-height:0;padding:12px 2px;margin:-12px -2px}
+/* phones: finished steps keep their remove button on the same line */
+@media(max-width:440px){
+#fSteps li.done{flex-wrap:nowrap}
+#fSteps li.done .st{flex:1 1 0;min-width:0}
+#fSteps li.done .split{display:none}
+#fSteps li{gap:0 10px;padding:8px 6px 6px 8px}
+/* step size: name beside the label, slider full width, pebbles hidden */
+.breaker{padding:18px;gap:12px}
+#peb{display:none}
+.srow:has(#fSpice) label{order:1}
+#spiceName{order:2;margin-left:auto;min-width:0;text-align:right}
+#fSpice{order:3;flex:1 1 100%}
+.srow:has(#fMode) label{flex:1 1 100%}
+.srow:has(#fMode) .sel{flex:1 1 100%}
+#fBreak{flex:1 1 100%}
+}

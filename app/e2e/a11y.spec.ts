@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { open } from './helpers';
+import { goDark, open } from './helpers';
 
 // No colour transitions mid-audit: a fading theme switch would read as low contrast.
 test.use({ reducedMotion: 'reduce' });
@@ -16,7 +16,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`no WCAG 2.2 AA problems on the main screen, ${theme} theme`, async ({ page }) => {
     await open(page);
     if (theme === 'dark') {
-      await page.locator('#themeBtn').click();
+      await goDark(page);
       await expect(page.locator('#themeBtn')).toHaveAttribute('aria-pressed', 'true');
     }
     expect(summary((await audit(page)).violations)).toEqual([]);
@@ -24,10 +24,17 @@ for (const theme of ['light', 'dark'] as const) {
 
   test(`no WCAG 2.2 AA problems on the paywall, ${theme} theme`, async ({ page }) => {
     await open(page);
-    if (theme === 'dark') await page.locator('#themeBtn').click();
+    if (theme === 'dark') await goDark(page);
     await page.locator('#proBtn').click();
     await expect(page.locator('#proOv')).toBeVisible();
     // Only the sheet: the page behind it is dimmed on purpose.
     expect(summary((await audit(page, '#proOv')).violations)).toEqual([]);
   });
 }
+
+test('no WCAG 2.2 AA problems in Settings', async ({ page }) => {
+  await open(page);
+  await page.locator('#setBtn').click();
+  await expect(page.locator('#setOv')).toBeVisible();
+  expect(summary((await audit(page, '#setOv')).violations)).toEqual([]);
+});

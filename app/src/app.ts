@@ -100,6 +100,7 @@ function drawSound(): void {
   b.setAttribute('aria-pressed', String(on));
   b.title = on ? 'Sound on' : 'Sound off';
   $('#soundWave').style.display = on ? '' : 'none';
+  $<HTMLInputElement>('#stSound').checked = on;
 }
 
 /* ---------------- AI with graceful fallbacks ---------------- */
@@ -632,6 +633,7 @@ function applyTheme(): void {
   b.title = dark ? 'Light mode' : 'Dark mode';
   $('#themeMoon').style.display = dark ? 'none' : '';
   $('#themeSun').style.display = dark ? '' : 'none';
+  $<HTMLInputElement>('#stDark').checked = dark;
   setStatusBar(dark);
 }
 
@@ -1046,7 +1048,11 @@ function openSheet(ov: HTMLElement, first: HTMLElement): void {
   sheetStack.push({ ov, back: document.activeElement as HTMLElement | null });
   ov.style.zIndex = String(70 + sheetStack.length);
   ov.hidden = false;
-  first.focus();
+  // Focus the first control without scrolling the sheet down to it, so the
+  // sheet always opens at its title.
+  first.focus({ preventScroll: true });
+  ov.scrollTop = 0;
+  ov.querySelectorAll<HTMLElement>('.sheet').forEach((sh) => (sh.scrollTop = 0));
 }
 
 /** Close the top sheet and return focus to whatever opened it. False if none was open. */
@@ -1177,6 +1183,9 @@ function wire(): void {
     if (soundEnabled()) plip();
   });
   document.addEventListener('pointerdown', unlockAudio, { once: true });
+  // The same two switches live in Settings, where phones find them.
+  $('#stSound').addEventListener('change', () => $('#soundBtn').click());
+  $('#stDark').addEventListener('change', () => $('#themeBtn').click());
 
   $('#themeBtn').addEventListener('click', (e) => {
     const go = (): void => {
