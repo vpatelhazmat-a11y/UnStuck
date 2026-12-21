@@ -18,6 +18,11 @@ interface UnstuckNativePlugin {
   setWidgetData(o: { json: string }): Promise<void>;
   showTimer(o: { endsAt: number; title: string; text: string; paused: boolean; leftSec: number }): Promise<void>;
   hideTimer(): Promise<void>;
+  signInWithApple(o: { nonce: string }): Promise<{ idToken: string; authorizationCode?: string }>;
+  signInWithGoogle(o: { nonce: string; clientId: string }): Promise<{ idToken: string }>;
+  getSyncedSecret(): Promise<{ value?: string | null }>;
+  setSyncedSecret(o: { value: string }): Promise<void>;
+  removeSyncedSecret(): Promise<void>;
 }
 
 const Native = registerPlugin<UnstuckNativePlugin>('UnstuckNative');
@@ -158,3 +163,50 @@ export async function adoptLiveTimer(): Promise<boolean> {
   }
   return activityOn;
 }
+
+/* ---------------- optional sign-in and the synced backup key ---------------- */
+
+/** Thrown when the person closes the Apple or Google sheet. Not an error worth showing. */
+export class SignInCanceled extends Error {}
+
+const canceled = (e: unknown): boolean => {
+  const code = (e as { code?: unknown } | null)?.code;
+  return code === 'canceled' || /cancel/i.test(String((e as Error | null)?.message ?? ''));
+};
+
+/** Ask Apple (iPhone) or Google (Android) for an ID token carrying our nonce. */
+export async function nativeSignIn(provider: 'apple' | 'google', nonce: string, clientId = ''): Promise<{ idToken: string; code?: string }> {
+  try {
+    const r: { idToken: string; authorizationCode?: string } =
+      provider === 'apple' ? await Native.signInWithApple({ nonce }) : await Native.signInWithGoogle({ nonce, clientId });
+    if (!r?.idToken) throw new Error('No token');
+    return { idToken: r.idToken, ...(r.authorizationCode ? { code: r.authorizationCode } : {}) };
+  } catch (e) {
+    if (canceled(e)) throw new SignInCanceled();
+    throw e;
+  }
+}
+
+/**
+ * The recovery code, kept in the person's iCloud Keychain (iPhone) or
+ * Google account backup (Android), so a new phone signed in to the same
+ * account can open the backup. Our server never sees it.
+ */
+export const syncedSecret = {
+  async get(): Promise<string | null> {
+    if (!isNative) return null;
+    try {
+      return (await Native.getSyncedSecret())?.value ?? null;
+    } catch {
+      return null;
+    }
+  },
+  async set(value: string): Promise<void> {
+    if (isNative) await Native.setSyncedSecret({ value });
+  },
+  async remove(): Promise<void> {
+    if (isNative) await Native.removeSyncedSecret().catch(() => {});
+  },
+};
+
+export const signInProvider = (): 'apple' | 'google' | null => (platform === 'ios' ? 'apple' : platform === 'android' ? 'google' : null);

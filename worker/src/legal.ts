@@ -66,7 +66,7 @@ export function privacyHtml(env: Env): string {
     'Privacy policy',
     `<h1>Privacy policy</h1>
 <p class="upd">Last updated ${LEGAL_UPDATED}</p>
-<p class="lede">Unstuck is built to know as little about you as it can. Your tasks live on your phone. There is no account, no ads, no tracking and no analytics.</p>
+<p class="lede">Unstuck is built to know as little about you as it can. Your tasks live on your phone. You don’t need an account. There are no ads, no tracking and no analytics.</p>
 <p>This policy explains what Unstuck, the app made by ${name} (“we”), does with information. Questions: ${contact}.</p>
 
 <h2>What stays on your phone</h2>
@@ -85,6 +85,11 @@ export function privacyHtml(env: Env): string {
 <li><strong>Short technical logs</strong>: which feature was called, whether it worked, how long it took and a short prefix of the device ID. Never what you typed.</li>
 </ul>
 
+<h2>Signing in (optional)</h2>
+<p>You can sign in with Apple on iPhone or with Google on Android. You never have to. When you do, Apple or Google tells our server a user ID for you. We keep only a one-way hash of it, joined to a random account ID and the devices you signed in on. We don’t ask for or keep your name or email.</p>
+<p>If backup is on, the app saves your recovery code in your iCloud Keychain or your Google account, so a new phone signed in the same way can open your backup. That code goes to Apple or Google, not to us, and we still can’t read your backup.</p>
+<p>To sign out or delete your account, open Settings in the app. Deleting your account removes it, its sign-ins and the saved recovery code, and signs out every phone. On iPhone we also ask Apple to end Unstuck’s access to your Apple ID.</p>
+
 <h2>Backup and sync (Pro)</h2>
 <p>If you turn on backup, your tasks are encrypted on your phone with a key made from a recovery code that only you have, then stored on our server. We can’t read them, and we can’t recover them if you lose the code. A backup that no device has used for 400 days deletes itself.</p>
 
@@ -99,12 +104,12 @@ export function privacyHtml(env: Env): string {
 <li>Cloudflare: runs our server and stores encrypted backups.</li>
 <li>Anthropic, and Amazon Web Services as a fallback: AI answers.</li>
 <li>RevenueCat: purchase status.</li>
-<li>Apple and Google: app stores, device checks and payments.</li>
+<li>Apple and Google: app stores, device checks, payments and the optional sign-in.</li>
 </ul>
 <p>We don’t sell or share your information for advertising, and we don’t use it to build a profile of you. These providers may process data in the United States and other countries.</p>
 
 <h2>Deleting your data</h2>
-<p>In the app, open Settings and choose <strong>Delete my data</strong>. That erases your tasks and settings on the phone, your backup on our server, and your device’s usage history. We keep only the record that you bought Pro, so you don’t lose what you paid for. Uninstalling the app removes everything on the phone.</p>
+<p>In the app, open Settings and choose <strong>Delete my data</strong>. That erases your tasks and settings on the phone, your backup on our server, your account if you signed in, and your device’s usage history. We keep only the record that you bought Pro, so you don’t lose what you paid for. Uninstalling the app removes everything on the phone.</p>
 
 <h2>Your rights</h2>
 <p>Depending on where you live, you may have the right to access, correct, delete or move your data, and to object to how it’s used. Because we hold so little, the Delete my data button covers most of this. For anything else, contact us at ${contact}. If you are in the EU or UK, you can also complain to your data protection authority.</p>

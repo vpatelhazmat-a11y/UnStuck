@@ -9,6 +9,8 @@ interface ImportMetaEnv {
   /** Public pages the paywall must link to (store rules). */
   readonly VITE_TERMS_URL?: string;
   readonly VITE_PRIVACY_URL?: string;
+  /** Google OAuth web client id. Android's Sign in with Google asks for a token made for it. Empty hides Google sign-in. */
+  readonly VITE_GOOGLE_WEB_CLIENT_ID?: string;
   /** "1" = fake store for development and automated tests. Never set for store builds. */
   readonly VITE_FAKE_STORE?: string;
 }

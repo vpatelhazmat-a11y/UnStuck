@@ -210,7 +210,39 @@ export type ErrorCode =
   | 'sync_disabled'
   | 'pro_required'
   | 'attestation_required'
+  | 'signin_unavailable'
   | 'internal';
+
+/* ---------------- optional sign-in ---------------- */
+
+export type SignInProvider = 'apple' | 'google';
+
+export interface AccountResponse {
+  signedIn: boolean;
+  provider?: SignInProvider;
+  /** When this phone signed in. */
+  since?: number;
+}
+
+export interface NonceResponse {
+  nonce: string;
+  expiresAt: number;
+}
+
+export interface SignInRequest {
+  provider: SignInProvider;
+  idToken: string;
+  nonce: string;
+}
+
+export function validateSignInRequest(body: unknown): Valid<SignInRequest> {
+  if (!body || typeof body !== 'object') return { ok: false, message: 'Expected a JSON object.' };
+  const b = body as Record<string, unknown>;
+  if (b.provider !== 'apple' && b.provider !== 'google') return { ok: false, message: 'Unknown sign-in provider.' };
+  if (typeof b.idToken !== 'string' || b.idToken.length < 20 || b.idToken.length > 8192) return { ok: false, message: 'Missing sign-in token.' };
+  if (typeof b.nonce !== 'string' || !/^[A-Za-z0-9_.-]{20,200}$/.test(b.nonce)) return { ok: false, message: 'Missing sign-in nonce.' };
+  return { ok: true, value: { provider: b.provider, idToken: b.idToken, nonce: b.nonce } };
+}
 
 export interface ApiErrorBody {
   error: { code: ErrorCode; message: string; resetAt?: number | null; retryAfter?: number };

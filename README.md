@@ -80,13 +80,15 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 - The device sign-in token lives in the Keychain/Keystore.
 - Browser end-to-end tests (Playwright, 22 tests on desktop and phone sizes, including accessibility checks) run in CI.
 - A generator for an offline library of about 1,000 starter breakdowns (`npm run starters -w worker`); the app uses it once it has been run.
+- Optional sign-in with Apple (iPhone) or Google (Android) in Settings. A new phone signed in the same way restores the backup from the recovery code kept in iCloud Keychain or the Google account. In-app account deletion, as both stores require.
 
 **Next**
 
 1. Run `npm run starters -w worker` once with an Anthropic key and commit `app/src/starters.json`.
-2. Screenshots and the feature graphic for the stores (plan in docs/STORE.md).
+2. The Lock Screen and widget screenshot from a real phone (the other store screenshots and the feature graphic are done).
 3. A lawyer's look at the privacy policy and terms.
+4. Turn on sign-in: the Sign in with Apple capability and key, and a Google OAuth web client id (docs/SETUP.md, step 5b).
 
-**Waiting on the owner:** the accounts and keys in [docs/SETUP.md](docs/SETUP.md), and a real-phone test of the widgets, the Lock Screen timer, App Attest, Play Integrity, purchases and the Claude call.
+**Waiting on the owner:** the accounts and keys in [docs/SETUP.md](docs/SETUP.md), and a real-phone test of sign-in, the widgets, the Lock Screen timer, App Attest, Play Integrity, purchases and the Claude call.
 
 The real Claude call, App Attest on a physical iPhone, Play Integrity on a physical Android phone and real store purchases all need your accounts, so they have not run live yet; every test used the mock AI, genuine recorded Apple data, a fake Google server and a fake store. After adding your keys, run `npm run smoke -w worker`, then follow the phone test in docs/SETUP.md.

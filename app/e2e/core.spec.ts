@@ -140,3 +140,11 @@ test('the header fits on one row, and sound and dark mode are in Settings', asyn
   await page.reload();
   await expect(page.locator('html')).toHaveClass(/dark/);
 });
+
+test('sign-in is offered only in the phone apps, never in a browser', async ({ page }) => {
+  await open(page);
+  await page.locator('#setBtn').click();
+  await expect(page.locator('#setH')).toBeVisible();
+  await expect(page.locator('#acSec')).toBeHidden();
+  await expect(page.locator('#bkSec')).toBeVisible();
+});

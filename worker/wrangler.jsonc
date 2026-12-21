@@ -59,6 +59,10 @@
     // Shown on /privacy and /terms. Set both before launch.
     "LEGAL_NAME": "",
     "CONTACT_EMAIL": "",
+    // Optional sign-in. Google: the OAuth web client id the Android app asks for (docs/SETUP.md). Empty turns Google sign-in off.
+    "APPLE_SIGNIN_AUDIENCES": "",
+    "GOOGLE_CLIENT_IDS": "",
+    "APPLE_SIGNIN_KEY_ID": "",
     "ALLOWED_ORIGINS": "capacitor://localhost,https://localhost,ionic://localhost",
   },
 
@@ -106,6 +110,9 @@
         "RC_ENTITLEMENT": "pro",
         "LEGAL_NAME": "",
         "CONTACT_EMAIL": "",
+        "APPLE_SIGNIN_AUDIENCES": "",
+        "GOOGLE_CLIENT_IDS": "",
+        "APPLE_SIGNIN_KEY_ID": "",
         "ALLOWED_ORIGINS": "capacitor://localhost,https://localhost,ionic://localhost,http://localhost:5173,http://localhost:4173",
       },
     },

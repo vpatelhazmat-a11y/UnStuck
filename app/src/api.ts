@@ -1,4 +1,7 @@
 import {
+  type AccountResponse,
+  type NonceResponse,
+  type SignInProvider,
   clientDataFor,
   normalizeSort,
   normalizeSteps,
@@ -324,6 +327,29 @@ export class Api {
   async deleteMe(): Promise<void> {
     await this.authed('DELETE', '/v1/me', undefined, OTHER_TIMEOUT_MS);
     store.remove('quota');
+  }
+
+  /* ---------------- optional sign-in ---------------- */
+
+  account(): Promise<AccountResponse> {
+    return this.authed<AccountResponse>('GET', '/v1/account', undefined, OTHER_TIMEOUT_MS);
+  }
+
+  signInNonce(): Promise<NonceResponse> {
+    return this.authed<NonceResponse>('GET', '/v1/account/nonce', undefined, OTHER_TIMEOUT_MS);
+  }
+
+  signIn(provider: SignInProvider, idToken: string, nonce: string): Promise<AccountResponse> {
+    return this.authed<AccountResponse>('POST', '/v1/account/signin', { provider, idToken, nonce }, OTHER_TIMEOUT_MS);
+  }
+
+  async signOut(): Promise<void> {
+    await this.authed('POST', '/v1/account/signout', undefined, OTHER_TIMEOUT_MS);
+  }
+
+  /** `authorizationCode` from a fresh Sign in with Apple lets the server revoke it, as Apple asks. */
+  async deleteAccount(authorizationCode?: string): Promise<void> {
+    await this.authed('DELETE', '/v1/account', authorizationCode ? { authorizationCode } : undefined, OTHER_TIMEOUT_MS);
   }
 
   /** Push encrypted changes to a backup and pull newer ones. */

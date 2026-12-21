@@ -40,6 +40,12 @@ export interface Env {
   LEGAL_NAME?: string;
   /** Support email shown on /privacy and /terms. */
   CONTACT_EMAIL?: string;
+  /** Extra comma-separated audiences for Sign in with Apple tokens. The iOS bundle id is always accepted. */
+  APPLE_SIGNIN_AUDIENCES?: string;
+  /** Comma-separated Google OAuth client ids whose ID tokens we accept (the web client id the Android app asks for). Empty turns Google sign-in off. */
+  GOOGLE_CLIENT_IDS?: string;
+  /** Key ID of the "Sign in with Apple" key (.p8) used to revoke Apple sign-ins when an account is deleted. */
+  APPLE_SIGNIN_KEY_ID?: string;
 
   /* secrets */
   ANTHROPIC_API_KEY?: string;
@@ -53,6 +59,8 @@ export interface Env {
   GOOGLE_SERVICE_ACCOUNT_JSON?: string;
   AWS_ACCESS_KEY_ID?: string;
   AWS_SECRET_ACCESS_KEY?: string;
+  /** Contents of the "Sign in with Apple" .p8 key. With APPLE_SIGNIN_KEY_ID and APPLE_TEAM_ID, deleting an account also revokes the Apple sign-in. */
+  APPLE_SIGNIN_PRIVATE_KEY?: string;
 }
 
 export const isProduction = (env: Env): boolean => env.ENVIRONMENT === 'production';

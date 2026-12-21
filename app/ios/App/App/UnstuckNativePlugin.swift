@@ -1,5 +1,8 @@
+import AuthenticationServices
 import Capacitor
 import Foundation
+import Security
+import UIKit
 import WidgetKit
 
 /// The app's own small native plugin (JS name "UnstuckNative", see app/src/native.ts).
@@ -8,6 +11,10 @@ import WidgetKit
 /// through the shared App Group. The Lock Screen timer is a Live Activity started
 /// by capacitor-live-activity, so `showTimer` and `hideTimer` are Android-only and
 /// resolve without doing anything here.
+///
+/// It also does the optional Sign in with Apple, and keeps the backup's recovery
+/// code in the person's iCloud Keychain (a synchronizable keychain item), so a new
+/// iPhone signed in to the same Apple ID can open the backup. Our server never sees it.
 @objc(UnstuckNativePlugin)
 public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "UnstuckNativePlugin"
@@ -16,6 +23,11 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setWidgetData", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showTimer", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "hideTimer", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "signInWithApple", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "signInWithGoogle", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getSyncedSecret", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setSyncedSecret", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "removeSyncedSecret", returnType: CAPPluginReturnPromise),
     ]
 
     /// Must match the App Group in App.entitlements and UnstuckWidgets.entitlements.
@@ -41,4 +53,131 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func showTimer(_ call: CAPPluginCall) { call.resolve() }
     @objc func hideTimer(_ call: CAPPluginCall) { call.resolve() }
+
+    // MARK: Sign in with Apple
+
+    private var appleSignIn: AppleSignIn?
+
+    @objc func signInWithApple(_ call: CAPPluginCall) {
+        guard let nonce = call.getString("nonce"), !nonce.isEmpty, nonce.count <= 200 else {
+            call.reject("Missing nonce")
+            return
+        }
+        DispatchQueue.main.async {
+            let request = ASAuthorizationAppleIDProvider().createRequest()
+            // No name and no email: we don't want them.
+            request.requestedScopes = []
+            // Our server's one-time nonce, passed as is; Apple puts it in the ID token.
+            request.nonce = nonce
+            let flow = AppleSignIn(anchor: self.bridge?.webView?.window) { [weak self] result in
+                self?.appleSignIn = nil
+                switch result {
+                case let .success(credential):
+                    guard let tokenData = credential.identityToken, let idToken = String(data: tokenData, encoding: .utf8) else {
+                        call.reject("No token")
+                        return
+                    }
+                    var out: [String: Any] = ["idToken": idToken]
+                    if let codeData = credential.authorizationCode, let code = String(data: codeData, encoding: .utf8) {
+                        out["authorizationCode"] = code
+                    }
+                    call.resolve(out)
+                case let .failure(error):
+                    if let e = error as? ASAuthorizationError, e.code == .canceled {
+                        call.reject("Sign-in canceled", "canceled")
+                    } else {
+                        call.reject("Sign-in failed", "failed")
+                    }
+                }
+            }
+            self.appleSignIn = flow
+            let controller = ASAuthorizationController(authorizationRequests: [request])
+            controller.delegate = flow
+            controller.presentationContextProvider = flow
+            controller.performRequests()
+        }
+    }
+
+    /// Google sign-in is offered on Android only; iPhone uses Sign in with Apple.
+    @objc func signInWithGoogle(_ call: CAPPluginCall) {
+        call.unavailable("Sign in with Google is not offered on iPhone.")
+    }
+
+    // MARK: Recovery code in iCloud Keychain
+
+    static let keychainService = "app.unstuck.tasks.sync"
+    static let keychainAccount = "backup-recovery-code"
+
+    private static func baseQuery() -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keychainAccount,
+            // Synced through iCloud Keychain to the person's other Apple devices.
+            kSecAttrSynchronizable as String: kCFBooleanTrue as Any,
+        ]
+    }
+
+    @objc func getSyncedSecret(_ call: CAPPluginCall) {
+        var query = Self.baseQuery()
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecSuccess, let data = item as? Data, let value = String(data: data, encoding: .utf8) {
+            call.resolve(["value": value])
+        } else {
+            call.resolve(["value": NSNull()])
+        }
+    }
+
+    @objc func setSyncedSecret(_ call: CAPPluginCall) {
+        guard let value = call.getString("value"), !value.isEmpty, value.count <= 200, let data = value.data(using: .utf8) else {
+            call.reject("Bad value")
+            return
+        }
+        SecItemDelete(Self.baseQuery() as CFDictionary)
+        var add = Self.baseQuery()
+        add[kSecValueData as String] = data
+        // Synchronizable items can't be "this device only"; available once the phone has been unlocked.
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        let status = SecItemAdd(add as CFDictionary, nil)
+        if status == errSecSuccess {
+            call.resolve()
+        } else {
+            call.reject("Couldn't save to Keychain (\(status))")
+        }
+    }
+
+    @objc func removeSyncedSecret(_ call: CAPPluginCall) {
+        SecItemDelete(Self.baseQuery() as CFDictionary)
+        call.resolve()
+    }
+}
+
+/// Holds one Sign in with Apple request and reports how it ended.
+final class AppleSignIn: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+    private let anchor: UIWindow?
+    private let done: (Result<ASAuthorizationAppleIDCredential, Error>) -> Void
+
+    init(anchor: UIWindow?, done: @escaping (Result<ASAuthorizationAppleIDCredential, Error>) -> Void) {
+        self.anchor = anchor
+        self.done = done
+    }
+
+    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        anchor ?? ASPresentationAnchor()
+    }
+
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+        if let credential = authorization.credential as? ASAuthorizationAppleIDCredential {
+            done(.success(credential))
+        } else {
+            done(.failure(ASAuthorizationError(.unknown)))
+        }
+    }
+
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        done(.failure(error))
+    }
 }
