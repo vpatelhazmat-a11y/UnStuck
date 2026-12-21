@@ -2,7 +2,7 @@
 
 Everything you need to understand the app before changing it. Keep this file true: if you change something it describes, change it here in the same pull request.
 
-_Last updated: 2026-12-18 by Claude._
+_Last updated: 2026-12-21._
 
 ## 1. The product in one paragraph
 
@@ -25,7 +25,7 @@ Unstuck is an iPhone and Android app for people whose brain freezes when a task 
 - **Five-minute sun timer**: start, pause, +5, reset. "Keep going or stop: both count."
 - **Pip keeps me company**: body-double check-ins every 5, 10, 15 or 25 minutes.
 
-**Works without the internet or AI**: rule-based sorting, 26 hand-written starter breakdowns, local check-ins. When AI is down, over quota or offline, the app says so in one line and carries on.
+**Works without the internet or AI**: rule-based sorting, 26 hand-written starter breakdowns plus a generated library of about 1,000 (`app/src/starters.json`, built by `npm run starters -w worker`), local check-ins. When AI is down, over quota or offline, the app says so in one line and carries on.
 
 **Safety**: if the AI flags someone may be in crisis, the app shows a calm safety card (988 in the US, findahelpline.com elsewhere) and never turns self-harm into a task.
 
@@ -35,7 +35,7 @@ Unstuck is an iPhone and Android app for people whose brain freezes when a task 
 - **Timer alerts**: a notification when five minutes are up, even with the app closed. The timer survives the app being closed.
 - **Trial reminder**: a notification 2 days before a free trial turns paid.
 - **Delete my data**: tasks, backup (everywhere), server usage counts, settings. Keeps the purchase.
-- **In progress**: Lock Screen timer (iPhone Live Activity / Android ongoing notification) and Home Screen widgets.
+- **Lock Screen timer and widgets**: iPhone Live Activity (Lock Screen and Dynamic Island), "Next step" and "Now" widgets; Android countdown notification and the same two widgets.
 
 **Look and feel**: bold modern storybook: cobalt, lemon, tomato and mint panels; fonts Gabarito (display) and Atkinson Hyperlegible (text), bundled, no Google Fonts. Light and dark themes. Sounds and haptics, both optional. Reduced-motion respected.
 
@@ -53,7 +53,7 @@ Unstuck is an iPhone and Android app for people whose brain freezes when a task 
 
 ## 5. Tech setup
 
-**Monorepo** (npm workspaces): `shared`, `worker`, `app`. Node 24, npm 11, TypeScript ~6.0, Vitest ~4.1, Prettier (printWidth 160, single quotes).
+**Monorepo** (npm workspaces): `shared`, `worker`, `app`. Node 24, npm 11, TypeScript ~7.0, Vitest ~5.1, Prettier (printWidth 160, single quotes).
 
 **App** (`app/`)
 - Capacitor 9.2 + Vite 8 + plain TypeScript (no framework). UI in `src/app.ts`, styles in `src/styles.css`, markup in `index.html`. Strict Content-Security-Policy injected at build.
@@ -73,13 +73,15 @@ Unstuck is an iPhone and Android app for people whose brain freezes when a task 
 - Routes: `/v1/health`, `/v1/config`, `/v1/device/challenge|register|refresh`, `/v1/me` (GET, DELETE), `/v1/me/purchases`, `/v1/ai/sort|breakdown|split`, `/v1/sync`, `/v1/sync/delete`, `/v1/webhooks/revenuecat`.
 - Environments: `staging` (device checks optional) and production (required). See `worker/wrangler.jsonc`.
 
-**Testing**: `npm run check` runs typecheck, about 155 unit tests and a production build. Browser end-to-end checks (Playwright: paywall, two-phone sync, accessibility with axe-core in both themes, phone sizes) were run during development; they are not in the repo yet. GitHub Actions (`.github/workflows/ci.yml`) runs the checks and builds the Android and iPhone apps.
+**Testing**: `npm run check` runs typecheck, about 170 unit tests and a production build. `npm run e2e -w app` runs 22 Playwright browser tests (first run, brain dump, breakdown, reload, timer, offline, paywall, axe-core accessibility in both themes) on desktop and phone sizes against the local backend with the mock AI. GitHub Actions (`.github/workflows/ci.yml`) runs all of these and builds the Android and iPhone apps.
+
+**Legal and stores**: privacy policy and terms at `/privacy` and `/terms` on the backend (`worker/src/legal.ts`, owner name and email from `LEGAL_NAME` / `CONTACT_EMAIL`). Store text and privacy-label answers in `docs/STORE.md`.
 
 **Docs**: `docs/SETUP.md` (accounts, keys, deploy), `docs/ARCHITECTURE.md`, `docs/RUNBOOK.md` (what to do when things break), `docs/SECURITY.md`, `docs/PIP.md`.
 
 ## 6. What only the owner can do
 
-Create the Apple Developer, Google Play, Cloudflare, Anthropic, RevenueCat and Google Cloud accounts; add API keys as secrets; set up products and the `pro` entitlement; host the privacy policy and terms; test on real phones. `docs/SETUP.md` walks through each.
+Create the Apple Developer, Google Play, Cloudflare, Anthropic, RevenueCat and Google Cloud accounts; add API keys as secrets; set up products and the `pro` entitlement; set `LEGAL_NAME` and `CONTACT_EMAIL` for the privacy and terms pages; run the starter-library script once; test on real phones. `docs/SETUP.md` walks through each.
 
 ## 7. Principles
 

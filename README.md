@@ -71,16 +71,21 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 - Encrypted backup and sync for Pro: a recovery code, per-field encryption the server can't read, and a safety net so a phone that suddenly lost its tasks can't wipe them everywhere else.
 - A Settings sheet with "Delete my data", which removes everything on the phone and the server.
 - A "time's up" notification and the trial-ending reminder, and the timer now survives the app being closed or restarted.
-- Widgets and the Lock Screen timer: on iPhone, a Live Activity (Lock Screen and Dynamic Island), a "Next step" widget for the Home and Lock Screen and a "Now" widget; on Android, a countdown notification and a "Next step" widget. Taps open the right task.
+- Widgets and the Lock Screen timer: on iPhone, a Live Activity (Lock Screen and Dynamic Island), a "Next step" widget for the Home and Lock Screen and a "Now" widget; on Android, a countdown notification and "Next step" and "Now" widgets. Taps open the right task.
+
+**Stage 4: ready for the stores**
+
+- Privacy policy and terms served by the backend at `/privacy` and `/terms`, linked from the paywall and Settings.
+- Store listing text, screenshot plan and privacy-label answers in [docs/STORE.md](docs/STORE.md).
+- The device sign-in token lives in the Keychain/Keystore.
+- Browser end-to-end tests (Playwright, 22 tests on desktop and phone sizes, including accessibility checks) run in CI.
+- A generator for an offline library of about 1,000 starter breakdowns (`npm run starters -w worker`); the app uses it once it has been run.
 
 **Next**
 
-1. Privacy policy and terms pages (the app links to `VITE_PRIVACY_URL` and `VITE_TERMS_URL`).
-2. App Store and Google Play listings: descriptions, privacy labels, screenshots.
-3. Move the device sign-in token from Preferences into the Keychain/Keystore (the backup secret already is).
-4. An Android "Now" list widget to match the iPhone one.
-5. Run the browser end-to-end tests (Playwright) in CI.
-6. A pre-generated library of about 1,000 starter breakdowns via the Batch API.
+1. Run `npm run starters -w worker` once with an Anthropic key and commit `app/src/starters.json`.
+2. Screenshots and the feature graphic for the stores (plan in docs/STORE.md).
+3. A lawyer's look at the privacy policy and terms.
 
 **Waiting on the owner:** the accounts and keys in [docs/SETUP.md](docs/SETUP.md), and a real-phone test of the widgets, the Lock Screen timer, App Attest, Play Integrity, purchases and the Claude call.
 
