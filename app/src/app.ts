@@ -1963,8 +1963,8 @@ function openSettings(): void {
   bkCode = '';
   $('#bkSec').hidden = !api.enabled;
   if (api.enabled) drawBackup();
-  setLink('#setPrivacy', import.meta.env.VITE_PRIVACY_URL);
-  setLink('#setTerms', import.meta.env.VITE_TERMS_URL);
+  setLink('#setPrivacy', legalUrl('privacy'));
+  setLink('#setTerms', legalUrl('terms'));
   $('#setVer').textContent = `Version ${__APP_VERSION__}`;
   openSheet($('#setOv'), $('#setClose'));
   void drawAlerts();
@@ -2132,6 +2132,14 @@ function drawPlans(): void {
   $('#proFine').textContent = renew;
 }
 
+/** The terms and privacy pages: your own URLs if set, otherwise the pages the server hosts. */
+function legalUrl(which: 'privacy' | 'terms'): string | undefined {
+  const own = (which === 'privacy' ? import.meta.env.VITE_PRIVACY_URL : import.meta.env.VITE_TERMS_URL)?.trim();
+  if (own) return own;
+  const api = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
+  return api ? `${api}/${which}` : undefined;
+}
+
 function setLink(id: string, url: string | undefined): void {
   const a = $<HTMLAnchorElement>(id);
   const ok = Boolean(url && /^https:\/\//.test(url));
@@ -2146,8 +2154,8 @@ async function openPaywall(why?: string): Promise<void> {
   }
   $('#proWhy').textContent = why ?? 'More help from Pip on the hard days.';
   proMsg('');
-  setLink('#proTerms', import.meta.env.VITE_TERMS_URL);
-  setLink('#proPrivacy', import.meta.env.VITE_PRIVACY_URL);
+  setLink('#proTerms', legalUrl('terms'));
+  setLink('#proPrivacy', legalUrl('privacy'));
   $('#proRestore').hidden = !shop.available;
   $('#plans').innerHTML = '<div class="skelrow"></div><div class="skelrow"></div><div class="skelrow"></div>';
   $<HTMLButtonElement>('#proBuy').disabled = true;

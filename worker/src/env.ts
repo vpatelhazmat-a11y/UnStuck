@@ -36,6 +36,10 @@ export interface Env {
   ALLOWED_ORIGINS: string;
   /** RevenueCat entitlement identifier that means Pro. */
   RC_ENTITLEMENT: string;
+  /** Your name or company, shown on /privacy and /terms. */
+  LEGAL_NAME?: string;
+  /** Support email shown on /privacy and /terms. */
+  CONTACT_EMAIL?: string;
 
   /* secrets */
   ANTHROPIC_API_KEY?: string;
