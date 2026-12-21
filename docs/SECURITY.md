@@ -20,12 +20,12 @@
 | iOS privacy | `PrivacyInfo.xcprivacy` declares UserDefaults use (reason CA92.1) and user content sent for app functionality, not linked, no tracking. Export compliance answered in Info.plist. | `app/ios/App/App/` |
 | Supply chain | Dependabot for npm and Actions; install scripts allowed only for esbuild and workerd (npm 11 `allowScripts`). | `.github/dependabot.yml`, `package.json` |
 
-## Next stage
+## Also in place
 
-- Device token in the Keychain / Keystore instead of Preferences.
-- Encrypted backups (AES-GCM on the device) before Pro sync goes live.
-- In-app account deletion button wired to `DELETE /v1/me` and RevenueCat.
-- Privacy policy naming Cloudflare, Anthropic, Amazon (fallback) and RevenueCat; App Store privacy label and Google data-safety form to match.
+- Device sign-in token in the Keychain / Keystore-encrypted storage (falls back to Preferences only if secure storage fails, so the phone isn't re-checked every launch).
+- Encrypted backups: per-field AES-GCM on the device with a key from the user's recovery code.
+- In-app Delete my data, wired to `DELETE /v1/me` and the backup delete.
+- Privacy policy and terms at `/privacy` and `/terms` (`worker/src/legal.ts`), naming Cloudflare, Anthropic, Amazon (fallback), RevenueCat, Apple and Google. Pages have no scripts and a `default-src 'none'` CSP. The App Store privacy label and Google data-safety answers to match are in `docs/STORE.md`.
 
 ## Your checklist (accounts)
 

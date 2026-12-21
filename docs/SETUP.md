@@ -100,12 +100,16 @@ Staging runs device checks in `optional` mode: a phone that passes is bound to i
 1. Create the products in App Store Connect (a subscription group with monthly $4.99 and yearly $34.99 with a 7-day free trial, plus a non-consumable lifetime $79.99) and the same three in Play Console. For the launch offer, add a $24.99 first-year introductory price to the yearly product.
 2. In RevenueCat: create a project, add both apps, import the products, create an entitlement called exactly `pro` and attach all three products, then create the **current offering** with the Monthly, Annual and Lifetime packages.
 3. Copy the two **public** SDK keys into `app/.env.local`: `VITE_RC_IOS_KEY=appl_…` and `VITE_RC_ANDROID_KEY=goog_…`. These are meant to ship inside the app.
-4. Put your terms and privacy policy online and set `VITE_TERMS_URL` and `VITE_PRIVACY_URL`. Apple rejects subscription apps without both links on the paywall, so the app shows them there.
+4. Terms and privacy: the backend serves both at `/terms` and `/privacy`, and the app links to them automatically. Put your name or company in `LEGAL_NAME` and a support email in `CONTACT_EMAIL` in `worker/wrangler.jsonc` (top level and `env.staging`), then redeploy. To host your own pages instead, set `VITE_TERMS_URL` and `VITE_PRIVACY_URL`. Apple rejects subscription apps without both links on the paywall. Have a lawyer read both pages before launch.
 5. Webhooks → add `https://<api>/v1/webhooks/revenuecat` with a long random Authorization value. Save the same value with `wrangler secret put REVENUECAT_WEBHOOK_AUTH`.
 6. **Required:** save a RevenueCat secret API key with `wrangler secret put REVENUECAT_API_KEY`. Without it, a buyer who reinstalls the app and taps Restore would not get Pro back on the new install. `npm run smoke` shows `purchasesLookup: true` once it is set.
 7. Test with sandbox accounts: an Apple sandbox tester (Settings → Developer on the phone) and a Play licence tester. Sandbox trials last minutes, not days, so you can watch a renewal and a cancellation.
 
 To try the paywall in a browser without any store, build with `VITE_FAKE_STORE=1 npx vite build --mode test`. A normal production build refuses that setting, so the fake store can never ship.
+
+## Offline starter library (once, about an hour, under $1)
+
+With your Anthropic key set up (`ant auth login`, or `ANTHROPIC_API_KEY`), run `npm run starters -w worker`. It sends two Message Batches to Claude Haiku 5.5 and writes about 1,000 ready-made breakdowns to `app/src/starters.json`. It can be stopped and re-run. Then `npm run check` and commit the file.
 
 ## 8. Production
 
