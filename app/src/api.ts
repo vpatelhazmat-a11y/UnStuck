@@ -21,6 +21,7 @@ import {
   type TokenResponse,
 } from '@unstuck/shared';
 import type { DeviceCheck } from './devicecheck';
+import { secrets } from './secrets';
 import * as store from './storage';
 
 /**
@@ -73,6 +74,20 @@ interface StoredToken {
   expiresAt: number;
 }
 
+function isToken(v: unknown): v is StoredToken {
+  return typeof v === 'object' && v !== null && typeof (v as StoredToken).token === 'string' && typeof (v as StoredToken).expiresAt === 'number';
+}
+
+function parseToken(raw: string | null): StoredToken | null {
+  if (!raw) return null;
+  try {
+    const v: unknown = JSON.parse(raw);
+    return isToken(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 export function newDeviceId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return `d_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
@@ -99,6 +114,8 @@ export class Api {
   private readonly f: typeof fetch;
   private readonly now: () => number;
   private tokenPromise: Promise<string> | null = null;
+  /** undefined until the saved token has been read once. */
+  private tokenCache: StoredToken | null | undefined = undefined;
   /** Set when the server refuses this device; stops retrying until restart. */
   private refused = false;
   quota: QuotaInfo | null;
@@ -225,15 +242,44 @@ export class Api {
     throw this.fail(r.status, r.data);
   }
 
+  /**
+   * The sign-in token lives in the Keychain (iPhone) or Keystore-encrypted
+   * storage (Android), not in ordinary app storage. Older versions kept it in
+   * Preferences; it moves across on first read. If secure storage fails, the
+   * token stays in Preferences so the phone isn't asked for a fresh device
+   * check on every launch.
+   */
+  private async loadToken(): Promise<StoredToken | null> {
+    if (this.tokenCache !== undefined) return this.tokenCache;
+    let t = parseToken(await secrets.get('token').catch(() => null));
+    const legacy = store.get<StoredToken | null>('token', null);
+    if (!t && isToken(legacy)) {
+      t = legacy;
+      await this.saveToken(legacy);
+    } else if (t && legacy !== null) store.remove('token');
+    this.tokenCache = t;
+    return t;
+  }
+
+  private async saveToken(t: StoredToken): Promise<void> {
+    this.tokenCache = t;
+    try {
+      await secrets.set('token', JSON.stringify(t));
+      store.remove('token');
+    } catch {
+      store.set('token', t, true);
+    }
+  }
+
   /** A valid token, refreshing or registering as needed. Concurrent callers share one attempt. */
   private token(forceNew = false): Promise<string> {
     if (this.tokenPromise) return this.tokenPromise;
     this.tokenPromise = (async () => {
-      const saved = store.get<StoredToken | null>('token', null);
+      const saved = await this.loadToken();
       if (!forceNew && saved && saved.expiresAt - 5 * 60_000 > this.now()) return saved.token;
       let next: StoredToken | null = saved ? await this.refresh(saved.token) : null;
       if (!next) next = await this.register();
-      store.set('token', next, true);
+      await this.saveToken(next);
       return next.token;
     })().finally(() => {
       this.tokenPromise = null;

@@ -46,6 +46,6 @@ export default defineConfig(({ command, mode }) => {
       sourcemap: false,
       assetsInlineLimit: 0,
     },
-    test: { environment: 'node' },
+    test: { environment: 'node', include: ['test/**/*.test.ts'] },
   };
 });

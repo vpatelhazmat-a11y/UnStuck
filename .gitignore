@@ -13,3 +13,5 @@ app/android/build/
 .env.*
 !.env.example
 worker/scripts/.starters-state.json
+app/test-results/
+app/playwright-report/
