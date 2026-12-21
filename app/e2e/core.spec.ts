@@ -125,3 +125,18 @@ test('settings shows no stray dots when the legal pages are not set up', async (
   await expect(row).toContainText('Version');
   await expect(row).not.toContainText('·', { useInnerText: true });
 });
+
+test('the header fits on one row, and sound and dark mode are in Settings', async ({ page }) => {
+  await open(page);
+  const tops = await page.locator('.top > button:visible').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  await page.locator('#setBtn').click();
+  await expect(page.locator('#setH')).toBeInViewport();
+  await page.locator('label:has(#stDark)').click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await expect(page.locator('#themeBtn')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('label:has(#stSound)').click();
+  await expect(page.locator('#soundBtn')).toHaveAttribute('aria-pressed', 'false');
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+});

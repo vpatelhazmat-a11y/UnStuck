@@ -24,3 +24,14 @@ export async function openTask(page: Page, title: string): Promise<void> {
   await page.locator('.card .open', { hasText: new RegExp(title, 'i') }).click();
   await expect(page.locator('#sTitle')).toHaveText(new RegExp(title, 'i'));
 }
+
+/** Turn on dark mode the way a person would: the header button, or Settings on phones. */
+export async function goDark(page: Page): Promise<void> {
+  if (await page.locator('#themeBtn').isVisible()) await page.locator('#themeBtn').click();
+  else {
+    await page.locator('#setBtn').click();
+    await page.locator('label:has(#stDark)').click();
+    await page.keyboard.press('Escape');
+  }
+  await expect(page.locator('html')).toHaveClass(/dark/);
+}
