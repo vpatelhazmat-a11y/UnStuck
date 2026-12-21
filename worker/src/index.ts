@@ -1,3 +1,4 @@
+import { htmlResponse, privacyHtml, termsHtml } from './legal';
 import {
   validateBreakdownRequest,
   validateProof,
@@ -318,6 +319,8 @@ const ROUTES: Record<string, Handler> = {
   'POST /v1/ai/split': (c) => ai(c, validateSplitRequest, splitCall, normalizeSplitResult),
   'POST /v1/sync': sync,
   'POST /v1/sync/delete': deleteSpace,
+  'GET /privacy': (c) => htmlResponse(privacyHtml(c.env)),
+  'GET /terms': (c) => htmlResponse(termsHtml(c.env)),
   'POST /v1/webhooks/revenuecat': (c) => handleRevenueCat(c.req, c.env, undefined, c.now),
 };
 

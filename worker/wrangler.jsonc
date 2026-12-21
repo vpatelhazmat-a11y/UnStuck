@@ -56,6 +56,9 @@
     "PRO_DAILY_LIMIT": "60",
     "MIN_APP_VERSION": "0.1.0",
     "RC_ENTITLEMENT": "pro",
+    // Shown on /privacy and /terms. Set both before launch.
+    "LEGAL_NAME": "",
+    "CONTACT_EMAIL": "",
     "ALLOWED_ORIGINS": "capacitor://localhost,https://localhost,ionic://localhost",
   },
 
@@ -101,6 +104,8 @@
         "PRO_DAILY_LIMIT": "60",
         "MIN_APP_VERSION": "0.1.0",
         "RC_ENTITLEMENT": "pro",
+        "LEGAL_NAME": "",
+        "CONTACT_EMAIL": "",
         "ALLOWED_ORIGINS": "capacitor://localhost,https://localhost,ionic://localhost,http://localhost:5173,http://localhost:4173",
       },
     },
