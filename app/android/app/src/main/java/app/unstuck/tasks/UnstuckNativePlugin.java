@@ -43,6 +43,7 @@ public class UnstuckNativePlugin extends Plugin {
         Context ctx = getContext();
         WidgetStore.save(ctx, json);
         UnstuckWidgetProvider.refreshAll(ctx);
+        NowListWidgetProvider.refreshAll(ctx);
         call.resolve();
     }
 
