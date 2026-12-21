@@ -192,7 +192,12 @@ export class Clock {
 /* ---------------- sync state and merge rules ---------------- */
 
 /** The task fields that travel. `deleted` is added for tombstones. */
-export const TASK_FIELDS = ['title', 'bucket', 'energy', 'minutes', 'steps', 'spice', 'mode', 'done', 'doneAt', 'created', 'touched', 'starts'] as const;
+export const TASK_FIELDS = ['title', 'bucket', 'energy', 'minutes', 'steps', 'spice', 'mode', 'done', 'doneAt', 'created', 'touched', 'starts', 'due'] as const;
+
+/** Compile-time check: a field added to Task but not listed above would silently be lost on sync. */
+type Unsynced = Exclude<keyof Task, 'id' | (typeof TASK_FIELDS)[number]>;
+const everyFieldTravels: [Unsynced] extends [never] ? true : Unsynced = true;
+void everyFieldTravels;
 
 /** One field as this phone last knew it: its value as JSON, its clock, and whether the server has it. */
 export interface Slot {
@@ -242,6 +247,9 @@ export function noteLocal(state: SyncState, tasks: readonly Task[], clock: Clock
   const put = (id: string, f: string, j: string): void => {
     const row = (state.rows[id] ??= {});
     if (row[f]?.j === j) return;
+    // An empty field sync has never seen is not an edit. Stamping it would let a
+    // phone that just learned about a new field erase the value set on another.
+    if (!row[f] && j === 'null') return;
     row[f] = { j, h: clock.stamp(nowMs), sent: false };
     changed = true;
   };

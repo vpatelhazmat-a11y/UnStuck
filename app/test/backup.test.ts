@@ -133,7 +133,9 @@ describe('merge rules', () => {
     const clock = new Clock('nodeA');
     const t = task('Taxes');
     expect(noteLocal(st, [t], clock, 10)).toBe(true);
-    expect(Object.keys(unsent(st)[0]!.fields).sort()).toEqual([...TASK_FIELDS, 'deleted'].sort());
+    // Fields with nothing in them (no due date, not finished) are not worth sending.
+    const filled = TASK_FIELDS.filter((f) => t[f] !== undefined && t[f] !== null);
+    expect(Object.keys(unsent(st)[0]!.fields).sort()).toEqual([...filled, 'deleted'].sort());
     markSent(st, unsent(st));
     expect(noteLocal(st, [t], clock, 20)).toBe(false);
     t.title = 'Do the taxes';
@@ -144,6 +146,35 @@ describe('merge rules', () => {
     expect(unsent(st)[0]!.fields.deleted!.value).toBe(true);
     noteLocal(st, [t], clock, 50);
     expect(unsent(st)[0]!.fields.deleted!.value).toBe(false);
+  });
+
+  it('carries a due date to another phone, and clearing it carries too', () => {
+    const a = emptyState('aaaaaaaa');
+    const ca = new Clock('aaaaaaaa');
+    const b = emptyState('bbbbbbbb');
+    const cb = new Clock('bbbbbbbb');
+    const t: Task = { ...task('Rent form'), due: '2026-06-16' };
+    const send = (now: number): Task[] => {
+      const out = unsent(a);
+      markSent(a, out);
+      const rows = out.map((o) => ({ id: o.id, fields: Object.fromEntries(Object.entries(o.fields).map(([f, x]) => [f, { v: x.value, h: x.h }])) }));
+      return materialize(b, [], applyRemote(b, rows, cb, now));
+    };
+    noteLocal(a, [t], ca, 10);
+    expect(send(10)[0]!.due).toBe('2026-06-16');
+    delete t.due;
+    noteLocal(a, [t], ca, 20);
+    expect(send(20)[0]!.due).toBeUndefined();
+  });
+
+  it('a phone that never saw a field does not erase it for the others', () => {
+    const st = emptyState('aaaaaaaa');
+    const clock = new Clock('aaaaaaaa');
+    const t = task('Rent form');
+    noteLocal(st, [t], clock, 10);
+    expect(st.rows[t.id]!.due).toBeUndefined();
+    const touched = applyRemote(st, [{ id: t.id, fields: { due: { v: '2026-06-16', h: '0000000000005-0000-bbbbbbbb' } } }], clock, 20);
+    expect(materialize(st, [t], touched)[0]!.due).toBe('2026-06-16');
   });
 
   it('a field edited while sending stays unsent', () => {
