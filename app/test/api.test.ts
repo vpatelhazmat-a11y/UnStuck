@@ -7,6 +7,19 @@ vi.mock('../src/storage', () => ({
   remove: (k: string) => void mem.delete(k),
 }));
 
+const sec = new Map<string, string>();
+let secureBroken = false;
+vi.mock('../src/secrets', () => ({
+  secrets: {
+    get: async (k: string) => sec.get(k) ?? null,
+    set: async (k: string, v: string) => {
+      if (secureBroken) throw new Error('keychain unavailable');
+      sec.set(k, v);
+    },
+    remove: async (k: string) => void sec.delete(k),
+  },
+}));
+
 const { Api, ApiError } = await import('../src/api');
 
 type Handler = (path: string, init: RequestInit) => { status: number; body: unknown } | Promise<{ status: number; body: unknown }>;
@@ -28,7 +41,11 @@ const make = (handler: Handler) => {
 
 const quota = { limit: 5, remaining: 4, resetAt: null };
 
-beforeEach(() => mem.clear());
+beforeEach(() => {
+  mem.clear();
+  sec.clear();
+  secureBroken = false;
+});
 
 describe('Api', () => {
   it('registers once, reuses the token, and normalizes results', async () => {
@@ -195,7 +212,7 @@ describe('device checks', () => {
     await api.me();
     expect(log).toEqual(['assert unstuck|refresh', 'attest unstuck|register']);
     expect(dc.kept).toBe('KEY');
-    expect((mem.get('token') as any).token).toBe('fresh');
+    expect(JSON.parse(sec.get('token')!).token).toBe('fresh');
   });
 
   it('still signs up without a proof when the phone cannot make one (the server decides)', async () => {
@@ -213,5 +230,45 @@ describe('device checks', () => {
     const api = new Api({ baseUrl: 'https://api.test', appVersion: '1.0.0', platform: 'android', fetch: f, deviceCheck: dc });
     await api.me();
     expect(sent.proof).toBeUndefined();
+  });
+});
+
+describe('sign-in token storage', () => {
+  const ok = (path: string) =>
+    path === '/v1/device/register' ? { status: 200, body: { token: 'fresh', expiresAt: Date.now() + 864e5 } } : { status: 200, body: { pro: false, quota } };
+
+  it('keeps the token in secure storage, not in ordinary storage', async () => {
+    const { api } = make(ok);
+    await api.me();
+    expect(JSON.parse(sec.get('token')!).token).toBe('fresh');
+    expect(mem.has('token')).toBe(false);
+  });
+
+  it('moves a token saved by an older version into secure storage without signing in again', async () => {
+    mem.set('token', { token: 'legacy', expiresAt: Date.now() + 864e5 });
+    const { api, calls } = make(ok);
+    await api.me();
+    expect(calls.map((c) => c.path)).toEqual(['/v1/me']);
+    expect(calls[0]!.auth).toBe('Bearer legacy');
+    expect(JSON.parse(sec.get('token')!).token).toBe('legacy');
+    expect(mem.has('token')).toBe(false);
+  });
+
+  it('falls back to ordinary storage when secure storage fails, so the phone is not re-checked every launch', async () => {
+    secureBroken = true;
+    const { api } = make(ok);
+    await api.me();
+    expect((mem.get('token') as any).token).toBe('fresh');
+    const { api: again, calls } = make(ok);
+    await again.me();
+    expect(calls.map((c) => c.path)).toEqual(['/v1/me']);
+  });
+
+  it('reads secure storage once per run', async () => {
+    const { api, calls } = make(ok);
+    await api.me();
+    sec.clear();
+    await api.me();
+    expect(calls.map((c) => c.path)).toEqual(['/v1/device/register', '/v1/me', '/v1/me']);
   });
 });
