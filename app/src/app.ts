@@ -150,7 +150,7 @@ async function sortDump(ev: Event): Promise<void> {
   if (sorting) return;
   const box = $<HTMLTextAreaElement>('#dumpText');
   const text = box.value.trim();
-  if (!text) {
+  if (!offlineSort(text).length) {
     box.focus();
     say('Pop anything in the notepad first. Messy is perfect.');
     return;
@@ -183,8 +183,12 @@ async function sortDump(ev: Event): Promise<void> {
   if (!items || !items.length) items = offlineSort(text);
   const from = box.getBoundingClientRect();
   dropSample();
+  const have = new Set(S.tasks.filter((t) => !t.done).map((t) => sameTitle(t.title)));
   const fresh: string[] = [];
   for (const it of items) {
+    const key = sameTitle(it.title);
+    if (have.has(key)) continue;
+    have.add(key);
     const t: Task = {
       id: newId(),
       title: it.title,
@@ -210,10 +214,24 @@ async function sortDump(ev: Event): Promise<void> {
   renderAll();
   drawQuota();
   void flyIn(fresh, from);
+  if (!fresh.length) {
+    say('All of that is already in your piles. Tap one and we’ll cross it together.');
+    maybeCare(concern);
+    return;
+  }
   say(
     `Sorted ${fresh.length} ${fresh.length === 1 ? 'thing' : 'things'} into piles. ${usedAi ? 'Tap one and we’ll cross it together.' : 'Move any of them to the pile that fits.'}`,
   );
   maybeCare(concern);
+}
+
+/** Titles that differ only in case, spacing or end punctuation are the same task. */
+function sameTitle(t: string): string {
+  return t
+    .toLowerCase()
+    .replace(/[\s.!?…]+$/u, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 async function flyIn(ids: string[], from: DOMRect): Promise<void> {
@@ -908,6 +926,8 @@ async function runPick(en: Energy): Promise<void> {
     return;
   }
   picking = true;
+  const before = S.focus;
+  const tasksBefore = S.tasks;
   if (!reduce && open.length > 1) {
     $('#piles').scrollIntoView({ behavior: 'smooth', block: 'start' });
     await sleep(450);
@@ -933,6 +953,9 @@ async function runPick(en: Energy): Promise<void> {
     }
   }
   picking = false;
+  // While the wheel spun, the person may have opened a task or replaced the
+  // piles. Their choice wins; never jump to a task that no longer exists.
+  if (S.focus !== before || S.tasks !== tasksBefore || !byId(win.id) || win.done) return;
   openFocus(win.id);
   const n = win.steps.find((s) => !s.done);
   say(
@@ -1966,6 +1989,7 @@ function openSettings(): void {
   setLink('#setPrivacy', legalUrl('privacy'));
   setLink('#setTerms', legalUrl('terms'));
   $('#setVer').textContent = `Version ${__APP_VERSION__}`;
+  tidySeparators($('#setVer').parentElement);
   openSheet($('#setOv'), $('#setClose'));
   void drawAlerts();
   if (syncer.on) void syncer.run();
@@ -2145,6 +2169,28 @@ function setLink(id: string, url: string | undefined): void {
   const ok = Boolean(url && /^https:\/\//.test(url));
   a.hidden = !ok;
   if (ok) a.href = url!;
+  tidySeparators(a.parentElement);
+}
+
+/** Show a "·" between links only when there is something visible on both sides. */
+function tidySeparators(row: HTMLElement | null): void {
+  if (!row) return;
+  const kids = [...row.children] as HTMLElement[];
+  const isSep = (el: HTMLElement): boolean => el.tagName === 'SPAN' && el.getAttribute('aria-hidden') === 'true';
+  const shown = (el: HTMLElement | undefined): boolean => Boolean(el && !el.hidden && !isSep(el) && el.textContent?.trim());
+  let seenItem = false;
+  let sepPending = null as HTMLElement | null;
+  kids.forEach((el) => {
+    if (isSep(el)) {
+      el.hidden = true;
+      if (seenItem && !sepPending) sepPending = el;
+      return;
+    }
+    if (!shown(el)) return;
+    if (sepPending) sepPending.hidden = false;
+    sepPending = null;
+    seenItem = true;
+  });
 }
 
 async function openPaywall(why?: string): Promise<void> {
