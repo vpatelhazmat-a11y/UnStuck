@@ -87,7 +87,7 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 - Things you can do without opening the app: tick a step on a widget, Siri and Shortcuts on iPhone, long-press shortcuts and sharing text into the notepad on Android, and notification buttons that work quietly.
 - Routines, start cues, a weekly look back, Sit with Pip, Pip's pond and looks, and a win picture to share.
 - Ready for a crowd: a daily ceiling on AI spending, size limits on backups, no IP addresses in the logs, and a load test of 10,000 people (docs/ARCHITECTURE.md, "Room for a busy day").
-- Optional due dates on tasks, shown on cards, favoured by Pip's pick, and nudged the day before.
+- Optional due dates on tasks, picked by hand or read from the brain dump ("by Friday"), shown on cards, favoured by Pip's pick, and nudged the day before.
 
 **Next**
 

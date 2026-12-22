@@ -280,6 +280,56 @@ export function dueLabel(due: string, now: number = Date.now()): string {
   return `Due ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
 }
 
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const LEAD = String.raw`\b(?:by|before|until|due(?:\s+(?:on|by))?)\s+(?:this\s+)?`;
+const LEAD_ON = String.raw`\b(?:by|before|until|on|due(?:\s+(?:on|by))?)\s+(?:this\s+)?`;
+const MONTH = String.raw`(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.?`;
+const NTH = String.raw`(\d{1,2})(?:st|nd|rd|th)?`;
+const TODAY_RE = new RegExp(`${LEAD}(?:today|tonight)\\b`, 'i');
+const TOMORROW_RE = /\b(day after )?tomorrow\b(?!['’]s)/i;
+const WEEKDAY_RE = new RegExp(`${LEAD_ON}(${WEEKDAYS.join('|')}|mon|tues?|wed|thu(?:rs?)?|fri)\\b`, 'i');
+const MONTH_DAY_RE = new RegExp(`${LEAD_ON}(?:the\\s+)?(?:${MONTH}\\s+${NTH}|${NTH}\\s+(?:of\\s+)?${MONTH})\\b`, 'i');
+const THE_NTH_RE = new RegExp(`${LEAD}the\\s+(\\d{1,2})(?:st|nd|rd|th)\\b(?!\\s+(?!(?:of|or|for|at|to)\\b)[a-z])`, 'i');
+
+/**
+ * The deadline a thought names out loud: "by Friday", "before 5 January", "tomorrow", "by the 1st".
+ * Only clear wording counts. "Lunch with Fri" or "sometime in May" gives nothing, and the person can
+ * always pick a day by hand.
+ */
+export function dueFromText(text: string, now: number = Date.now()): string | undefined {
+  const d = new Date(now);
+  const plus = (n: number): string => dayString(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12).getTime());
+  if (TODAY_RE.test(text)) return plus(0);
+  const tomorrow = TOMORROW_RE.exec(text);
+  if (tomorrow) return plus(tomorrow[1] ? 2 : 1);
+  const wd = WEEKDAY_RE.exec(text);
+  if (wd) {
+    const to = WEEKDAYS.findIndex((x) => x.startsWith(wd[1]!.toLowerCase().slice(0, 3)));
+    return plus((to - d.getDay() + 7) % 7);
+  }
+  // The next time that date comes round: this year or the next one, this month or a later one.
+  const md = MONTH_DAY_RE.exec(text);
+  if (md) {
+    const month = MONTHS.indexOf((md[1] ?? md[4])!.toLowerCase().slice(0, 3)) + 1;
+    const day = Number(md[2] ?? md[3]);
+    for (const y of [d.getFullYear(), d.getFullYear() + 1]) {
+      const s = `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      if (isDay(s) && daysUntil(s, now) >= 0) return s;
+    }
+    return undefined;
+  }
+  const nth = THE_NTH_RE.exec(text);
+  if (nth) {
+    for (let i = 0; i < 3; i++) {
+      const first = new Date(d.getFullYear(), d.getMonth() + i, 1);
+      const s = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}-${nth[1]!.padStart(2, '0')}`;
+      if (isDay(s) && daysUntil(s, now) >= 0) return s;
+    }
+  }
+  return undefined;
+}
+
 export function pickScore(t: Task, en: Energy, rand: () => number = Math.random, now: number = Date.now()): number {
   let s = { now: 4, soon: 2, someday: 0 }[t.bucket];
   if (t.due) {

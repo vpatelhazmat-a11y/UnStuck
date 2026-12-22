@@ -9,6 +9,7 @@ import {
   DAY,
   dayString,
   daysUntil,
+  dueFromText,
   dueLabel,
   isDay,
   ENERGY_LABEL,
@@ -157,8 +158,13 @@ function quotaNote(): string {
   return `${q.remaining} AI ${q.remaining === 1 ? 'help' : 'helps'} left today.`;
 }
 
+/** A mouse or trackpad means a real keyboard is likely; phones never see the shortcut. */
+const hasKeyboard = matchMedia('(hover: hover) and (pointer: fine)').matches;
+
 function drawQuota(): void {
-  const base = aiAvailable() ? 'One thought per line or comma. Ctrl+Enter works too.' : 'Pip’s AI is offline, so sorting uses simple rules on your phone.';
+  const base = aiAvailable()
+    ? `One thought per line or comma.${hasKeyboard ? ' Ctrl+Enter works too.' : ''}`
+    : 'Pip’s AI is offline, so sorting uses simple rules on your phone.';
   const q = quotaNote();
   $('#dumpNote').textContent = q ? `${base} ${q}` : base;
 }
@@ -246,8 +252,10 @@ async function sortDump(ev: Event): Promise<void> {
     maybeCare(concern);
     return;
   }
+  const dated = fresh.filter((id) => byId(id)?.due).length;
+  const withDue = !dated ? '' : dated < fresh.length ? `, ${dated} with a due date` : dated === 1 ? ', with a due date' : ', all with due dates';
   say(
-    `Sorted ${fresh.length} ${fresh.length === 1 ? 'thing' : 'things'} into piles. ${usedAi ? 'Tap one and we’ll cross it together.' : 'Move any of them to the pile that fits.'}`,
+    `Sorted ${fresh.length} ${fresh.length === 1 ? 'thing' : 'things'} into piles${withDue}. ${usedAi ? 'Tap one and we’ll cross it together.' : 'Move any of them to the pile that fits.'}`,
   );
   maybeCare(concern);
 }
@@ -261,6 +269,7 @@ function addItems(items: readonly SortItem[]): string[] {
     const key = sameTitle(it.title);
     if (have.has(key)) continue;
     have.add(key);
+    const due = dueFromText(it.title, now());
     const t: Task = {
       id: newId(),
       title: it.title,
@@ -273,6 +282,7 @@ function addItems(items: readonly SortItem[]): string[] {
       done: false,
       created: now(),
       touched: now(),
+      ...(due ? { due } : {}),
     };
     S.tasks.push(t);
     fresh.push(t.id);
@@ -527,11 +537,21 @@ type Say = { txt: string; act: [string, () => void] | null } | string | null;
 let bubbleLock: ReturnType<typeof setTimeout> | 0 = 0;
 let bubbleAct: (() => void) | null = null;
 
+/** Pip's first words to someone new, with the one thing worth doing next. */
+function hello(): Say {
+  return { txt: 'Hi, I’m Pip. These tasks are just a sample. What’s on your mind?', act: ['Start a brain dump', goDump] };
+}
+
+function goDump(): void {
+  $('#dumpP').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  setTimeout(() => $('#dumpText').focus({ preventScroll: true }), reduce ? 0 : 400);
+}
+
 function bubbleDefault(t: Task | null): Say {
   if (!t) return { txt: 'Hi, I’m Pip. Pick something from your piles and we’ll cross it together.', act: ['Pick for me', () => openPick()] };
   if (!t.steps.length) return null;
   if (!t.steps.some((s) => !s.done)) return { txt: 'We made it across! Tick the whole task when you’re ready.', act: ['Tick the task', () => finishTask(t)] };
-  return null;
+  return S.sample ? hello() : null;
 }
 
 function say(m: Say, o: { quiet?: boolean; ttl?: number } = {}): void {
@@ -687,6 +707,8 @@ function tick(): void {
 /* ---------------- theme ---------------- */
 
 let dark = false;
+/** Until someone picks light or dark themselves, the app follows their phone. */
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
 
 function applyTheme(): void {
   document.documentElement.classList.toggle('dark', dark);
@@ -978,6 +1000,8 @@ function bdSchedule(): void {
 /* ---------------- resume ---------------- */
 
 function resumePip(): void {
+  // Nothing to resume on a first visit: the tasks are samples, so Pip says hello instead.
+  if (S.sample) return say(hello(), { ttl: 16000 });
   if (weekRecap()) return;
   let seen = false;
   try {
@@ -1431,6 +1455,11 @@ function wire(): void {
   // The same two switches live in Settings, where phones find them.
   $('#stSound').addEventListener('change', () => $('#soundBtn').click());
   $('#stDark').addEventListener('change', () => $('#themeBtn').click());
+  systemDark.addEventListener('change', () => {
+    if (store.get<boolean | null>('dark', null) !== null) return;
+    dark = systemDark.matches;
+    applyTheme();
+  });
 
   $('#themeBtn').addEventListener('click', (e) => {
     const go = (): void => {
@@ -1910,10 +1939,7 @@ function wire(): void {
     $('#dumpText').focus();
     say('Fresh river. Dump whatever’s rattling around and I’ll help sort it.');
   });
-  $('#toDump').addEventListener('click', () => {
-    $('#dumpP').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
-    setTimeout(() => $('#dumpText').focus({ preventScroll: true }), reduce ? 0 : 400);
-  });
+  $('#toDump').addEventListener('click', goDump);
   $('#dump').addEventListener('submit', (e) => void sortDump(e));
   $('#dumpText').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void sortDump(e);
@@ -3236,7 +3262,7 @@ export async function start(apiBase: string): Promise<void> {
   M = reviveMoments(store.get<unknown>('moments', null), S.sample ? 0 : S.tasks.reduce((n, t) => n + t.steps.filter((x) => x.done).length, 0));
   if (!S.sample) noteActivity(N, now(), 'open');
   setSoundEnabled(store.get('sound', true));
-  dark = store.get('dark', false);
+  dark = store.get<boolean | null>('dark', null) ?? systemDark.matches;
 
   pipBase = $('#pipS').innerHTML.replace('<g id="lookS"></g>', '');
   wear(currentLook());

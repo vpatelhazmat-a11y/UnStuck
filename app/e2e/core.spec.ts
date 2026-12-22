@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dump, open, openTask } from './helpers';
+import { dump, goDark, open, openTask } from './helpers';
 
 test('opens with the sample tasks, ready to try, with no script errors', async ({ page }) => {
   const errors = await open(page);
@@ -8,6 +8,45 @@ test('opens with the sample tasks, ready to try, with no script errors', async (
   await expect(page.locator('#saveSt')).toHaveText('Sample, not saved');
   await expect(page.locator('#fSteps li')).toHaveCount(9);
   expect(errors).toEqual([]);
+});
+
+test('Pip says hello to someone new and leads to the brain dump', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('#bTxt')).toHaveText('Hi, I’m Pip. These tasks are just a sample. What’s on your mind?');
+  await page.waitForTimeout(1200); // past the moment Pip would offer to pick up an old task
+  await expect(page.locator('#bubble')).not.toContainText('Yesterday');
+  await page.getByRole('button', { name: 'Start a brain dump' }).click();
+  await expect(page.locator('#dumpText')).toBeFocused();
+});
+
+test('a deadline in a brain dump becomes the due date', async ({ page }) => {
+  await open(page);
+  await dump(page, ['water the plants', 'call the bank by tomorrow']);
+  await expect(page.locator('#bTxt')).toContainText('Sorted 2 things into piles, 1 with a due date.');
+  await expect(page.locator('.card', { hasText: /call the bank/i }).locator('.duetag')).toHaveText('Due tomorrow');
+  await expect(page.locator('.card', { hasText: /water the plants/i }).locator('.duetag')).toHaveCount(0);
+});
+
+test('the keyboard shortcut is only mentioned where there is a keyboard', async ({ page, isMobile }) => {
+  await open(page);
+  await expect(page.locator('#dumpNote')).toContainText('One thought per line or comma.');
+  if (isMobile) await expect(page.locator('#dumpNote')).not.toContainText('Ctrl');
+  else await expect(page.locator('#dumpNote')).toContainText('Ctrl+Enter works too.');
+});
+
+test('dark mode follows the phone until someone chooses', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await open(page);
+  const html = page.locator('html');
+  await expect(html).toHaveClass(/dark/);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(html).not.toHaveClass(/dark/);
+  await goDark(page);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(html).toHaveClass(/dark/);
+  await page.reload();
+  await expect(html).toHaveClass(/dark/);
 });
 
 test('a brain dump replaces the samples and sorts into piles', async ({ page }) => {

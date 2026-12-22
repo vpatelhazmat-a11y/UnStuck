@@ -28,6 +28,7 @@ Her signature sounds, used sparingly: *Plip!* (a stone landed), *Ribbit* (hello,
 ## Lines that are already hers
 
 - "Hi, I'm Pip. Pick something from your piles and we'll cross it together."
+- "Hi, I'm Pip. These tasks are just a sample. What's on your mind?" (her first words to someone new)
 - "Pop anything in the notepad first. Messy is perfect."
 - "Cracking it into stones…"
 - "Go. Only this stone: {step}"
