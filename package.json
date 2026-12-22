@@ -13,6 +13,7 @@
     "npm": ">=11"
   },
   "scripts": {
+    "postinstall": "patch-package",
     "dev:api": "npm run dev -w worker",
     "dev:app": "npm run dev -w app",
     "typecheck": "npm run typecheck --workspaces --if-present",
@@ -27,6 +28,7 @@
     "workerd@1.20261210.1": true
   },
   "devDependencies": {
+    "patch-package": "8.0.1",
     "prettier": "~3.10.3"
   }
 }

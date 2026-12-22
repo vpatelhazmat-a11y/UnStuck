@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon. Links are handled by openLink in app/src/app.ts. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_add"
+        android:shortcutShortLabel="@string/shortcut_add"
+        android:shortcutLongLabel="@string/shortcut_add_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="unstuck://add"
+            android:targetClass="app.unstuck.tasks.MainActivity"
+            android:targetPackage="app.unstuck.tasks" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="start"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_timer"
+        android:shortcutShortLabel="@string/shortcut_start"
+        android:shortcutLongLabel="@string/shortcut_start_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="unstuck://start"
+            android:targetClass="app.unstuck.tasks.MainActivity"
+            android:targetPackage="app.unstuck.tasks" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="pick"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_pick"
+        android:shortcutShortLabel="@string/shortcut_pick"
+        android:shortcutLongLabel="@string/shortcut_pick_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="unstuck://pick"
+            android:targetClass="app.unstuck.tasks.MainActivity"
+            android:targetPackage="app.unstuck.tasks" />
+    </shortcut>
+</shortcuts>

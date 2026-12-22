@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /** The widget snapshot the app writes. Mirrors `WidgetData` in app/src/native.ts. */
@@ -20,6 +21,11 @@ final class WidgetStore {
         @Nullable final String next;
         final int done;
         final int total;
+
+        /** Steps are left, but the snapshot ran out of their names. The app knows them. */
+        boolean hasMore() {
+            return next == null && done < total;
+        }
 
         Task(JSONObject o) {
             id = o.optString("id", "");
@@ -80,6 +86,36 @@ final class WidgetStore {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /**
+     * Move the snapshot on after a step was ticked outside the app, so the widgets
+     * show the next one right away. False when that step isn't the next one any more.
+     */
+    static synchronized boolean tick(Context ctx, String id, String step) {
+        String json = prefs(ctx).getString(KEY, null);
+        if (json == null) return false;
+        try {
+            JSONObject o = new JSONObject(json);
+            boolean hit = move(o.optJSONObject("focus"), id, step);
+            JSONArray list = o.optJSONArray("now");
+            if (list != null) for (int i = 0; i < list.length(); i++) hit |= move(list.optJSONObject(i), id, step);
+            if (hit) prefs(ctx).edit().putString(KEY, o.toString()).commit();
+            return hit;
+        } catch (JSONException e) {
+            return false;
+        }
+    }
+
+    private static boolean move(@Nullable JSONObject t, String id, String step) throws JSONException {
+        if (t == null || !id.equals(t.optString("id")) || t.isNull("next") || !step.equals(t.optString("next"))) return false;
+        JSONArray rest = t.optJSONArray("rest");
+        JSONArray left = new JSONArray();
+        if (rest != null) for (int i = 1; i < rest.length(); i++) left.put(rest.optString(i));
+        t.put("next", rest != null && rest.length() > 0 ? rest.optString(0) : JSONObject.NULL);
+        t.put("rest", left);
+        t.put("done", Math.min(t.optInt("done") + 1, t.optInt("total")));
+        return true;
     }
 
     private static SharedPreferences prefs(Context ctx) {

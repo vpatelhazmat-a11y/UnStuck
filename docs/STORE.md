@@ -38,7 +38,7 @@ MADE FOR BRAINS THAT FREEZE
 • It remembers: open the app tomorrow and Pip tells you which stone you got to.
 
 ON YOUR LOCK SCREEN
-The timer shows on your Lock Screen and in the Dynamic Island on iPhone, and as a live notification on Android. Home Screen widgets show your next step and your Now pile.
+The timer shows on your Lock Screen and in the Dynamic Island on iPhone, and as a live notification on Android. Home Screen widgets show your next step and your Now pile, and you can tick a step right there. Ask Siri for your next step, or tell it a thought and stop holding it.
 
 KIND BY DESIGN
 No streaks to break, no guilt, no scores. Light and dark themes, large readable type, and sounds and vibration you can switch off.

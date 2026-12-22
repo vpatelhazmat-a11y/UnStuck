@@ -16,4 +16,12 @@
     <string name="widget_now_title">Now</string>
     <string name="widget_now_description">Your Now pile, with the next step of each task.</string>
     <string name="widget_row_desc">%1$s, %2$d of %3$d stones</string>
+    <string name="widget_more">Open for the next stone</string>
+    <string name="widget_tick">Tick off %1$s</string>
+    <string name="shortcut_add">Brain dump</string>
+    <string name="shortcut_add_long">Open the notepad</string>
+    <string name="shortcut_start">Five minutes</string>
+    <string name="shortcut_start_long">Start five minutes</string>
+    <string name="shortcut_pick">Pick for me</string>
+    <string name="shortcut_pick_long">Let Pip pick something</string>
 </resources>

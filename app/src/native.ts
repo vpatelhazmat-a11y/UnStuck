@@ -16,6 +16,9 @@ import { isNative, platform } from './platform';
 
 interface UnstuckNativePlugin {
   setWidgetData(o: { json: string }): Promise<void>;
+  takeInbox(): Promise<{ ops: unknown }>;
+  cancelSnooze(): Promise<void>;
+  addListener(name: 'inbox', fn: () => void): Promise<unknown>;
   showTimer(o: { endsAt: number; title: string; text: string; paused: boolean; leftSec: number }): Promise<void>;
   hideTimer(): Promise<void>;
   signInWithApple(o: { nonce: string }): Promise<{ idToken: string; authorizationCode?: string }>;
@@ -81,6 +84,8 @@ export interface WidgetTask {
   next: string | null;
   done: number;
   total: number;
+  /** The few steps after `next`, so the widget can move on when a step is ticked on it. */
+  rest: string[];
 }
 
 export interface WidgetTimer {
@@ -122,6 +127,28 @@ export function publishWidgets(data: Omit<WidgetData, 'v' | 'updated'>): void {
 
 export function clearWidgets(): void {
   publishWidgets({ focus: null, now: [], nowCount: 0, timer: null });
+}
+
+/* ---------------- things done outside the app ---------------- */
+
+/** Notes left by widgets, Siri and notification buttons since the last look. Reading them empties the queue. */
+export async function takeInbox(): Promise<unknown> {
+  if (!isNative) return [];
+  try {
+    return (await Native.takeInbox()).ops;
+  } catch {
+    return [];
+  }
+}
+
+/** Called when something lands in the queue while the app is running. */
+export function onInbox(fn: () => void): void {
+  if (isNative) void Native.addListener('inbox', fn).catch(() => {});
+}
+
+/** Android keeps a snooze set from a notification button itself; iPhone's is an ordinary notification. */
+export async function cancelNativeSnooze(): Promise<void> {
+  if (platform === 'android') await Native.cancelSnooze().catch(() => {});
 }
 
 /* ---------------- Lock Screen timer ---------------- */

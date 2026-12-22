@@ -41,9 +41,12 @@ import {
   type WidgetTask,
   notificationStatus,
   quietNotifications,
+  onInbox,
   requestReview,
   shareImage,
+  takeInbox,
 } from './native';
+import { readInbox, stepsAfterNext, tickFromOutside } from './inbox';
 import { notify, type NotifyAction } from './notify';
 import { LOOKS, justGrew, lookById, mayWear, nextThing, pondSvg } from './pond';
 import { cardText, drawCard, type WinCard } from './share';
@@ -225,6 +228,29 @@ async function sortDump(ev: Event): Promise<void> {
   }
   if (!items || !items.length) items = offlineSort(text);
   const from = box.getBoundingClientRect();
+  const fresh = addItems(items);
+  persist();
+  box.value = '';
+  btn.disabled = false;
+  btn.textContent = 'Sort it into piles';
+  btn.classList.remove('busy');
+  sorting = false;
+  renderAll();
+  drawQuota();
+  void flyIn(fresh, from);
+  if (!fresh.length) {
+    say('All of that is already in your piles. Tap one and we’ll cross it together.');
+    maybeCare(concern);
+    return;
+  }
+  say(
+    `Sorted ${fresh.length} ${fresh.length === 1 ? 'thing' : 'things'} into piles. ${usedAi ? 'Tap one and we’ll cross it together.' : 'Move any of them to the pile that fits.'}`,
+  );
+  maybeCare(concern);
+}
+
+/** Put sorted items in the piles, skipping any already there. Gives back the new tasks' ids. */
+function addItems(items: readonly SortItem[]): string[] {
   dropSample();
   const have = new Set(S.tasks.filter((t) => !t.done).map((t) => sameTitle(t.title)));
   const fresh: string[] = [];
@@ -248,24 +274,7 @@ async function sortDump(ev: Event): Promise<void> {
     S.tasks.push(t);
     fresh.push(t.id);
   }
-  persist();
-  box.value = '';
-  btn.disabled = false;
-  btn.textContent = 'Sort it into piles';
-  btn.classList.remove('busy');
-  sorting = false;
-  renderAll();
-  drawQuota();
-  void flyIn(fresh, from);
-  if (!fresh.length) {
-    say('All of that is already in your piles. Tap one and we’ll cross it together.');
-    maybeCare(concern);
-    return;
-  }
-  say(
-    `Sorted ${fresh.length} ${fresh.length === 1 ? 'thing' : 'things'} into piles. ${usedAi ? 'Tap one and we’ll cross it together.' : 'Move any of them to the pile that fits.'}`,
-  );
-  maybeCare(concern);
+  return fresh;
 }
 
 /** Titles that differ only in case, spacing or end punctuation are the same task. */
@@ -1957,7 +1966,11 @@ function timerSide(): void {
   const step = nextStepOf(t);
   const live = { endsAt: T.end, leftSec: T.left, totalSec: T.total, task: t?.title ?? 'Five minutes', step };
   if (T.run && alertsOn()) {
-    void notify.timerAt(T.end, step ? `Tick off “${step}” if it’s done. Keep going or stop: both count.` : 'Keep going or stop here. Both count.');
+    void notify.timerAt(
+      T.end,
+      step ? `Tick off “${step}” if it’s done. Keep going or stop: both count.` : 'Keep going or stop here. Both count.',
+      t && step && !S.sample ? { task: t.id, step } : null,
+    );
     void showLiveTimer({ ...live, state: 'running' });
   } else {
     void notify.cancelTimer();
@@ -2174,7 +2187,14 @@ function onNotify(a: NotifyAction): void {
 }
 
 function widgetTask(t: Task): WidgetTask {
-  return { id: t.id, title: t.title, next: t.steps.find((x) => !x.done)?.t ?? null, done: t.steps.filter((x) => x.done).length, total: t.steps.length };
+  return {
+    id: t.id,
+    title: t.title,
+    next: t.steps.find((x) => !x.done)?.t ?? null,
+    done: t.steps.filter((x) => x.done).length,
+    total: t.steps.length,
+    rest: stepsAfterNext(t),
+  };
 }
 
 function publishWidgetsNow(): void {
@@ -2200,11 +2220,70 @@ async function syncTrialReminder(): Promise<void> {
 }
 
 /** Links from widgets, the Lock Screen timer and notifications. */
+/** Read what was done outside the app (widgets, Siri, notification buttons, a share) and catch up. */
+async function readOutside(): Promise<void> {
+  const ops = readInbox(await takeInbox(), now());
+  if (!ops.length) return;
+  let ticked: Task | null = null;
+  let stones = 0;
+  let added = 0;
+  let draft = '';
+  let start = false;
+  for (const op of ops) {
+    if (op.op === 'tick') {
+      const t = S.sample ? null : tickFromOutside(S.tasks, op);
+      if (!t) continue;
+      t.touched = now();
+      ticked = t;
+      stones++;
+      countStone(M, op.at);
+      noteActivity(N, op.at, 'stone');
+    } else if (op.op === 'add') added += addItems(offlineSort(op.text)).length;
+    else if (op.op === 'draft') draft = draft ? `${draft}\n${op.text}` : op.text;
+    else if (op.op === 'start') start = true;
+    else {
+      if (op.nid) noteOpened(N, op.nid);
+      if (op.op === 'tonight') snoozed = op.task;
+    }
+  }
+  if (stones) {
+    snoozed = null;
+    void notify.cancelSnooze();
+  }
+  saveNudge();
+  saveMoments();
+  if (stones || added) {
+    persist();
+    renderAll();
+    if (stones) timerSide();
+  }
+  if (ticked) {
+    const t = ticked;
+    const next = nextStepOf(t);
+    const n = `${stones === 1 ? 'That stone is' : `Those ${stones} stones are`} in.`;
+    say(next ? `${n} Next: ${next}` : { txt: `${n} “${t.title}” is all crossed.`, act: ['Tick the task', () => finishTask(t)] }, { ttl: 10000 });
+  } else if (added)
+    say(
+      `${added === 1 ? 'Your thought is' : `Your ${added} thoughts are`} in the piles. Move ${added === 1 ? 'it' : 'any of them'} where ${added === 1 ? 'it fits' : 'they fit'}.`,
+    );
+  if (draft) {
+    openLink('add');
+    const box = $<HTMLTextAreaElement>('#dumpText');
+    box.value = box.value.trim() ? `${box.value.trim()}\n${draft}` : draft;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  if (start) openLink('start');
+}
+
 function openLink(kind: string, id = ''): void {
   while (closeSheets()) {
     /* close everything */
   }
   if (kind === 'task' && byId(id)) openFocus(id);
+  else if (kind === 'start') {
+    openLink('timer');
+    setTimeout(() => !T.run && $<HTMLButtonElement>('#tMain').click(), 500);
+  } else if (kind === 'pick') openPick();
   else if (kind === 'timer') $('#sun').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
   else if (kind === 'add') {
     $('#dumpP').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
@@ -2700,6 +2779,7 @@ function askDelete(): void {
         }
         if (T.iv) clearInterval(T.iv);
         await notify.clearAll();
+        await takeInbox();
         await hideLiveTimer();
         clearWidgets();
         await sleep(500);
@@ -3069,12 +3149,15 @@ export async function start(apiBase: string): Promise<void> {
   drawQuota();
   hideNativeSplash();
   splash();
-  requestAnimationFrame(() => setTimeout(resumePip, 900));
+  // Pip greets after the notes from outside are in, so she names the right stone.
+  void readOutside().finally(() => setTimeout(resumePip, 900));
+  onInbox(() => void readOutside());
   void loadRemoteConfig();
   onOpenUrl((u) => openLink(u.host, u.pathname.replace(/^\//, '')));
   notify.onAction(onNotify);
   let opened = now();
   onAppState((active) => {
+    if (active) void readOutside();
     // A new day may have started while the app was away: routines wake, due labels move on.
     if (active && shownDay !== dayString(now())) renderAll();
     if (!active) {

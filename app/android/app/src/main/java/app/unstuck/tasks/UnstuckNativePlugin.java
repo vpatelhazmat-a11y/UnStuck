@@ -40,6 +40,7 @@ import com.google.android.play.core.review.ReviewManagerFactory;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Locale;
@@ -63,6 +64,34 @@ public class UnstuckNativePlugin extends Plugin {
     static final int TIMER_ID = 4242;
     /** A snapshot is a few hundred bytes; refuse anything absurd. */
     static final int MAX_JSON = 16 * 1024;
+
+    /** The running plugin, if the app's web view is loaded. */
+    private static WeakReference<UnstuckNativePlugin> live = new WeakReference<>(null);
+
+    @Override
+    public void load() {
+        live = new WeakReference<>(this);
+    }
+
+    /** Tell a running app that something landed in the inbox. */
+    static void inboxChanged() {
+        UnstuckNativePlugin p = live.get();
+        if (p != null) p.notifyListeners("inbox", new JSObject());
+    }
+
+    /** Notes from widgets, notification buttons and shares. Reading them empties the queue. */
+    @PluginMethod
+    public void takeInbox(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("ops", Inbox.take(getContext()));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void cancelSnooze(PluginCall call) {
+        QuietActionReceiver.cancelSnooze(getContext());
+        call.resolve();
+    }
 
     @PluginMethod
     public void setWidgetData(PluginCall call) {
@@ -202,7 +231,7 @@ public class UnstuckNativePlugin extends Plugin {
         NotificationManagerCompat.from(ctx).cancel(TIMER_ID);
     }
 
-    private static boolean canNotify(Context ctx) {
+    static boolean canNotify(Context ctx) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             return false;

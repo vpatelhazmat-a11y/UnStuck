@@ -22,7 +22,7 @@ The app was called Unstuck until December 2026. Code names keep the old word on 
 - Keep the app working offline and without AI. Every AI feature needs a fallback.
 - Accessibility is required: WCAG 2.2 AA contrast, keyboard use, screen-reader names, 44px touch targets, both light and dark themes.
 - User-facing text follows `docs/PIP.md`: short, warm, no guilt, no hype, no emoji.
-- The widget snapshot format is `WidgetData` in `app/src/native.ts`; `app/ios/App/UnstuckWidgets/WidgetData.swift` and the Android `WidgetStore.java` must change with it. `UnstuckWidgets/GenericAttributes.swift` is a copy from capacitor-live-activity and must match the installed version.
+- The widget snapshot format is `WidgetData` in `app/src/native.ts`; `app/ios/App/UnstuckWidgets/WidgetData.swift` and the Android `WidgetStore.java` must change with it. Things done outside the app (widget ticks, Siri, notification buttons) go through the inbox: `app/src/inbox.ts`, `Inbox.swift` and `Inbox.java` share one note format. `patches/` holds a small change to the notifications plugin that `npm install` applies; re-make it with `npx patch-package` when that plugin is updated. `UnstuckWidgets/GenericAttributes.swift` is a copy from capacitor-live-activity and must match the installed version.
 - The sync safety net (`Syncer.rescue` in `app/src/sync.ts`) restores tasks if more than half of the open tasks and at least 10 vanish at once. Don't remove it.
 
 ## Where things are

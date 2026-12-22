@@ -23,6 +23,8 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "UnstuckNative"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "setWidgetData", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "takeInbox", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cancelSnooze", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showTimer", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "hideTimer", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "signInWithApple", returnType: CAPPluginReturnPromise),
@@ -56,6 +58,28 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
     }
+
+    // MARK: Things done outside the app
+
+    private var inboxWatch: NSObjectProtocol?
+
+    override public func load() {
+        inboxWatch = NotificationCenter.default.addObserver(forName: Inbox.changed, object: nil, queue: .main) { [weak self] _ in
+            self?.notifyListeners("inbox", data: [:])
+        }
+    }
+
+    deinit {
+        if let inboxWatch { NotificationCenter.default.removeObserver(inboxWatch) }
+    }
+
+    /// Notes from widgets, Siri and notification buttons. Reading them empties the queue.
+    @objc func takeInbox(_ call: CAPPluginCall) {
+        call.resolve(["ops": Inbox.take()])
+    }
+
+    /// Only Android keeps its own snooze; here it's an ordinary pending notification.
+    @objc func cancelSnooze(_ call: CAPPluginCall) { call.resolve() }
 
     // MARK: Notifications
 

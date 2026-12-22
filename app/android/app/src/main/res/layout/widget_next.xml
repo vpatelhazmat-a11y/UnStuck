@@ -71,5 +71,16 @@
             android:textSize="14sp"
             android:textStyle="bold"
             android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/w_tick"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="4dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/widget_tick"
+            android:scaleType="center"
+            android:src="@drawable/widget_tick"
+            android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>

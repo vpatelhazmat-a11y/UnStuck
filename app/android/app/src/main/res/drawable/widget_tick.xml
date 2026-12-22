@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A tick in a lemon circle: the button that crosses a stone from the widget. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="34dp"
+    android:height="34dp"
+    android:viewportWidth="34"
+    android:viewportHeight="34">
+    <path android:fillColor="#FFF4CB45" android:pathData="M17,0a17,17 0,1 0,0.01 0z" />
+    <path
+        android:pathData="M10.5,17.5l4.5,4.5l8.5,-9.5"
+        android:strokeColor="#FF14110F"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.4" />
+</vector>
