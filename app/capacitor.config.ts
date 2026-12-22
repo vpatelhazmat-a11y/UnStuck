@@ -3,7 +3,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 const config: CapacitorConfig = {
   // Change before your first store upload; it can never change afterwards.
   appId: 'app.unstuck.tasks',
-  appName: 'Unstuck',
+  appName: 'Lilypip',
   webDir: 'dist',
   backgroundColor: '#f3efe7',
   ios: { contentInset: 'never' },

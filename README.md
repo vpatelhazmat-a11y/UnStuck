@@ -1,4 +1,4 @@
-# Unstuck
+# Lilypip
 
 The task breaker for brains that freeze on big tasks. Dump everything on your mind, let Pip sort it into **Now / Soon / Someday**, crack the scariest task into stepping stones, and give it five minutes.
 

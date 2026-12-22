@@ -8,24 +8,24 @@
 <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta name="format-detection" content="telephone=no">
-<meta name="description" content="Unstuck: dump everything on your mind, sort it into piles, and cross the scariest task one small stone at a time.">
-<title>Unstuck</title>
+<meta name="description" content="Lilypip: dump everything on your mind, sort it into piles, and cross the scariest task one small stone at a time.">
+<title>Lilypip</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="pipS" viewBox="-30 -50 60 54" overflow="visible"><ellipse cx="-10" cy="-3" rx="8" ry="4.2" fill="#1e9e57"/><ellipse cx="10" cy="-3" rx="8" ry="4.2" fill="#1e9e57"/><path d="M-23 -17C-23 -35 23 -35 23 -17C23 -6 13 -2 0 -2C-13 -2 -23 -6 -23 -17Z" fill="#2fc46a"/><ellipse cx="0" cy="-10" rx="13" ry="6.5" fill="#a9f0bd"/><circle cx="-10.5" cy="-33" r="9.5" fill="#2fc46a"/><circle cx="10.5" cy="-33" r="9.5" fill="#2fc46a"/><circle cx="-10.5" cy="-33" r="6.3" fill="#fff"/><circle cx="10.5" cy="-33" r="6.3" fill="#fff"/><circle cx="-9.4" cy="-32.4" r="3.4" fill="#14110f"/><circle cx="11.6" cy="-32.4" r="3.4" fill="#14110f"/><circle cx="-8.3" cy="-34" r="1.1" fill="#fff"/><circle cx="12.7" cy="-34" r="1.1" fill="#fff"/><circle cx="-15" cy="-19" r="3.2" fill="#ff8a7a" opacity=".85"/><circle cx="15" cy="-19" r="3.2" fill="#ff8a7a" opacity=".85"/><path d="M-8 -22Q0 -13 8 -22" fill="#14110f"/></symbol></defs></svg>
-<div id="splash" hidden aria-hidden="true"><div class="sp"><svg viewBox="0 0 260 110"><ellipse class="st1" cx="20" cy="88" rx="24" ry="10" fill="#ffd84d"/><ellipse class="st1" cx="130" cy="88" rx="24" ry="10" fill="#fff" style="animation-delay:.1s"/><ellipse class="st1" cx="240" cy="88" rx="24" ry="10" fill="#fff" style="animation-delay:.2s"/><g class="spip"><use href="#pipS" x="-30" y="-50" width="60" height="54"/></g></svg><b>unstuck</b></div></div>
+<div id="splash" hidden aria-hidden="true"><div class="sp"><svg viewBox="0 0 260 110"><ellipse class="st1" cx="20" cy="88" rx="24" ry="10" fill="#ffd84d"/><ellipse class="st1" cx="130" cy="88" rx="24" ry="10" fill="#fff" style="animation-delay:.1s"/><ellipse class="st1" cx="240" cy="88" rx="24" ry="10" fill="#fff" style="animation-delay:.2s"/><g class="spip"><use href="#pipS" x="-30" y="-50" width="60" height="54"/></g></svg><b>lilypip</b></div></div>
 <div id="cele" hidden role="status" aria-live="polite"><div><svg viewBox="-60 -110 120 120"><g class="cpip"><use href="#pipS" x="-60" y="-100" width="120" height="108"/></g></svg><h2>Crossed!</h2><p id="celeT"></p><small>Tap anywhere to keep going</small></div></div>
 
 <header class="top">
- <span class="logo"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="12" cy="13" r="7" fill="#2fc46a"/><circle cx="28" cy="13" r="7" fill="#2fc46a"/><path d="M3 24c0-9 7-12 17-12s17 3 17 12c0 7-7 11-17 11S3 31 3 24z" fill="#2fc46a"/><circle cx="12" cy="13" r="4.6" fill="#fff"/><circle cx="28" cy="13" r="4.6" fill="#fff"/><circle cx="13" cy="13.5" r="2.5" fill="#14110f"/><circle cx="29" cy="13.5" r="2.5" fill="#14110f"/><path d="M14 25q6 4.5 12 0" fill="none" stroke="#14110f" stroke-width="2.4" stroke-linecap="round"/></svg><span class="word">unstuck</span></span>
+ <span class="logo"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="12" cy="13" r="7" fill="#2fc46a"/><circle cx="28" cy="13" r="7" fill="#2fc46a"/><path d="M3 24c0-9 7-12 17-12s17 3 17 12c0 7-7 11-17 11S3 31 3 24z" fill="#2fc46a"/><circle cx="12" cy="13" r="4.6" fill="#fff"/><circle cx="28" cy="13" r="4.6" fill="#fff"/><circle cx="13" cy="13.5" r="2.5" fill="#14110f"/><circle cx="29" cy="13.5" r="2.5" fill="#14110f"/><path d="M14 25q6 4.5 12 0" fill="none" stroke="#14110f" stroke-width="2.4" stroke-linecap="round"/></svg><span class="word">lilypip</span></span>
  <span id="saveSt" role="status"></span>
  <button class="ico" id="soundBtn" aria-pressed="true" aria-label="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path id="soundWave" d="M15.5 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>
  <button class="ico" id="themeBtn" aria-pressed="false" aria-label="Dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path id="themeMoon" d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/><g id="themeSun" style="display:none"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg></button>
  <button class="btn soft" id="toDump" aria-label="Brain dump" title="Brain dump"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Brain dump</span></button>
  <button class="ico" id="setBtn" aria-label="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
  <button class="btn soft" id="winsBtn" aria-label="Tiny wins jar" title="Tiny wins"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8M9 3v2.5C6.6 6.4 5.5 8.3 5.5 10.5V19a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-8.5c0-2.2-1.1-4.1-3.5-5V3"/><circle cx="10" cy="16.5" r="1.3" fill="currentColor"/><circle cx="14" cy="17" r="1.3" fill="currentColor"/><circle cx="12" cy="13.5" r="1.3" fill="currentColor"/></svg><span class="lbl">Tiny wins</span></button>
- <button class="btn soft" id="proBtn" aria-label="Go Pro: get Unstuck Pro"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg><span class="lbl" id="proLbl">Go Pro</span></button>
+ <button class="btn soft" id="proBtn" aria-label="Go Pro: get Lilypip Pro"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg><span class="lbl" id="proLbl">Go Pro</span></button>
  <button class="btn tom" id="pickBtn" aria-haspopup="true" aria-expanded="false">Pick for me</button>
  <div id="pickPop" class="pop" hidden>
   <p>How much energy have you got?</p>
@@ -107,7 +107,7 @@
  <div class="board" id="board"></div>
  <div class="rest" id="restSec" hidden><h3 id="restH">Resting routines</h3><ul id="restList" aria-labelledby="restH"></ul></div>
 </section>
-<p class="foot">Your piles are saved on this device. When Pip’s AI is offline, sorting and starter steps still work on your phone. Unstuck is a helper for getting started, not a treatment, and Pip is a frog, not a therapist.</p>
+<p class="foot">Your piles are saved on this device. When Pip’s AI is offline, sorting and starter steps still work on your phone. Lilypip is a helper for getting started, not a treatment, and Pip is a frog, not a therapist.</p>
 </main>
 
 <nav id="tabs" aria-label="Sections">
@@ -128,7 +128,7 @@
 </div>
 <div class="ovl" id="proOv" hidden role="dialog" aria-modal="true" aria-labelledby="proH">
  <div class="sheet pro">
-  <h2 id="proH">Unstuck Pro</h2>
+  <h2 id="proH">Lilypip Pro</h2>
   <p class="sub" id="proWhy">More help from Pip on the hard days.</p>
   <ul class="prolist">
    <li><b>60 AI helps a day</b> instead of 5</li>
@@ -171,7 +171,7 @@
   </section>
   <section class="setsec" id="ntSec" aria-labelledby="ntH">
    <h3 id="ntH">Timer alerts</h3>
-   <label class="swrow"><span><b>Tell me when five minutes are up</b><small>Even if Unstuck is closed. Shows the countdown on your Lock Screen too.</small></span><input type="checkbox" role="switch" id="ntTimer"></label>
+   <label class="swrow"><span><b>Tell me when five minutes are up</b><small>Even if Lilypip is closed. Shows the countdown on your Lock Screen too.</small></span><input type="checkbox" role="switch" id="ntTimer"></label>
    <p class="fine" id="ntNote" hidden></p>
    <button class="linkbtn" id="ntExact" hidden>Ring right on time</button>
   </section>

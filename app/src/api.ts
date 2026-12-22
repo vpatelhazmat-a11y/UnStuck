@@ -28,7 +28,7 @@ import { secrets } from './secrets';
 import * as store from './storage';
 
 /**
- * The only door to the Unstuck backend. Every failure becomes an ApiError
+ * The only door to the Lilypip backend. Every failure becomes an ApiError
  * with a plain `kind`, so the UI can always fall back to on-device features
  * instead of showing an error page.
  */

@@ -6,9 +6,9 @@ Keep claims modest: no "treats", "cures" or "clinically proven", and no promises
 
 ## Shared copy
 
-**Name** [30]: `Unstuck: Task Breaker`
+**Name** [30]: `Lilypip: ADHD Task Breaker`
 
-**Subtitle (App Store)** [30]: `Cross big tasks stone by stone`
+**Subtitle (App Store)** [30]: `Tiny steps for stuck days`
 
 **Short description (Google Play)** [80]: `Dump your brain, break big tasks into tiny steps, and just start for 5 minutes.`
 
@@ -17,9 +17,9 @@ Keep claims modest: no "treats", "cures" or "clinically proven", and no promises
 **Description** [4000]:
 
 ```
-Some tasks are so big your brain just… freezes. Unstuck is for that moment.
+Some tasks are so big your brain just… freezes. Lilypip is for that moment.
 
-Pour everything on your mind into the notepad. Unstuck sorts it into three piles, Now, Soon and Someday, so the list stops shouting at you. Then pick the scariest one and tap Break it down. It turns into a river of small stepping stones, and Pip, a little green frog, hops across with you one stone at a time.
+Pour everything on your mind into the notepad. Lilypip sorts it into three piles, Now, Soon and Someday, so the list stops shouting at you. Then pick the scariest one and tap Break it down. It turns into a river of small stepping stones, and Pip, a little green frog, hops across with you one stone at a time.
 
 START WITH FIVE MINUTES
 The sun timer gives you five minutes on the very next stone. When it ends, keep going or stop. Both count.
@@ -47,17 +47,17 @@ No sign-up, no ads, no tracking. Your tasks stay on your phone. When you ask for
 WORKS OFFLINE
 Sorting and starter steps for common tasks work with no internet and no AI.
 
-UNSTUCK PRO
+LILYPIP PRO
 Free includes the full app and 5 AI helps a day. Pro adds 60 AI helps a day, every step size and "It's for" mode, Smaller, and encrypted backup and sync across your phones. Choose monthly, yearly with a 7-day free trial, or a one-time lifetime purchase. Subscriptions renew automatically unless cancelled at least 24 hours before the period ends; manage them in your store account settings.
 
-Unstuck is a planning tool, not medical advice or treatment.
+Lilypip is a planning tool, not medical advice or treatment.
 
 Terms: <your server URL>/terms
 Privacy: <your server URL>/privacy
 ```
 
-**Keywords (App Store)** [100, comma-separated, no spaces needed]:
-`adhd,to do,todo,task,planner,procrastination,focus,timer,steps,break down,routine,brain dump`
+**Keywords (App Store)** [100, comma-separated, no spaces needed; nothing repeated from the name or subtitle, because Apple already searches those]:
+`planner,todo,list,focus,timer,procrastination,paralysis,routine,brain,dump,executive,function,chores`
 
 **Category**: Productivity (primary), Health & Fitness is _not_ recommended (it invites medical review). Google Play: Productivity.
 
@@ -130,5 +130,5 @@ Both stores, entitlement `pro` in RevenueCat (see `docs/SETUP.md` step 7):
 **Review notes for Apple** (App Review Information → Notes):
 
 ```
-Unstuck works without an account. Sign-in (Sign in with Apple, in Settings → Account) is optional; it saves the backup's recovery code to iCloud Keychain. Delete my account is in the same place. AI features need a network connection and are limited to 5 a day on the free tier; the review device gets the same limits. To see Pro, use the sandbox purchase on the paywall (tap any Pro tag). Live Activities: start the five-minute timer, then lock the device.
+Lilypip works without an account. Sign-in (Sign in with Apple, in Settings → Account) is optional; it saves the backup's recovery code to iCloud Keychain. Delete my account is in the same place. AI features need a network connection and are limited to 5 a day on the free tier; the review device gets the same limits. To see Pro, use the sandbox purchase on the paywall (tap any Pro tag). Live Activities: start the five-minute timer, then lock the device.
 ```

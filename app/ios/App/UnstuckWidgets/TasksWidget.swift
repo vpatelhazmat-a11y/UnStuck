@@ -85,7 +85,7 @@ private struct StonesBar: View {
 private struct EmptyNow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("unstuck")
+            Text("lilypip")
                 .font(.headline.weight(.heavy))
             Spacer(minLength: 0)
             Text("Nothing in Now.")
@@ -160,7 +160,7 @@ struct NextStepView: View {
                     Text("\(task.done) of \(task.total) stones").font(.caption2)
                 }
             } else {
-                Text("Unstuck").font(.caption2.weight(.bold))
+                Text("Lilypip").font(.caption2.weight(.bold))
                 Text("Nothing in Now").font(.headline)
             }
         }
@@ -194,7 +194,7 @@ struct NextStepView: View {
         }
         .widgetBackground(.clear)
         .widgetURL(entry.data?.timer != nil ? Brand.url("timer") : Brand.taskURL(task?.id))
-        .accessibilityLabel(task.map { "\($0.title): \($0.done) of \($0.total) stones" } ?? "Open Unstuck")
+        .accessibilityLabel(task.map { "\($0.title): \($0.done) of \($0.total) stones" } ?? "Open Lilypip")
     }
 
     private var inline: some View {

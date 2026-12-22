@@ -1,5 +1,5 @@
 {
-  // Unstuck API. Top level = production. `--env staging` = a separate copy for TestFlight / Play beta.
+  // Lilypip API. Top level = production. `--env staging` = a separate copy for TestFlight / Play beta.
   // Secrets are never written here: set them with `wrangler secret put NAME` (see docs/SETUP.md).
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "unstuck-api",

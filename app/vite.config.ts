@@ -5,7 +5,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 
 /**
  * A strict Content-Security-Policy for the shipped app: only our own scripts,
- * no remote code, and network access only to the Unstuck API.
+ * no remote code, and network access only to the Lilypip API.
  * Inline styles are allowed because the UI sets style attributes on SVG.
  */
 function csp(apiUrl: string, dev: boolean): Plugin {

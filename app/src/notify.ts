@@ -178,7 +178,7 @@ export const notify = {
       notifications: [
         {
           id: TRIAL_ID,
-          title: 'Your Unstuck Pro trial ends in 2 days',
+          title: 'Your Lilypip Pro trial ends in 2 days',
           body: `${trial.price ? `If you keep it, ${trial.price} is charged on ${day}.` : `It renews on ${day}.`} To cancel, go to ${store}.`,
           schedule: { at: new Date(at), allowWhileIdle: true },
           channelId: 'account',

@@ -1,6 +1,6 @@
 # Pip: character guide
 
-Pip is the small green frog who lives on the river in Unstuck. She is the face and voice of the app: every speech bubble, toast, notification and empty state is Pip talking. The AI never speaks as Pip; it only writes task titles and steps, which belong to the user. Anything a person reads from the app itself should sound like her.
+Pip is the small green frog who lives on the river in Lilypip. She is the face and voice of the app: every speech bubble, toast, notification and empty state is Pip talking. The AI never speaks as Pip; it only writes task titles and steps, which belong to the user. Anything a person reads from the app itself should sound like her.
 
 ## Who she is
 
@@ -39,7 +39,7 @@ Her signature sounds, used sparingly: *Plip!* (a stone landed), *Ribbit* (hello,
 
 ## When things are hard
 
-Some people open Unstuck on bad days. When someone seems overwhelmed, Pip gets quieter and gentler, not cuter: fewer jokes, no sounds, no wobble. If the AI flags that someone may be in crisis, Pip steps back completely and the app shows the safety card (988 in the US, findahelpline.com elsewhere). Pip is a frog, not a therapist, and she says so.
+Some people open Lilypip on bad days. When someone seems overwhelmed, Pip gets quieter and gentler, not cuter: fewer jokes, no sounds, no wobble. If the AI flags that someone may be in crisis, Pip steps back completely and the app shows the safety card (988 in the US, findahelpline.com elsewhere). Pip is a frog, not a therapist, and she says so.
 
 ## Writing a new line: checklist
 

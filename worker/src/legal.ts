@@ -17,7 +17,7 @@ export const LEGAL_UPDATED = '21 December 2026';
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 function who(env: Env): { name: string; contact: string } {
-  const name = esc((env.LEGAL_NAME ?? '').trim() || 'the developer of Unstuck');
+  const name = esc((env.LEGAL_NAME ?? '').trim() || 'the developer of Lilypip');
   const email = (env.CONTACT_EMAIL ?? '').trim();
   const contact = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(email)
     ? `<a href="mailto:${esc(email)}">${esc(email)}</a>`
@@ -48,7 +48,7 @@ function page(title: string, body: string, other: { href: string; label: string 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>${title} · Unstuck</title>
+<title>${title} · Lilypip</title>
 <style>${STYLE}</style>
 </head>
 <body>
@@ -66,15 +66,15 @@ export function privacyHtml(env: Env): string {
     'Privacy policy',
     `<h1>Privacy policy</h1>
 <p class="upd">Last updated ${LEGAL_UPDATED}</p>
-<p class="lede">Unstuck is built to know as little about you as it can. Your tasks live on your phone. You don’t need an account. There are no ads, no tracking and no analytics.</p>
-<p>This policy explains what Unstuck, the app made by ${name} (“we”), does with information. Questions: ${contact}.</p>
+<p class="lede">Lilypip is built to know as little about you as it can. Your tasks live on your phone. You don’t need an account. There are no ads, no tracking and no analytics.</p>
+<p>This policy explains what Lilypip, the app made by ${name} (“we”), does with information. Questions: ${contact}.</p>
 
 <h2>What stays on your phone</h2>
 <p>Your tasks, steps, piles, tiny wins and settings are stored on your device. We never see them unless you ask the AI for help or turn on backup, as described below. Deleting the app deletes them.</p>
 
 <h2>When you use AI help</h2>
 <p>When you tap Sort, Break it down or Smaller, the text of those tasks is sent over an encrypted connection to our server, which passes it to an AI model and sends the answer back to your phone. We do not store that text, and our server logs never contain it.</p>
-<p>The AI model is provided by Anthropic. If Anthropic is unavailable, the same request may go to Anthropic’s models on Amazon Web Services (Amazon Bedrock). Both process it only to produce the answer, under terms that don’t let them use it to train their models. They may keep it briefly for safety and abuse checks under their own policies. Don’t put anything in a task that you wouldn’t want processed this way. You can use Unstuck fully without AI.</p>
+<p>The AI model is provided by Anthropic. If Anthropic is unavailable, the same request may go to Anthropic’s models on Amazon Web Services (Amazon Bedrock). Both process it only to produce the answer, under terms that don’t let them use it to train their models. They may keep it briefly for safety and abuse checks under their own policies. Don’t put anything in a task that you wouldn’t want processed this way. You can use Lilypip fully without AI.</p>
 
 <h2>What our server keeps</h2>
 <ul>
@@ -88,7 +88,7 @@ export function privacyHtml(env: Env): string {
 <h2>Signing in (optional)</h2>
 <p>You can sign in with Apple on iPhone or with Google on Android. You never have to. When you do, Apple or Google tells our server a user ID for you. We keep only a one-way hash of it, joined to a random account ID and the devices you signed in on. We don’t ask for or keep your name or email.</p>
 <p>If backup is on, the app saves your recovery code in your iCloud Keychain or your Google account, so a new phone signed in the same way can open your backup. That code goes to Apple or Google, not to us, and we still can’t read your backup.</p>
-<p>To sign out or delete your account, open Settings in the app. Deleting your account removes it, its sign-ins and the saved recovery code, and signs out every phone. On iPhone we also ask Apple to end Unstuck’s access to your Apple ID.</p>
+<p>To sign out or delete your account, open Settings in the app. Deleting your account removes it, its sign-ins and the saved recovery code, and signs out every phone. On iPhone we also ask Apple to end Lilypip’s access to your Apple ID.</p>
 
 <h2>Backup and sync (Pro)</h2>
 <p>If you turn on backup, your tasks are encrypted on your phone with a key made from a recovery code that only you have, then stored on our server. We can’t read them, and we can’t recover them if you lose the code. A backup that no device has used for 400 days deletes itself.</p>
@@ -115,10 +115,10 @@ export function privacyHtml(env: Env): string {
 <p>Depending on where you live, you may have the right to access, correct, delete or move your data, and to object to how it’s used. Because we hold so little, the Delete my data button covers most of this. For anything else, contact us at ${contact}. If you are in the EU or UK, you can also complain to your data protection authority.</p>
 
 <h2>If something worrying comes up</h2>
-<p>If a task suggests you might be in crisis, Unstuck shows a card with crisis line links. That happens on your phone; nothing about it is stored or logged. Unstuck is not a medical or mental health service.</p>
+<p>If a task suggests you might be in crisis, Lilypip shows a card with crisis line links. That happens on your phone; nothing about it is stored or logged. Lilypip is not a medical or mental health service.</p>
 
 <h2>Children</h2>
-<p>Unstuck is not directed at children under 13, and we don’t knowingly collect information from them.</p>
+<p>Lilypip is not directed at children under 13, and we don’t knowingly collect information from them.</p>
 
 <h2>Changes</h2>
 <p>If this policy changes, we’ll update the date at the top. If a change affects what we collect, we’ll say so in the app before it takes effect.</p>`,
@@ -132,11 +132,11 @@ export function termsHtml(env: Env): string {
     'Terms of use',
     `<h1>Terms of use</h1>
 <p class="upd">Last updated ${LEGAL_UPDATED}</p>
-<p class="lede">The short version: Unstuck is a tool to help you start. Use it kindly, know that the AI can be wrong, and manage your subscription in your app store.</p>
-<p>These terms are an agreement between you and ${name} (“we”) about the Unstuck app. By using the app you accept them. Questions: ${contact}.</p>
+<p class="lede">The short version: Lilypip is a tool to help you start. Use it kindly, know that the AI can be wrong, and manage your subscription in your app store.</p>
+<p>These terms are an agreement between you and ${name} (“we”) about the Lilypip app. By using the app you accept them. Questions: ${contact}.</p>
 
-<h2>What Unstuck is, and isn’t</h2>
-<p>Unstuck helps you sort tasks, break them into steps and start with a short timer. It is not medical, psychological or professional advice, and it doesn’t diagnose or treat any condition, including ADHD. If you are in crisis, contact local emergency services or a crisis line.</p>
+<h2>What Lilypip is, and isn’t</h2>
+<p>Lilypip helps you sort tasks, break them into steps and start with a short timer. It is not medical, psychological or professional advice, and it doesn’t diagnose or treat any condition, including ADHD. If you are in crisis, contact local emergency services or a crisis line.</p>
 
 <h2>AI suggestions</h2>
 <p>Sorting and step suggestions come from an AI model and can be incomplete, wrong or unsuitable. Use your own judgement, especially for anything involving money, health, safety or legal matters. Free users get a limited number of AI helps a day, and Pro users a higher limit. We may pause AI features for maintenance or to prevent abuse; the rest of the app keeps working.</p>
@@ -161,7 +161,7 @@ export function termsHtml(env: Env): string {
 <p>We may change, add or remove features, and we can’t promise the app or its server will always be available or free of errors. If we change these terms in a way that matters, we’ll update the date at the top and tell you in the app.</p>
 
 <h2>Liability</h2>
-<p>The app is provided “as is”. To the extent the law allows, we aren’t liable for indirect or consequential losses, or for decisions you make based on its suggestions, and our total liability is limited to what you paid for Unstuck in the 12 months before the claim. Nothing in these terms limits rights you have under consumer law that can’t be waived.</p>
+<p>The app is provided “as is”. To the extent the law allows, we aren’t liable for indirect or consequential losses, or for decisions you make based on its suggestions, and our total liability is limited to what you paid for Lilypip in the 12 months before the claim. Nothing in these terms limits rights you have under consumer law that can’t be waived.</p>
 
 <h2>App stores</h2>
 <p>These terms are between you and us, not Apple or Google. Apple and its subsidiaries are third-party beneficiaries of these terms for users of the iOS app and may enforce them. Apple’s and Google’s own terms also apply to your use of their stores.</p>`,

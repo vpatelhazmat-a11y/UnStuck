@@ -6,7 +6,7 @@ import type { AccountResponse, SignInProvider } from '@unstuck/shared';
  * Sign-in is never required. When someone signs in with Apple or Google and
  * backup is on, the recovery code is saved to their iCloud Keychain or Google
  * account. On a new phone, signing in finds that code and restores the
- * backup, with no code to type. The code never goes to Unstuck's server.
+ * backup, with no code to type. The code never goes to Lilypip's server.
  *
  * Everything this needs comes in through `AccountDeps`, so tests can drive it
  * with fakes.

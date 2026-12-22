@@ -106,7 +106,7 @@ Without the key, sign-in still works and accounts are still deleted; only the re
 
 **Android (Sign in with Google)**
 
-1. Google Cloud console, same project as Play Integrity → APIs & Services → **OAuth consent screen**: External, app name Unstuck, your support email, scopes `openid` only. Publish it.
+1. Google Cloud console, same project as Play Integrity → APIs & Services → **OAuth consent screen**: External, app name Lilypip, your support email, scopes `openid` only. Publish it.
 2. Credentials → Create credentials → OAuth client ID → **Android**: package `app.unstuck.tasks` and the SHA-1 of your signing key (Play Console → App integrity → App signing; add the upload key's SHA-1 as a second Android client for test builds).
 3. Credentials → Create credentials → OAuth client ID → **Web application** (no URLs needed). Copy its client id. This is the one the app asks Google to make tokens for.
 4. Put that web client id in `app/.env.local` as `VITE_GOOGLE_WEB_CLIENT_ID=….apps.googleusercontent.com`, and in `GOOGLE_CLIENT_IDS` in `worker/wrangler.jsonc` (top level and `env.staging`). It isn't a secret.

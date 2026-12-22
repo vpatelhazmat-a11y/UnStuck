@@ -9,7 +9,7 @@ import {
 } from '@revenuecat/purchases-capacitor';
 
 /**
- * Unstuck Pro purchases. One small interface over RevenueCat so the paywall
+ * Lilypip Pro purchases. One small interface over RevenueCat so the paywall
  * never talks to a store directly, plus a fake store for development and tests.
  *
  * Products (set up in RevenueCat, see docs/SETUP.md): an offering whose packages
@@ -194,7 +194,7 @@ const noStore: Store = {
     { id: 'lifetime', kind: 'lifetime', price: '$79.99', perMonth: null, trialDays: null },
   ],
   buy: async () => {
-    throw new StoreError('Unstuck Pro is available in the iPhone and Android apps.');
+    throw new StoreError('Lilypip Pro is available in the iPhone and Android apps.');
   },
   restore: async () => false,
   isPro: async () => false,

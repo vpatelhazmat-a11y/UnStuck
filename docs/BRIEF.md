@@ -1,4 +1,4 @@
-# Unstuck: the full brief
+# Lilypip: the full brief
 
 Everything you need to understand the app before changing it. Keep this file true: if you change something it describes, change it here in the same pull request.
 
@@ -6,13 +6,13 @@ _Last updated: 2026-12-21._
 
 ## 1. The product in one paragraph
 
-Unstuck is an iPhone and Android app for people whose brain freezes when a task feels big: many have ADHD or executive-function struggles, are tired, or are already behind. You dump everything on your mind into a notepad; Unstuck sorts it into three piles (Now, Soon, Someday), breaks any task into tiny "stepping stones", and walks you across one stone at a time with a five-minute "sun" timer. Pip, a small green frog, is the guide. Tagline: **the ADHD task-breaker that remembers.** It works offline, needs no account (signing in is optional), and never shames.
+Lilypip is an iPhone and Android app for people whose brain freezes when a task feels big: many have ADHD or executive-function struggles, are tired, or are already behind. You dump everything on your mind into a notepad; Lilypip sorts it into three piles (Now, Soon, Someday), breaks any task into tiny "stepping stones", and walks you across one stone at a time with a five-minute "sun" timer. Pip, a small green frog, is the guide. Tagline: **the ADHD task-breaker that remembers.** It works offline, needs no account (signing in is optional), and never shames.
 
 ## 2. Who it is for, and what we learned
 
 - Adults with ADHD or similar, students, people burnt out or behind on admin.
-- They already use free tools like Goblin Tools (loved for "magic to-do" breakdowns and no account) but then copy steps into Todoist or TickTick, because Goblin Tools forgets. Unstuck keeps the plan.
-- Paid planners (Tiimo, Saner) prove people pay monthly for help, but feel heavy. Unstuck stays light.
+- They already use free tools like Goblin Tools (loved for "magic to-do" breakdowns and no account) but then copy steps into Todoist or TickTick, because Goblin Tools forgets. Lilypip keeps the plan.
+- Paid planners (Tiimo, Saner) prove people pay monthly for help, but feel heavy. Lilypip stays light.
 - The AI-to-do field is crowded; polish, warmth and tone decide who wins. Hence Pip and the storybook river look.
 
 ## 3. Features

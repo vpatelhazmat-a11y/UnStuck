@@ -1949,7 +1949,7 @@ function drawAccount(): void {
       p === 'google'
         ? `<button class="btn sso google" id="acIn">${GOOGLE_LOGO}<span>Sign in with Google</span></button>`
         : `<button class="btn sso apple" id="acIn">${APPLE_LOGO}<span>Sign in with Apple</span></button>`;
-    box.innerHTML = `<p class="sub">Sign in so a new phone can open your backup without typing the recovery code. Unstuck works the same without it.</p>
+    box.innerHTML = `<p class="sub">Sign in so a new phone can open your backup without typing the recovery code. Lilypip works the same without it.</p>
 <div class="sheetbtns">${btn}</div>
 <p class="fine">We don’t keep your name or email. Your recovery code is saved in ${keychainName(p ?? undefined)}, never on our server.</p>
 <p class="pmsg" id="acMsg" role="status"></p>`;
@@ -1968,7 +1968,7 @@ function drawAccount(): void {
 function accountErrorText(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.code === 'signin_unavailable') return 'Sign-in isn’t available just now. Please try again later.';
-    if (e.kind === 'offline' || e.kind === 'unavailable') return 'Couldn’t reach Unstuck’s server. Check your connection and try again.';
+    if (e.kind === 'offline' || e.kind === 'unavailable') return 'Couldn’t reach Lilypip’s server. Check your connection and try again.';
     if (e.code === 'unauthorized' || e.code === 'bad_request') return 'That sign-in didn’t go through. Please try again.';
   }
   return 'Something went wrong. Please try again.';
@@ -2009,7 +2009,7 @@ function askDeleteAccount(): void {
   const apple = st.provider === 'apple';
   ask(
     'Delete your account?',
-    `<p class="sub">This deletes your Unstuck account and signs out every phone. The recovery code saved in ${keychainName(st.provider)} is removed too.</p>
+    `<p class="sub">This deletes your Lilypip account and signs out every phone. The recovery code saved in ${keychainName(st.provider)} is removed too.</p>
 <p class="fine">Your tasks and your backup stay. To delete those, use “Delete my data”.${apple ? ' Apple will ask you to confirm.' : ''}</p>`,
     [
       {
@@ -2105,7 +2105,7 @@ function bkMsg(text: string, isError = false): void {
 function drawBackup(): void {
   const box = $('#bkBody');
   if (bkView === 'code') {
-    box.innerHTML = `<p class="sub">This is your <b>recovery code</b>. It’s the only way to open your backup on another phone, and no one at Unstuck can see it or reset it.</p>
+    box.innerHTML = `<p class="sub">This is your <b>recovery code</b>. It’s the only way to open your backup on another phone, and no one at Lilypip can see it or reset it.</p>
 <p class="code" id="bkCode">${bkCode
       .split('-')
       .map((g, i, a) => `<span>${esc(g)}${i < a.length - 1 ? '-' : ''}</span>`)
@@ -2149,9 +2149,9 @@ function syncErrorText(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.code === 'not_found') return 'No backup matches this code. Check it and try again.';
     if (e.code === 'forbidden') return 'This code doesn’t open that backup.';
-    if (e.code === 'pro_required') return 'Turning on backup needs Unstuck Pro.';
+    if (e.code === 'pro_required') return 'Turning on backup needs Lilypip Pro.';
     if (e.code === 'sync_disabled') return 'Backup is paused for a little while. Please try again later.';
-    if (e.kind === 'offline' || e.kind === 'unavailable') return 'Couldn’t reach Unstuck’s server. Check your connection and try again.';
+    if (e.kind === 'offline' || e.kind === 'unavailable') return 'Couldn’t reach Lilypip’s server. Check your connection and try again.';
   }
   return 'Something went wrong. Please try again.';
 }
@@ -2178,7 +2178,7 @@ async function backupClick(id: string, btn: HTMLButtonElement): Promise<void> {
     case 'bkOn':
     case 'bkNew':
       if (!isPro()) {
-        void openPaywall('Backup and sync are part of Unstuck Pro.');
+        void openPaywall('Backup and sync are part of Lilypip Pro.');
         return;
       }
       return busy('Turning on…', async () => {
@@ -2238,7 +2238,7 @@ async function backupClick(id: string, btn: HTMLButtonElement): Promise<void> {
       drawBackup();
       return;
     case 'bkPro':
-      void openPaywall('Backing up new changes is part of Unstuck Pro.');
+      void openPaywall('Backing up new changes is part of Lilypip Pro.');
       return;
     case 'bkOff':
       askTurnOff();
@@ -2321,7 +2321,7 @@ async function drawAlerts(): Promise<void> {
   note.hidden = true;
   if (alertsOn() && perm === 'denied') {
     note.hidden = false;
-    note.textContent = `Notifications are off for Unstuck. Turn them on in your phone’s Settings › ${platform === 'ios' ? 'Notifications' : 'Apps'} › Unstuck.`;
+    note.textContent = `Notifications are off for Lilypip. Turn them on in your phone’s Settings › ${platform === 'ios' ? 'Notifications' : 'Apps'} › Lilypip.`;
   } else if (alertsOn() && perm === 'granted' && !(await notify.exactAllowed())) {
     note.hidden = false;
     note.textContent = 'Your phone may deliver the alert a little late.';
@@ -2358,8 +2358,8 @@ function askDelete(): void {
   const items = [
     '<li>Your tasks, steps and wins on this phone</li>',
     syncer.on ? '<li>Your backup, on every phone that uses it</li>' : '',
-    account.signedIn ? `<li>Your Unstuck account, and the recovery code saved in ${keychainName(account.state.provider)}</li>` : '',
-    api.enabled ? '<li>What Unstuck’s server keeps about this phone: how many AI helps it has used</li>' : '',
+    account.signedIn ? `<li>Your Lilypip account, and the recovery code saved in ${keychainName(account.state.provider)}</li>` : '',
+    api.enabled ? '<li>What Lilypip’s server keeps about this phone: how many AI helps it has used</li>' : '',
     '<li>Your settings and any scheduled alerts</li>',
   ].join('');
   const keep = isPro()
@@ -2381,7 +2381,7 @@ function askDelete(): void {
             return;
           }
           b.textContent = 'Delete everything';
-          $('#askMsg').textContent = 'Couldn’t reach Unstuck’s server, so your data wasn’t deleted. Please try again when you’re online.';
+          $('#askMsg').textContent = 'Couldn’t reach Lilypip’s server, so your data wasn’t deleted. Please try again when you’re online.';
           return;
         }
         if (T.iv) clearInterval(T.iv);
@@ -2455,7 +2455,7 @@ function wireSettings(): void {
   });
 }
 
-/* ---------------- Unstuck Pro ---------------- */
+/* ---------------- Lilypip Pro ---------------- */
 
 function setPro(from: 'store' | 'server', on: boolean): void {
   const before = isPro();
@@ -2473,7 +2473,7 @@ function drawPro(): void {
   const b = $('#proBtn');
   b.classList.toggle('is-pro', pro);
   $('#proLbl').textContent = pro ? 'Pro' : 'Go Pro';
-  b.setAttribute('aria-label', pro ? 'Pro: manage your subscription' : 'Go Pro: get Unstuck Pro');
+  b.setAttribute('aria-label', pro ? 'Pro: manage your subscription' : 'Go Pro: get Lilypip Pro');
   $$('.prochip').forEach((c) => (c.hidden = pro));
 }
 
@@ -2614,7 +2614,7 @@ async function buySelected(): Promise<void> {
       bigBurst();
       void confirmWithServer();
       const trial = notify.available ? await shop.trial().catch(() => null) : null;
-      toast(trial ? 'Welcome to Pro. Pip will remind you 2 days before the trial ends.' : 'Welcome to Pro. Thank you for supporting Unstuck.');
+      toast(trial ? 'Welcome to Pro. Pip will remind you 2 days before the trial ends.' : 'Welcome to Pro. Thank you for supporting Lilypip.');
       if (trial) {
         if ((await notify.permission()) === 'prompt') await notify.ask();
         await notify.trialReminder(trial);
@@ -2638,7 +2638,7 @@ async function restorePurchases(): Promise<void> {
       closeSheets();
       toast('Pro restored. Welcome back.');
       void confirmWithServer();
-    } else proMsg(`No Unstuck Pro purchase was found for this ${storeName()} account.`);
+    } else proMsg(`No Lilypip Pro purchase was found for this ${storeName()} account.`);
   } catch {
     proMsg('Couldn’t reach the store. Check your connection and try again.');
   } finally {
@@ -2649,7 +2649,7 @@ async function restorePurchases(): Promise<void> {
 async function openManage(): Promise<void> {
   const url = await shop.manageUrl().catch(() => null);
   if (url && /^https:\/\//.test(url)) window.open(url, '_blank', 'noopener');
-  else toast(`You have Unstuck Pro. Thank you! Subscriptions can be managed in your ${storeName()} settings.`);
+  else toast(`You have Lilypip Pro. Thank you! Subscriptions can be managed in your ${storeName()} settings.`);
 }
 
 function wirePro(): void {
@@ -2686,7 +2686,7 @@ async function loadRemoteConfig(): Promise<void> {
   if (!cfg) return;
   const wasPaused = aiPaused;
   aiPaused = !cfg.aiEnabled;
-  if (compareVersions(__APP_VERSION__, cfg.minAppVersion) < 0) banner('A newer version of Unstuck is ready. Update from the store to keep everything working.');
+  if (compareVersions(__APP_VERSION__, cfg.minAppVersion) < 0) banner('A newer version of Lilypip is ready. Update from the store to keep everything working.');
   else banner(cfg.banner);
   if (wasPaused !== aiPaused) {
     renderPlan();
