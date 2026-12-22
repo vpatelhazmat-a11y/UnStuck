@@ -17,7 +17,7 @@ export const TITLES: Readonly<Record<Tone, readonly string[]>> = {
   calm: ['Pip here', 'A quiet nudge', 'Hey', 'From Pip', 'One small thing', 'Just a nudge', 'Pip, by the river', 'When you’re ready'],
   playful: ['Ribbit', 'Plip', 'Psst', 'Frog mail', 'Boop', 'A frog says hi', 'Hop hop', 'Lily pad update'],
   cheer: ['You’ve got this', 'Sun’s out', 'Hop to it', 'Pip’s cheering', 'Small and mighty', 'One hop away', 'Stone spotted', 'Ready, set, hop'],
-  plain: ['Next step', 'Unstuck', 'One thing', 'Quick one', 'Your next stone', 'Today’s one thing', 'Pip’s pick', 'A tiny task'],
+  plain: ['Next step', 'Lilypip', 'One thing', 'Quick one', 'Your next stone', 'Today’s one thing', 'Pip’s pick', 'A tiny task'],
   cosy: ['Gentle nudge', 'Hey, you', 'Soft reminder', 'Tiny thought', 'Warm hello', 'A little nudge', 'Pip waves', 'Quietly, from Pip'],
 };
 

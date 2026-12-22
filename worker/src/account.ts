@@ -6,7 +6,7 @@ import { IdTokenError, verifyIdToken } from './idtoken';
 /**
  * Optional sign-in with Apple (iPhone) or Google (Android).
  *
- * Sign-in is never needed to use Unstuck. It ties a phone to a small,
+ * Sign-in is never needed to use Lilypip. It ties a phone to a small,
  * anonymous account so a person can see they're signed in, sign out, and
  * delete the account from inside the app. Tasks are not stored here: the
  * encrypted backup stays locked by its recovery code, which the app keeps in

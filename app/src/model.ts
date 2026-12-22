@@ -333,7 +333,7 @@ export function winsData(tasks: Task[], now: number = Date.now()): Wins {
 
 export function winsText(w: Wins): string {
   return [
-    'My tiny wins today (made with Unstuck):',
+    'My tiny wins today (made with Lilypip):',
     ...w.items.map((i) => `• ${i.kind === 'task' ? `Finished: ${i.txt}` : i.txt}`),
     w.starts ? `• Started the five-minute sun ${w.starts} ${w.starts === 1 ? 'time' : 'times'}` : '',
     w.items.length || w.starts ? '' : '• Showed up. That counts.',

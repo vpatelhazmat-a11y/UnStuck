@@ -54,7 +54,7 @@ describe('RevenueCat webhook', () => {
     expect(await isPro(token)).toBe(true);
   });
 
-  it('ignores ids that are not Unstuck device ids', async () => {
+  it('ignores ids that are not Lilypip device ids', async () => {
     const r = await send(event({ app_user_id: '$RCAnonymousID:abc' }));
     expect(r.body).toEqual({ ok: true, applied: 0 });
   });

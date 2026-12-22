@@ -1,5 +1,5 @@
 /**
- * Shared contract between the Unstuck app and its backend.
+ * Shared contract between the Lilypip app and its backend.
  * Pure TypeScript with no dependencies, so both sides validate the same way.
  */
 

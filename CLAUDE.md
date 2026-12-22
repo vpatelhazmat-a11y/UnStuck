@@ -1,4 +1,6 @@
-# Working on Unstuck
+# Working on Lilypip
+
+The app was called Unstuck until December 2026. Code names keep the old word on purpose: the bundle id `app.unstuck.tasks`, `unstuck://` links, storage keys, `UnstuckWidgets`, the Worker and database names, and the strings that phones sign. Changing any of them breaks installed apps, backups or sign-in. Text people read always says Lilypip.
 
 ## Read before you change anything
 

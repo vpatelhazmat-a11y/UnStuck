@@ -6,7 +6,7 @@ import { FOREVER } from './vault';
 /**
  * RevenueCat webhook: keeps each user's Pro status current.
  *
- * The app sets RevenueCat's app user id to the Unstuck device (or account) id,
+ * The app sets RevenueCat's app user id to the Lilypip device (or account) id,
  * so an event's app_user_id points straight at that user's UserVault.
  * When REVENUECAT_API_KEY is set (recommended), the handler asks RevenueCat for
  * the authoritative entitlement instead of trusting the event alone, which also

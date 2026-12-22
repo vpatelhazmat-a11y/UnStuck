@@ -24,7 +24,7 @@ describe('privacy policy and terms', () => {
   it('falls back to neutral wording when the settings are empty or not an email', async () => {
     const r = await call('GET', '/terms', { env: { LEGAL_NAME: '', CONTACT_EMAIL: 'not an email"><script>' } });
     const html = String(r.body);
-    expect(html).toContain('the developer of Unstuck');
+    expect(html).toContain('the developer of Lilypip');
     expect(html).not.toContain('mailto:');
     expect(html).not.toContain('<script>');
   });

@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Base URL of the Unstuck API, e.g. https://unstuck-api.example.workers.dev. Empty = on-device only. */
+  /** Base URL of the Lilypip API, e.g. https://unstuck-api.example.workers.dev. Empty = on-device only. */
   readonly VITE_API_URL?: string;
   /** RevenueCat public SDK keys (safe to ship in the app). */
   readonly VITE_RC_IOS_KEY?: string;

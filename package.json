@@ -2,7 +2,7 @@
   "name": "unstuck",
   "private": true,
   "version": "0.1.0",
-  "description": "Unstuck: the task breaker for brains that freeze on big tasks. App (Capacitor) + backend (Cloudflare Workers).",
+  "description": "Lilypip: the task breaker for brains that freeze on big tasks. App (Capacitor) + backend (Cloudflare Workers).",
   "workspaces": [
     "shared",
     "worker",

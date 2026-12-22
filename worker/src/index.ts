@@ -304,7 +304,7 @@ async function sync(c: Ctx): Promise<Response> {
   if (!parsed.ok) throw new HttpError('bad_request', parsed.message);
   const create = (body as Record<string, unknown>).create === true;
   if ((create || parsed.changes.length > 0) && !(await c.env.VAULT.getByName(claims.sub).isPro(c.now)))
-    throw new HttpError('pro_required', 'Backup and sync are part of Unstuck Pro.');
+    throw new HttpError('pro_required', 'Backup and sync are part of Lilypip Pro.');
   const r = await spaceStub(c.env, space).sync(await keyHash(key), create, parsed.since, JSON.stringify(parsed.changes), c.now);
   if (!r.ok) {
     if (r.code === 'not_found') throw new HttpError('not_found', 'No backup matches this code. Check it and try again.');

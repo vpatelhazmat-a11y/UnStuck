@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import * as store from './storage';
 
 /**
- * Proves to the server that requests come from the real Unstuck app on a real
+ * Proves to the server that requests come from the real Lilypip app on a real
  * device: Apple App Attest on iPhone, Google Play Integrity on Android.
  * In a browser it is simply unavailable and the app runs without it.
  */

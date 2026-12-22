@@ -14,9 +14,9 @@ const apiBase = (import.meta.env.VITE_API_URL ?? '').trim();
 
 start(apiBase).catch((e: unknown) => {
   // Last-resort guard: never leave a blank screen.
-  console.error('Unstuck failed to start', e instanceof Error ? e.name : e);
+  console.error('Lilypip failed to start', e instanceof Error ? e.name : e);
   document.body.insertAdjacentHTML(
     'afterbegin',
-    '<p style="padding:24px;font:700 18px system-ui">Something went wrong starting Unstuck. Please close and reopen the app.</p>',
+    '<p style="padding:24px;font:700 18px system-ui">Something went wrong starting Lilypip. Please close and reopen the app.</p>',
   );
 });

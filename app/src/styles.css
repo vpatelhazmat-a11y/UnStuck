@@ -1,4 +1,4 @@
-/* Unstuck styles. One look: a bold, flat, color-blocked app. Cobalt focus, lemon timer, tomato urgency, on warm paper. */
+/* Lilypip styles. One look: a bold, flat, color-blocked app. Cobalt focus, lemon timer, tomato urgency, on warm paper. */
 /* One look: a bold, flat, color-blocked app. Cobalt focus, lemon timer, tomato urgency, on warm paper. Pip is a flat green frog. */
 :root{color-scheme:light;--bg:#f3efe7;--panel:#fff;--ink:#14110f;--mute:#6c655e;--line:#e7e0d5;--cobalt:#2f45ff;--cobaltD:#2234d6;--lemon:#ffd84d;--tomato:#ff5533;--sky:#bfd2ff;--mint:#2fc46a;--mintD:#1e9e57;--next:#fff3b8;--inkblk:#14110f;--onink:#f8f5ef;--disp:"Gabarito","Avenir Next",system-ui,sans-serif;--txt:"Atkinson Hyperlegible",system-ui,sans-serif}
 html.dark{color-scheme:dark;--bg:#0f1115;--panel:#1a1d24;--ink:#f4f1ea;--mute:#9ba1ad;--line:#2a2e37;--cobalt:#3447ff;--cobaltD:#2535d8;--lemon:#f4cb45;--tomato:#ff5d3d;--sky:#26365f;--next:#3a3417;--inkblk:#22262f;--onink:#f4f1ea}
