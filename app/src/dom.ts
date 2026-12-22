@@ -13,7 +13,7 @@ export function $$<T extends Element = HTMLElement>(sel: string, root: ParentNod
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
 /** Escape text before it goes into an HTML template. Every user or AI string passes through this. */
-export function esc(s: unknown): string {
+export function esc(s: string | number | null | undefined): string {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]!);
 }
 

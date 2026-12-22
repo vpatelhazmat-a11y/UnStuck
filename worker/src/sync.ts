@@ -71,7 +71,7 @@ export function parseSyncBody(body: unknown, now: number): Valid<SyncBody> {
  * makes the merge idempotent: sending the same change twice is harmless.
  */
 export function mergeFields(existing: Fields | null, incoming: Fields): { fields: Fields; changed: boolean } {
-  const out: Fields = { ...(existing ?? {}) };
+  const out: Fields = { ...existing };
   let changed = false;
   for (const [name, fv] of Object.entries(incoming)) {
     const cur = out[name];

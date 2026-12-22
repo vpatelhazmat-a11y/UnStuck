@@ -112,7 +112,7 @@ export function restLookup(env: Env): EntitlementLookup | null {
       await res.body?.cancel();
       throw new Error(`RevenueCat answered ${res.status}`);
     }
-    const data = (await res.json()) as { subscriber?: { entitlements?: Record<string, RcEntitlement> } };
+    const data = await res.json<{ subscriber?: { entitlements?: Record<string, RcEntitlement> } }>();
     return proUntilFromEntitlement(data.subscriber?.entitlements?.[entitlementName(env)]);
   };
 }

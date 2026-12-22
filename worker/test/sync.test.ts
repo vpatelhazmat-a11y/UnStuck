@@ -1,5 +1,6 @@
 import { SYNC_LIMITS } from '@unstuck/shared';
-import { env, runDurableObjectAlarm } from 'cloudflare:test';
+import { runDurableObjectAlarm } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { mergeFields, parseSyncBody } from '../src/sync';
 import { FOREVER } from '../src/vault';
@@ -312,7 +313,7 @@ describe('sync rules', () => {
   });
   it('parseSyncBody enforces limits', () => {
     expect(parseSyncBody({ since: -1 }, T).ok).toBe(false);
-    expect(parseSyncBody({ changes: new Array(501).fill({}) }, T).ok).toBe(false);
+    expect(parseSyncBody({ changes: Array.from({ length: 501 }, () => ({})) }, T).ok).toBe(false);
     expect(parseSyncBody({}, T)).toEqual({ ok: true, value: { create: false, since: 0, changes: [] } });
   });
 });

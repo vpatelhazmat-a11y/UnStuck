@@ -75,7 +75,7 @@ async function accessToken(account: ServiceAccount, f: Fetch, now: number): Prom
     await res.body?.cancel();
     throw new Error(`Google sign-in answered ${res.status}`);
   }
-  const data = (await res.json()) as { access_token?: string; expires_in?: number };
+  const data = await res.json<{ access_token?: string; expires_in?: number }>();
   if (!data.access_token) throw new Error('Google sign-in returned no token');
   tokenCache = { account: account.client_email, token: data.access_token, expiresAt: now + (data.expires_in ?? 3600) * 1000 };
   return data.access_token;
@@ -131,6 +131,6 @@ export async function verifyIntegrityToken(opts: {
     await res.body?.cancel();
     throw new Error(`Play Integrity answered ${res.status}`);
   }
-  const data = (await res.json()) as { tokenPayloadExternal?: Payload };
+  const data = await res.json<{ tokenPayloadExternal?: Payload }>();
   return checkVerdict(data.tokenPayloadExternal ?? {}, opts.clientData, opts.config, now);
 }

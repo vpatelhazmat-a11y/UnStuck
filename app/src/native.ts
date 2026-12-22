@@ -263,7 +263,7 @@ export class SignInCanceled extends Error {}
 
 const canceled = (e: unknown): boolean => {
   const code = (e as { code?: unknown } | null)?.code;
-  return code === 'canceled' || /cancel/i.test(String((e as Error | null)?.message ?? ''));
+  return code === 'canceled' || /cancel/i.test((e as Error | null)?.message ?? '');
 };
 
 /** Ask Apple (iPhone) or Google (Android) for an ID token carrying our nonce. */

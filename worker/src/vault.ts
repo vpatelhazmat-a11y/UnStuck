@@ -23,13 +23,11 @@ export class UserVault extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
-    ctx.blockConcurrencyWhile(async () => {
-      this.sql.exec(`
-        CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS uses (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL);
-        CREATE INDEX IF NOT EXISTS uses_at ON uses(at);
-      `);
-    });
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS uses (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS uses_at ON uses(at);
+    `);
   }
 
   /* ---------------- meta ---------------- */

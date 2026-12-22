@@ -175,10 +175,10 @@ const arm = (x: unknown): Arm => {
 };
 
 /** Read saved state, repairing anything missing or broken. */
-export function reviveState(x: unknown): NudgeState {
+export function reviveState(saved: unknown): NudgeState {
   const f = freshState();
-  if (!x || typeof x !== 'object') return f;
-  const o = x as Partial<NudgeState>;
+  if (!saved || typeof saved !== 'object') return f;
+  const o = saved as Partial<NudgeState>;
   const day = (x: unknown): number[] => (Array.isArray(x) && x.length === 24 ? x.map((h) => Math.max(0, num(h, 0))) : [...f.hours]);
   const arms = (x: unknown): Arm[] => (Array.isArray(x) && x.length === SLOTS.length ? x.map(arm) : f.slots.map((a) => ({ ...a })));
   const msgs: Record<string, Arm> = {};

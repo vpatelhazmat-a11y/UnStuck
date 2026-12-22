@@ -150,7 +150,7 @@ export async function openValue(enc: CryptoKey, kind: string, id: string, field:
   const plain = await crypto.subtle.decrypt(
     { name: 'AES-GCM', iv: raw.slice(0, 12) as BufferSource, additionalData: aad(kind, id, field) as BufferSource },
     enc,
-    raw.slice(12) as BufferSource,
+    raw.slice(12),
   );
   return JSON.parse(new TextDecoder().decode(plain)) as unknown;
 }
@@ -246,7 +246,7 @@ export function reviveState(raw: unknown, node: string): SyncState {
     node: typeof o.node === 'string' && o.node ? o.node : node,
     last: Number(o.last) || 0,
     count: Number(o.count) || 0,
-    rows: o.rows as SyncState['rows'],
+    rows: o.rows,
   };
 }
 

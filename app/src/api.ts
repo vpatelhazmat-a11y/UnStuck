@@ -289,8 +289,7 @@ export class Api {
     this.tokenPromise = (async () => {
       const saved = await this.loadToken();
       if (!forceNew && saved && saved.expiresAt - 5 * 60_000 > this.now()) return saved.token;
-      let next: StoredToken | null = saved ? await this.refresh(saved.token) : null;
-      if (!next) next = await this.register();
+      const next = (saved && (await this.refresh(saved.token))) ?? (await this.register());
       await this.saveToken(next);
       return next.token;
     })().finally(() => {

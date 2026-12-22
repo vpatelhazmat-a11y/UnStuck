@@ -45,7 +45,7 @@ export function closeAllSheets(): void {
 export function trapFocus(e: KeyboardEvent): void {
   const sheet = stack.at(-1)?.el;
   if (e.key !== 'Tab' || !sheet) return;
-  const items = $$<HTMLElement>('a[href],button:not([disabled]),textarea:not([hidden]),input,select', sheet).filter((x) => x.offsetParent !== null);
+  const items = $$('a[href],button:not([disabled]),textarea:not([hidden]),input,select', sheet).filter((x) => x.offsetParent !== null);
   const first = items[0];
   const last = items.at(-1);
   if (!first || !last) return;

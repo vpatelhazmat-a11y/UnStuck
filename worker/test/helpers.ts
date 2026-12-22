@@ -1,4 +1,4 @@
-import { env as testEnv } from 'cloudflare:test';
+import { env as testEnv } from 'cloudflare:workers';
 import type { Env } from '../src/env';
 import { handleRequest } from '../src/index';
 
@@ -15,7 +15,7 @@ export interface CallOpts {
 }
 
 export async function call(method: string, path: string, opts: CallOpts = {}): Promise<{ status: number; body: any; headers: Headers }> {
-  const headers: Record<string, string> = { ...(opts.headers ?? {}) };
+  const headers: Record<string, string> = { ...opts.headers };
   let body: string | undefined;
   if (opts.rawBody !== undefined) body = opts.rawBody;
   else if (opts.body !== undefined) {
@@ -23,7 +23,7 @@ export async function call(method: string, path: string, opts: CallOpts = {}): P
     headers['content-type'] ??= 'application/json';
   }
   if (opts.token) headers.authorization = `Bearer ${opts.token}`;
-  const env = { ...testEnv, ...(opts.env ?? {}) } as Env;
+  const env = { ...testEnv, ...opts.env } as Env;
   const res = await handleRequest(new Request(`https://api.test${path}`, { method, headers, ...(body !== undefined ? { body } : {}) }), env);
   const text = await res.text();
   let parsed: unknown = null;

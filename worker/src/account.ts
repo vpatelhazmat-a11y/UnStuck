@@ -140,7 +140,7 @@ export async function revokeApple(env: Env, authorizationCode: string, now: numb
 
     const exchange = await post('token', { code: authorizationCode, grant_type: 'authorization_code' });
     if (!exchange.ok) return false;
-    const tokens = (await exchange.json()) as { refresh_token?: string; access_token?: string };
+    const tokens = await exchange.json<{ refresh_token?: string; access_token?: string }>();
     const token = tokens.refresh_token ?? tokens.access_token;
     if (!token) return false;
     const revoked = await post('revoke', { token, token_type_hint: tokens.refresh_token ? 'refresh_token' : 'access_token' });

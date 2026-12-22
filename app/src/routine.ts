@@ -27,7 +27,7 @@ export const REPEATS: ReadonlyArray<{ v: string; n: string }> = [
 
 /** Read weekday numbers from saved data or the panel: sorted, unique, 0 to 6. Undefined if none. */
 export function toRepeat(x: unknown): number[] | undefined {
-  const raw: unknown[] = typeof x === 'string' ? [...x].map(Number) : Array.isArray(x) ? x : [];
+  const raw: unknown[] = typeof x === 'string' ? x.split('').map(Number) : Array.isArray(x) ? x : [];
   const days = [...new Set(raw.filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b);
   return days.length ? days : undefined;
 }

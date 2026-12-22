@@ -289,11 +289,13 @@ export interface ApiErrorBody {
 /** Collapse whitespace, strip control characters, trim. */
 export function clean(input: unknown): string {
   if (typeof input !== 'string') return '';
-  // eslint-disable-next-line no-control-regex
-  return input
-    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return (
+    input
+      // oxlint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
 }
 
 /** Cut to a maximum length on a character boundary (keeps surrogate pairs intact). */

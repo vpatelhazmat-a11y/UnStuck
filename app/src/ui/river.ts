@@ -246,11 +246,11 @@ function hop(from: Point, to: Point): Promise<void> {
     });
     const flight = $('#pip').animate(path, { duration: Math.min(820, 360 + far * 1.3), easing: 'ease-in-out' });
     placeBubble(to);
-    flight.oncancel = land;
-    flight.onfinish = () => {
+    flight.addEventListener('cancel', land);
+    flight.addEventListener('finish', () => {
       ripple(to);
       land();
-    };
+    });
   });
 }
 

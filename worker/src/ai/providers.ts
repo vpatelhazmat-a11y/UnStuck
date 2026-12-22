@@ -103,7 +103,7 @@ async function send(fetcher: () => Promise<Response>, where: string): Promise<Me
     throw statusError(res.status, where);
   }
   try {
-    return (await res.json()) as MessagesResponse;
+    return await res.json<MessagesResponse>();
   } catch {
     throw new ProviderError(`${where} sent an unreadable response.`, 'busy');
   }

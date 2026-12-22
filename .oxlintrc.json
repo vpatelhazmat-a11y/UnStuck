@@ -1,0 +1,42 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise"],
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "options": { "typeAware": true, "reportUnusedDisableDirectives": "error" },
+  "env": { "browser": true, "es2024": true },
+  "ignorePatterns": ["**/dist", "**/runtime.d.ts", "app/ios", "app/android"],
+  "rules": {
+    "eqeqeq": ["error", "smart"],
+    "no-console": "error",
+    "import/no-cycle": "error",
+    "typescript/no-deprecated": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/switch-exhaustiveness-check": ["error", { "considerDefaultExhaustiveForUnions": true }],
+
+    // Off on purpose. Saved data and server answers are checked by hand, after a cast to a partial type.
+    "typescript/no-unsafe-type-assertion": "off",
+    "typescript/no-unnecessary-boolean-literal-compare": "off",
+    // `return openPick();` ends a void function early.
+    "typescript/consistent-return": "off",
+    // `void el.offsetWidth` makes the browser lay the page out before an animation restarts.
+    "typescript/no-meaningless-void-operator": "off",
+    // `$<HTMLInputElement>('#dumpText')` names the element it finds.
+    "typescript/no-unnecessary-type-parameters": "off",
+    // Small helpers stay next to the one function that uses them.
+    "unicorn/consistent-function-scoping": "off",
+    // Lists are sorted right after they are made, so nobody else sees them change.
+    "unicorn/no-array-sort": "off",
+    "import/no-unassigned-import": "off",
+    "import/no-named-as-default": "off",
+    "import/no-named-as-default-member": "off",
+    "promise/no-callback-in-promise": "off",
+    "no-underscore-dangle": "off",
+    // Misses a counter that goes up inside a function the loop calls.
+    "no-unmodified-loop-condition": "off"
+  },
+  "overrides": [
+    { "files": ["worker/scripts/**", "**/scripts/**"], "rules": { "no-console": "off" } },
+    { "files": ["**/test/**", "**/e2e/**"], "rules": { "typescript/no-explicit-any": "off", "typescript/no-base-to-string": "off" } }
+  ]
+}

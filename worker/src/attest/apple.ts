@@ -89,7 +89,7 @@ async function attestationInner(opts: { attestation: string; keyId: string; clie
   if (opts.attestation.length > 16384) throw new AttestError('Attestation is too large.');
   let obj: Map<unknown, unknown>;
   try {
-    obj = cborMap(decodeCbor(fromBase64(opts.attestation))) as Map<unknown, unknown>;
+    obj = cborMap(decodeCbor(fromBase64(opts.attestation)));
   } catch {
     throw new AttestError('Attestation is not valid CBOR.');
   }

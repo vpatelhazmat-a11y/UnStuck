@@ -76,11 +76,11 @@ function finePrint(p: Plan): string {
 }
 
 function drawPlans(): void {
-  const buy = $<HTMLButtonElement>('#proBuy');
+  const button = $<HTMLButtonElement>('#proBuy');
   const plan = plans.find((p) => p.id === chosen);
-  buy.disabled = !plan || buying || !shop.available;
+  button.disabled = !plan || buying || !shop.available;
   $('#proFine').textContent = plan ? finePrint(plan) : '';
-  if (plan) buy.textContent = buyLabel(plan);
+  if (plan) button.textContent = buyLabel(plan);
   $('#plans').innerHTML = plans
     .map((p) => {
       const on = p.id === chosen;

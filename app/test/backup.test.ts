@@ -240,10 +240,10 @@ class FakeServer {
     if (sp.key !== req.key) throw Object.assign(new Error('forbidden'), { code: 'forbidden' });
     for (const c of req.changes) {
       const cur = sp.rows.get(c.id);
-      const fields: Fields = { ...(cur?.fields ?? {}) };
+      const fields: Fields = { ...cur?.fields };
       let changed = false;
       for (const [f, fv] of Object.entries(c.fields))
-        if (!fields[f] || fv.h > fields[f]!.h) {
+        if (!fields[f] || fv.h > fields[f].h) {
           fields[f] = fv;
           changed = true;
         }

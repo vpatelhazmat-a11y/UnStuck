@@ -10,7 +10,8 @@ import './styles.css';
 import { start } from './app';
 
 start().catch((e: unknown) => {
-  // Last-resort guard: never leave a blank screen.
+  // Last-resort guard: never leave a blank screen. The error's name is safe to log; its message may not be.
+  // oxlint-disable-next-line no-console
   console.error('Lilypip failed to start', e instanceof Error ? e.name : e);
   document.body.insertAdjacentHTML(
     'afterbegin',

@@ -67,6 +67,13 @@ async function switchAlerts(on: boolean): Promise<void> {
   await drawAlertSettings();
 }
 
+/** Android asks for this on a page of its own before an alarm may ring on the exact minute. */
+async function allowExactAlarms(): Promise<void> {
+  await notify.allowExact();
+  tellPhone();
+  await drawAlertSettings();
+}
+
 function drawNudgeSettings(): void {
   $('#ndSec').hidden = !notify.available;
   $<HTMLInputElement>('#ndOn').checked = nudges.on;
@@ -173,9 +180,5 @@ export function wireSettings(): void {
   onSwitch('#ctOn', answerTotals);
   $('#ndSlot').addEventListener('change', (e) => setNudgeTime((e.target as HTMLSelectElement).value));
   $('#scAllow').addEventListener('click', () => void scrollCheck.openAccess());
-  $('#ntExact').addEventListener('click', async () => {
-    await notify.allowExact();
-    tellPhone();
-    await drawAlertSettings();
-  });
+  $('#ntExact').addEventListener('click', () => void allowExactAlarms());
 }

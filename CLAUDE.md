@@ -15,7 +15,7 @@ The app was called Unstuck until December 2026. Code names keep the old word on 
 
 ## Rules for the code
 
-- Everything must pass `npm run check` (typecheck, all tests, production build) and `npm run format:check` before a pull request. GitHub Actions also builds the iPhone and Android apps; a red build blocks merging.
+- Everything must pass `npm run check` (linter, typecheck, all tests, production build) and `npm run format:check` before a pull request. GitHub Actions also builds the iPhone and Android apps; a red build blocks merging.
 - Add or update tests with every behaviour change. Tests live in `shared/test`, `worker/test` and `app/test`.
 - Never commit secrets: `.dev.vars`, `.env.local`, API keys, service-account JSON. This repository is **public**. Secrets live in Cloudflare (`wrangler secret put`) and in GitHub Actions secrets.
 - Never log or store what users type, except encrypted backups the server cannot read. See `docs/SECURITY.md`.

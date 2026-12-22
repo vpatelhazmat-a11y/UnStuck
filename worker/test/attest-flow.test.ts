@@ -1,5 +1,5 @@
 import { clientDataFor } from '@unstuck/shared';
-import { env } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { hooks as attestHooks } from '../src/attest';
 import { checkChallenge, issueChallenge } from '../src/attest/challenge';
@@ -114,7 +114,7 @@ describe('Play Integrity verdicts', () => {
     const h = await requestHashFor(cd);
     verdictFor = () => goodVerdict(h);
     await expect(verifyIntegrityToken({ token: 't', clientData: cd, config: { ...cfg, serviceAccountJson }, fetch: fakeGoogle })).resolves.toBeTruthy();
-    expect(googleCalls.filter((h) => h === 'oauth2.googleapis.com')).toHaveLength(1); // access token reused
+    expect(googleCalls.filter((host) => host === 'oauth2.googleapis.com')).toHaveLength(1); // access token reused
     await expect(verifyIntegrityToken({ token: 'rejected', clientData: cd, config: { ...cfg, serviceAccountJson }, fetch: fakeGoogle })).rejects.toBeInstanceOf(
       AttestError,
     );

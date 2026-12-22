@@ -127,9 +127,9 @@ describe('Api', () => {
       baseUrl: 'https://api.test',
       appVersion: '0.1.0',
       platform: 'web',
-      fetch: (async () => {
+      fetch: async () => {
         throw new TypeError('network');
-      }) as unknown as typeof fetch,
+      },
     });
     await expect(dead.sort({ text: 'x' })).rejects.toBeInstanceOf(ApiError);
     await expect(dead.sort({ text: 'x' })).rejects.toMatchObject({ kind: 'offline' });
@@ -153,7 +153,7 @@ describe('device checks', () => {
   const fakeCheck = (log: string[], opts: { ios?: boolean; failAttest?: boolean } = {}) => {
     let kept: string | null = null;
     return {
-      platform: (opts.ios ? 'ios' : 'android') as 'ios' | 'android',
+      platform: opts.ios ? ('ios' as const) : ('android' as const),
       available: async () => true,
       attest: async (cd: string) => {
         log.push(`attest ${cd.split('|').slice(0, 2).join('|')}`);

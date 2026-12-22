@@ -1,4 +1,4 @@
-import { env } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { signToken } from '../src/token';
 import { call, newDeviceId, registerDevice } from './helpers';

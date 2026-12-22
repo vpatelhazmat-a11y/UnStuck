@@ -50,8 +50,8 @@ function pipImage(look: string): Promise<HTMLImageElement> {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-34 -74 68 78" width="680" height="780">${body.replace(/<g id="lookS">.*?<\/g>$/s, '')}${look}</svg>`;
   return new Promise((ok, no) => {
     const i = new Image();
-    i.onload = () => ok(i);
-    i.onerror = () => no(new Error('Could not draw Pip'));
+    i.addEventListener('load', () => ok(i));
+    i.addEventListener('error', () => no(new Error('Could not draw Pip')));
     i.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   });
 }

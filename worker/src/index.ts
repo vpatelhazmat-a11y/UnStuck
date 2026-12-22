@@ -75,6 +75,7 @@ export async function handleRequest(req: Request, env: Env): Promise<Response> {
   }
   c.log.s = res.status;
   c.log.ms = Date.now() - now;
+  // oxlint-disable-next-line no-console -- one line per request, with no user text. See docs/RUNBOOK.md.
   console.log(JSON.stringify(c.log));
   return withCors(res, origin);
 }

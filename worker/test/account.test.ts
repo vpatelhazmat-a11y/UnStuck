@@ -1,7 +1,6 @@
-import { env } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { checkNonce, issueNonce } from '../src/account';
-import type { Env } from '../src/env';
 import { clearJwksCache, idHooks, verifyIdToken } from '../src/idtoken';
 import { call, registerDevice } from './helpers';
 
@@ -75,7 +74,7 @@ describe('the keys Apple and Google sign with', () => {
     try {
       const t = Date.now();
       const token = await idToken({ sub: 'x' }, keys.privateKey, 'a-key-nobody-has');
-      const attempt = (at: number) => verifyIdToken(env as Env, 'apple', token, 'nonce', at);
+      const attempt = (at: number) => verifyIdToken(env, 'apple', token, 'nonce', at);
       for (let i = 0; i < 5; i++) await expect(attempt(t + i)).rejects.toThrow('Unknown signing key.');
       expect(fetches).toBe(1);
       await expect(attempt(t + 61_000)).rejects.toThrow('Unknown signing key.');
@@ -135,8 +134,8 @@ describe('optional sign-in', () => {
     const b = await registerDevice();
     const n = await nonceFor(a.token);
     const sub = `s-${crypto.randomUUID()}`;
-    const bad = async (idToken: string, nonce = n, token = a.token) =>
-      (await call('POST', '/v1/account/signin', { token, body: { provider: 'apple', idToken, nonce } })).status;
+    const bad = async (signed: string, nonce = n, token = a.token) =>
+      (await call('POST', '/v1/account/signin', { token, body: { provider: 'apple', idToken: signed, nonce } })).status;
     expect(
       await bad(
         await idToken({ iss: 'https://appleid.apple.com', aud: 'app.unstuck.tasks', sub, nonce: n, iat: now(), exp: now() + 600 }, otherKeys.privateKey),

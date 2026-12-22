@@ -57,7 +57,7 @@ export const idHooks: { fetchJwks: (url: string) => Promise<Jwk[]> } = {
   async fetchJwks(url) {
     const r = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(JWKS_TIMEOUT_MS) });
     if (!r.ok) throw new Error(`keys ${r.status}`);
-    const body = (await r.json()) as { keys?: Jwk[] };
+    const body = await r.json<{ keys?: Jwk[] }>();
     return Array.isArray(body.keys) ? body.keys : [];
   },
 };

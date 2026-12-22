@@ -1,4 +1,4 @@
-import { env } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import type { Env } from '../src/env';
 import { handleRevenueCat, parseEvent, proUntilFromEntitlement, proUntilFromEvent, rcHooks } from '../src/revenuecat';
@@ -114,7 +114,7 @@ describe('RevenueCat webhook with REST lookup', () => {
     const b = await registerDevice();
     await env.VAULT.getByName(a.deviceId).applyEntitlement(FOREVER, Date.now() - 1000);
     const truth: Record<string, number> = { [a.deviceId]: 0, [b.deviceId]: Date.now() + 864e5 };
-    const res = await handleRevenueCat(request(transfer(a.deviceId, b.deviceId)), env as Env, async (id) => truth[id] ?? 0);
+    const res = await handleRevenueCat(request(transfer(a.deviceId, b.deviceId)), env, async (id) => truth[id] ?? 0);
     expect(res.status).toBe(200);
     expect(await isPro(a.token)).toBe(false);
     expect(await isPro(b.token)).toBe(true);
@@ -129,7 +129,7 @@ describe('RevenueCat webhook with REST lookup', () => {
       rcHooks.lookup = undefined;
     }
     const purchase = event({ app_user_id: deviceId, event_timestamp_ms: Date.now() - 60_000 });
-    await handleRevenueCat(request(purchase), env as Env, async () => Date.now() + 864e5);
+    await handleRevenueCat(request(purchase), env, async () => Date.now() + 864e5);
     expect(await isPro(token)).toBe(true);
   });
 
