@@ -114,6 +114,13 @@ export interface NotifyAction {
 export const notify = {
   available: isNative,
 
+  /** Channels and buttons, so notifications made by the native side (scroll check, Tonight) have them too. Shows nothing. */
+  async prepare(): Promise<void> {
+    if (!isNative) return;
+    await channels();
+    await actions();
+  },
+
   async permission(): Promise<Permission> {
     if (!isNative) return 'denied';
     try {

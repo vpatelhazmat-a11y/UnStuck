@@ -215,6 +215,19 @@
    <label class="swrow"><span><b>A daily nudge with your next step</b><small>One a day at most, never between 9 PM and 8 AM, and none once you’ve crossed a stone that day.</small></span><input type="checkbox" role="switch" id="ndOn"></label>
    <label class="selrow" for="ndSlot"><span><b>When</b><small>Pip can learn which time helps you most.</small></span><select class="sel" id="ndSlot"><option value="learn">Learn the best time</option><option value="0">Morning</option><option value="1">Midday</option><option value="2">Afternoon</option><option value="3">Evening</option></select></label>
   </section>
+  <section class="setsec" id="scSec" aria-labelledby="scH" hidden>
+   <h3 id="scH">Scroll check</h3>
+   <p class="sub">Been scrolling for 20 minutes? Pip offers one tiny stone. Twice a day at most, and no telling-off.</p>
+   <div id="scAndroid" hidden>
+    <label class="swrow"><span><b>Offer me a stone when I scroll</b><small id="scNote"></small></span><input type="checkbox" role="switch" id="scOn"></label>
+    <button class="btn line" id="scAllow" hidden>Open Android’s settings</button>
+   </div>
+   <details id="scIphone" hidden><summary>Set it up in Shortcuts</summary>
+    <p class="sub">iPhone doesn’t tell apps what else you’re using, so you connect it once yourself. It takes about a minute.</p>
+    <ol class="how"><li>Open Shortcuts and go to <b>Automation</b>, then tap <b>+</b>.</li><li>Choose <b>App</b>, pick the apps you scroll in, tick <b>Is Opened</b> and choose <b>Run Immediately</b>.</li><li>Search for <b>Lilypip</b> and pick <b>Scroll check</b>. Done.</li><li>Nice to have: make a second one with <b>Is Closed</b>, and set Scroll check to “I closed it”.</li></ol>
+    <a class="btn line" href="shortcuts://" id="scOpen">Open Shortcuts</a>
+   </details>
+  </section>
   <section class="setsec" aria-labelledby="lookH">
    <h3 id="lookH">Look and sound</h3>
    <label class="swrow"><span><b>Dark mode</b><small>Easier on tired eyes at night.</small></span><input type="checkbox" role="switch" id="stDark"></label>

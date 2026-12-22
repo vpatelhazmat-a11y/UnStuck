@@ -43,6 +43,7 @@ import {
   quietNotifications,
   onInbox,
   requestReview,
+  scrollCheck,
   shareImage,
   takeInbox,
 } from './native';
@@ -2811,9 +2812,25 @@ function openSettings(): void {
   openSheet($('#setOv'), $('#setClose'));
   void drawAlerts();
   drawNudges();
+  void drawScroll();
   $('#ctRow').hidden = !countsOpen || S.sample;
   $<HTMLInputElement>('#ctOn').checked = C.yes === true;
   if (syncer.on) void syncer.run();
+}
+
+/** The scroll check: a switch on Android, a short how-to on iPhone, nothing in a browser. */
+async function drawScroll(): Promise<void> {
+  $('#scSec').hidden = platform === 'web';
+  $('#scIphone').hidden = platform !== 'ios';
+  $('#scAndroid').hidden = platform !== 'android';
+  if (platform !== 'android') return;
+  const s = await scrollCheck.status();
+  $<HTMLInputElement>('#scOn').checked = s.on;
+  $('#scAllow').hidden = !s.on || s.allowed;
+  $('#scNote').textContent =
+    s.on && !s.allowed
+      ? 'One more step: find Lilypip in the list and allow usage access.'
+      : 'Lilypip looks at whether a scrolling app, like Instagram, TikTok or YouTube, has been open. That stays on this phone and isn’t saved.';
 }
 
 function askDelete(): void {
@@ -2849,6 +2866,7 @@ function askDelete(): void {
         if (T.iv) clearInterval(T.iv);
         await notify.clearAll();
         await takeInbox();
+        await scrollCheck.set(false);
         await hideLiveTimer();
         clearWidgets();
         await sleep(500);
@@ -2889,6 +2907,13 @@ function wireSettings(): void {
     timerSide();
     await drawAlerts();
   });
+  $('#scOn').addEventListener('change', async (e) => {
+    const on = (e.target as HTMLInputElement).checked;
+    await scrollCheck.set(on);
+    if (on && (await notify.permission()) !== 'granted') await notify.ask();
+    await drawScroll();
+  });
+  $('#scAllow').addEventListener('click', () => void scrollCheck.openAccess());
   $('#ctOn').addEventListener('change', (e) => setCounts((e.target as HTMLInputElement).checked));
   $('#ndOn').addEventListener('change', async (e) => {
     N.on = (e.target as HTMLInputElement).checked;
@@ -3233,10 +3258,12 @@ export async function start(apiBase: string): Promise<void> {
   void loadRemoteConfig();
   onOpenUrl((u) => openLink(u.host, u.pathname.replace(/^\//, '')));
   notify.onAction(onNotify);
+  void notify.prepare();
   let opened = now();
   onAppState((active) => {
     if (active) {
       void readOutside();
+      if (!$('#setOv').hidden) void drawScroll();
       tally('open');
     } else void sendCounts();
     // A new day may have started while the app was away: routines wake, due labels move on.

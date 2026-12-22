@@ -17,6 +17,10 @@ import { isNative, platform } from './platform';
 interface UnstuckNativePlugin {
   setWidgetData(o: { json: string }): Promise<void>;
   takeInbox(): Promise<{ ops: unknown }>;
+  /** Android only. */
+  scrollStatus(): Promise<{ on: boolean; allowed: boolean }>;
+  setScroll(o: { on: boolean }): Promise<void>;
+  openUsageAccess(): Promise<void>;
   cancelSnooze(): Promise<void>;
   addListener(name: 'inbox', fn: () => void): Promise<unknown>;
   showTimer(o: { endsAt: number; title: string; text: string; paused: boolean; leftSec: number }): Promise<void>;
@@ -150,6 +154,22 @@ export function onInbox(fn: () => void): void {
 export async function cancelNativeSnooze(): Promise<void> {
   if (platform === 'android') await Native.cancelSnooze().catch(() => {});
 }
+
+/* ---------------- scroll check ---------------- */
+
+/** Android's switch and whether usage access is allowed. iPhone uses a Shortcuts automation instead (ScrollCheck.swift). */
+export const scrollCheck = {
+  async status(): Promise<{ on: boolean; allowed: boolean }> {
+    if (platform !== 'android') return { on: false, allowed: false };
+    return Native.scrollStatus().catch(() => ({ on: false, allowed: false }));
+  },
+  async set(on: boolean): Promise<void> {
+    if (platform === 'android') await Native.setScroll({ on }).catch(() => {});
+  },
+  async openAccess(): Promise<void> {
+    if (platform === 'android') await Native.openUsageAccess().catch(() => {});
+  },
+};
 
 /* ---------------- Lock Screen timer ---------------- */
 

@@ -24,4 +24,9 @@
     <string name="shortcut_start_long">Start five minutes</string>
     <string name="shortcut_pick">Pick for me</string>
     <string name="shortcut_pick_long">Let Pip pick something</string>
+    <string name="scroll_title">Still scrolling?</string>
+    <string name="scroll_step">No harm done. One tiny stone: %1$s</string>
+    <string name="scroll_body">No harm done. Fancy one tiny stone before the next video?</string>
+    <string name="scroll_late_title">It\'s getting late</string>
+    <string name="scroll_late_body">The stones can wait until morning. Sleep is a good next step.</string>
 </resources>
