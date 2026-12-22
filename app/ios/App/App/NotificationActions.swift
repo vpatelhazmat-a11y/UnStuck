@@ -52,9 +52,8 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        if handle(response, center) {
-            completionHandler()
-        } else if let capacitor {
+        if handle(response, center, completionHandler) { return }
+        if let capacitor {
             capacitor.userNotificationCenter?(center, didReceive: response, withCompletionHandler: completionHandler)
         } else {
             held = response
@@ -62,8 +61,8 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// True when the button was dealt with here.
-    private func handle(_ response: UNNotificationResponse, _ center: UNUserNotificationCenter) -> Bool {
+    /// Does what one of our own buttons asks, then calls `done`. False leaves the response to Capacitor.
+    private func handle(_ response: UNNotificationResponse, _ center: UNUserNotificationCenter, _ done: @escaping () -> Void) -> Bool {
         let content = response.notification.request.content
         // The notifications plugin keeps our `extra` under this key.
         guard let extra = content.userInfo["cap_extra"] as? [String: Any], let open = extra["open"] as? String else { return false }
@@ -76,29 +75,35 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
                 if Inbox.tick(task: task, step: step) == nil { Inbox.add(["op": "tick", "task": task, "step": step]) }
                 WidgetCenter.shared.reloadAllTimelines()
             }
-            return true
         case ("nudge", "later"):
             Inbox.add(["op": "later", "nid": nid, "task": task])
-            return true
         case ("nudge", "tonight"):
-            snooze(content, extra: extra, center)
             Inbox.add(["op": "tonight", "nid": nid, "task": task])
+            snooze(content, extra: extra, center, done)
             return true
         case ("pro", "later"):
-            return true
+            break
         default:
             return false
         }
+        done()
+        return true
     }
 
-    /// The same words again at 7 this evening, unless it's nearly that already.
-    private func snooze(_ content: UNNotificationContent, extra: [String: Any], _ center: UNUserNotificationCenter) {
+    /// The same words again at 7 this evening, unless it's nearly that already. iOS may stop the app
+    /// as soon as `done` is called, so that waits until the new notification is in.
+    private func snooze(
+        _ content: UNNotificationContent, extra: [String: Any], _ center: UNUserNotificationCenter, _ done: @escaping () -> Void
+    ) {
         let now = Date()
         let calendar = Calendar.current
         guard let at = calendar.date(bySettingHour: Self.evening, minute: 0, second: 0, of: now),
               at.timeIntervalSince(now) >= 30 * 60,
               let again = content.mutableCopy() as? UNMutableNotificationContent
-        else { return }
+        else {
+            done()
+            return
+        }
         again.body = content.body.replacingOccurrences(of: "\\btoday\\b", with: "tonight", options: .regularExpression)
         again.categoryIdentifier = "nudge-step"
         var extra = extra
@@ -106,6 +111,9 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate {
         extra["kind"] = "step"
         again.userInfo["cap_extra"] = extra
         let when = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: at)
-        center.add(UNNotificationRequest(identifier: Self.snoozeId, content: again, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
+        let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: false)
+        center.add(UNNotificationRequest(identifier: Self.snoozeId, content: again, trigger: trigger)) { _ in
+            DispatchQueue.main.async(execute: done)
+        }
     }
 }

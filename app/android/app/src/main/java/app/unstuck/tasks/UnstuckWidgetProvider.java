@@ -7,18 +7,23 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
+import androidx.annotation.Nullable;
 
 /** The "Next step" Home Screen widget: the task in focus, its next step, and the timer. */
 public class UnstuckWidgetProvider extends AppWidgetProvider {
 
-    static final String ACTION_REDRAW_ALL = "app.unstuck.tasks.REDRAW_WIDGETS";
+    private static final String ACTION_REDRAW_ALL = "app.unstuck.tasks.REDRAW_WIDGETS";
 
-    /** Ask every placed widget to redraw from the latest snapshot. */
+    /** Redraw every placed widget, of both kinds, from the latest snapshot. */
     static void refreshAll(Context ctx) {
+        refresh(ctx);
+        NowListWidgetProvider.refresh(ctx);
+    }
+
+    private static void refresh(Context ctx) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
         int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, UnstuckWidgetProvider.class));
         if (ids.length > 0) draw(ctx, mgr, ids);
@@ -31,15 +36,14 @@ public class UnstuckWidgetProvider extends AppWidgetProvider {
 
     private static void draw(Context ctx, AppWidgetManager mgr, int[] ids) {
         WidgetStore w = WidgetStore.load(ctx);
-        long nowMs = System.currentTimeMillis();
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_next);
 
-        WidgetStore.Task task = w == null ? null : (w.focus != null ? w.focus : (w.now.isEmpty() ? null : w.now.get(0)));
+        WidgetStore.Task task = w == null ? null : w.current();
         if (task == null) {
             v.setTextViewText(R.id.w_task, ctx.getString(R.string.app_name));
             v.setTextViewText(R.id.w_next, ctx.getString(R.string.widget_empty));
             v.setViewVisibility(R.id.w_progress, View.GONE);
-            v.setOnClickPendingIntent(R.id.w_root, UnstuckNativePlugin.openIntent(ctx, "unstuck://add"));
+            v.setOnClickPendingIntent(R.id.w_root, MainActivity.linkIntent(ctx, "unstuck://add"));
         } else {
             v.setTextViewText(R.id.w_task, task.title);
             int none = task.total == 0 ? R.string.widget_break : task.hasMore() ? R.string.widget_more : R.string.widget_all_done;
@@ -54,38 +58,35 @@ public class UnstuckWidgetProvider extends AppWidgetProvider {
             } else {
                 v.setViewVisibility(R.id.w_progress, View.GONE);
             }
-            v.setOnClickPendingIntent(R.id.w_root, UnstuckNativePlugin.openIntent(ctx, "unstuck://task/" + Uri.encode(task.id)));
+            v.setOnClickPendingIntent(R.id.w_root, MainActivity.linkIntent(ctx, MainActivity.taskLink(task.id)));
         }
 
         v.setViewVisibility(R.id.w_tick, task != null && task.next != null ? View.VISIBLE : View.GONE);
 
-        WidgetStore.Timer t = w == null ? null : w.timer;
-        if (t != null && t.runningAt(nowMs)) {
-            v.setViewVisibility(R.id.w_timer, View.VISIBLE);
-            v.setViewVisibility(R.id.w_timer_text, View.GONE);
-            v.setChronometer(R.id.w_timer, SystemClock.elapsedRealtime() + (t.endsAt - nowMs), null, true);
-            v.setChronometerCountDown(R.id.w_timer, true);
-            v.setOnClickPendingIntent(R.id.w_timer, UnstuckNativePlugin.openIntent(ctx, "unstuck://timer"));
-            scheduleRedraw(ctx, t.endsAt);
-        } else {
-            v.setChronometer(R.id.w_timer, SystemClock.elapsedRealtime(), null, false);
-            v.setViewVisibility(R.id.w_timer, View.GONE);
-            if (t != null) {
-                String label = "paused".equals(t.state)
-                    ? ctx.getString(R.string.widget_paused, UnstuckNativePlugin.clock(t.left))
-                    : ctx.getString(R.string.widget_times_up);
-                v.setTextViewText(R.id.w_timer_text, label);
-                v.setViewVisibility(R.id.w_timer_text, View.VISIBLE);
-            } else {
-                v.setViewVisibility(R.id.w_timer_text, View.GONE);
-            }
-        }
-
+        drawTimer(ctx, v, w == null ? null : w.timer, R.id.w_timer, R.id.w_timer_text);
         for (int id : ids) mgr.updateAppWidget(id, v);
     }
 
+    /** The timer on either widget: a live countdown while it runs, words when it's paused or over. */
+    static void drawTimer(Context ctx, RemoteViews v, @Nullable WidgetStore.Timer t, int countdown, int words) {
+        long nowMs = System.currentTimeMillis();
+        boolean running = t != null && t.runningAt(nowMs);
+        v.setViewVisibility(countdown, running ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(words, t != null && !running ? View.VISIBLE : View.GONE);
+        long base = SystemClock.elapsedRealtime() + (running ? t.endsAt - nowMs : 0);
+        v.setChronometer(countdown, base, null, running);
+        if (running) {
+            v.setChronometerCountDown(countdown, true);
+            v.setOnClickPendingIntent(countdown, MainActivity.linkIntent(ctx, "unstuck://timer"));
+            scheduleRedraw(ctx, t.endsAt);
+        } else if (t != null) {
+            boolean paused = "paused".equals(t.state);
+            v.setTextViewText(words, paused ? ctx.getString(R.string.widget_paused, TimerNotice.clock(t.left)) : ctx.getString(R.string.widget_times_up));
+        }
+    }
+
     /** Redraw every widget around the moment the timer ends, so none counts below zero. Inexact on purpose: no alarm permission needed. */
-    static void scheduleRedraw(Context ctx, long atMs) {
+    private static void scheduleRedraw(Context ctx, long atMs) {
         AlarmManager am = ctx.getSystemService(AlarmManager.class);
         if (am == null) return;
         Intent i = new Intent(ctx, UnstuckWidgetProvider.class).setAction(ACTION_REDRAW_ALL);
@@ -97,7 +98,6 @@ public class UnstuckWidgetProvider extends AppWidgetProvider {
     public void onReceive(Context ctx, Intent intent) {
         if (ACTION_REDRAW_ALL.equals(intent.getAction())) {
             refreshAll(ctx);
-            NowListWidgetProvider.refreshAll(ctx);
             return;
         }
         super.onReceive(ctx, intent);

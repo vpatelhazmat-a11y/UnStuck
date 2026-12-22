@@ -64,10 +64,12 @@ function drawBackup(): void {
   else box.innerHTML = syncer.on ? statusView() : offerView();
 }
 
-const offerView =
-  (): string => `<p class="sub">Keep your tasks safe if you lose your phone, and the same on all your phones. They’re encrypted on this phone first, so no one else can read them. Not even us.</p>
-<div class="sheetbtns"><button class="btn tom" id="bkOn">Turn on backup</button><button class="btn line" id="bkJoin">I have a recovery code</button></div>
+function offerView(): string {
+  const findButton = account.signedIn ? '<button class="btn line" id="bkFind">Find my backup</button>' : '';
+  return `<p class="sub">Keep your tasks safe if you lose your phone, and the same on all your phones. They’re encrypted on this phone first, so no one else can read them. Not even us.</p>
+<div class="sheetbtns"><button class="btn tom" id="bkOn">Turn on backup</button>${findButton}<button class="btn line" id="bkJoin">I have a recovery code</button></div>
 ${MESSAGE}`;
+}
 
 function codeView(): string {
   // Lines may break between the groups of four, never inside one.
@@ -170,15 +172,36 @@ async function work(button: HTMLButtonElement, label: string, run: () => Promise
 async function turnOn(): Promise<void> {
   // A backup deleted from another phone is let go first.
   if (syncer.on) await syncer.disable(false);
+  // One saved by another phone comes before a new one, which would take the place of its code.
+  if (account.signedIn && (await openSaved())) return;
   code = await syncer.enable();
   void account.keepCode();
   show('code');
   $('#bkSaved').focus();
 }
 
+/** Open the backup saved with the person's account. False when there is none to open. */
+async function openSaved(): Promise<boolean> {
+  const backup = await account.openSaved();
+  if (backup.found === 'unreachable') throw backup.error;
+  if (backup.found !== 'opened') return false;
+  joined(backup.tasks);
+  return true;
+}
+
+async function find(): Promise<void> {
+  if (await openSaved()) return;
+  show('main');
+  message('No saved backup found. If you have a recovery code, you can use that.');
+}
+
 async function join(typed: string): Promise<void> {
   const added = await syncer.join(typed);
   void account.keepCode();
+  joined(added);
+}
+
+function joined(added: number): void {
   show('main');
   toast(added ? `Restored ${plural(added, 'task')} from your backup.` : 'Backup is on. Your tasks will stay in step.');
 }
@@ -197,6 +220,7 @@ const BUTTONS: Readonly<Record<string, (button: HTMLButtonElement) => void | Pro
   bkOn: (b) => (isPro() ? work(b, 'Turning on…', turnOn) : openPaywall('Backup and sync are part of Lilypip Pro.')),
   bkNew: (b) => (isPro() ? work(b, 'Turning on…', turnOn) : openPaywall('Backup and sync are part of Lilypip Pro.')),
   bkPro: () => openPaywall('Backing up new changes is part of Lilypip Pro.'),
+  bkFind: (b) => work(b, 'Looking…', find),
   bkJoin: () => {
     show('join');
     $('#bkIn').focus();

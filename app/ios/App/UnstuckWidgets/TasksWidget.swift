@@ -47,9 +47,9 @@ private struct TimerLine: View {
         HStack(spacing: 4) {
             Image(systemName: over ? "checkmark.circle.fill" : (timer.state == "paused" ? "pause.circle.fill" : "timer"))
             if over {
-                Text("Time's up")
+                Text("Time’s up")
             } else if timer.state == "running" {
-                Text(timerInterval: Date()...max(Date(), timer.endDate), countsDown: true)
+                Text(timerInterval: timer.span, countsDown: true)
                     .monospacedDigit()
             } else {
                 Text("\(Brand.clock(timer.left)) left")
@@ -133,7 +133,7 @@ struct NextStepView: View {
     @Environment(\.widgetFamily) private var family
     let entry: TasksEntry
 
-    private var task: WidgetData.Task? { entry.data?.focus ?? entry.data?.now.first }
+    private var task: WidgetData.Task? { entry.data?.current }
 
     var body: some View {
         switch family {
@@ -186,7 +186,7 @@ struct NextStepView: View {
                     .font(.headline)
                     .lineLimit(2)
                 if let t = entry.data?.timer, !entry.timerOver, t.state == "running" {
-                    Text(timerInterval: Date()...max(Date(), t.endDate), countsDown: true)
+                    Text(timerInterval: t.span, countsDown: true)
                         .font(.caption2.weight(.bold))
                         .monospacedDigit()
                 } else if task.total > 0 {
@@ -205,7 +205,7 @@ struct NextStepView: View {
     private var circular: some View {
         Group {
             if let t = entry.data?.timer, t.state == "running", !entry.timerOver {
-                ProgressView(timerInterval: t.startDate...t.endDate, countsDown: true) {
+                ProgressView(timerInterval: t.span, countsDown: true) {
                     Image(systemName: "timer")
                 } currentValueLabel: {
                     Image(systemName: "timer")
@@ -233,7 +233,7 @@ struct NextStepView: View {
     private var inline: some View {
         Group {
             if let t = entry.data?.timer, t.state == "running", !entry.timerOver {
-                Text(timerInterval: Date()...max(Date(), t.endDate), countsDown: true)
+                Text(timerInterval: t.span, countsDown: true)
             } else if let task {
                 Text("Next: \(task.next ?? task.title)")
             } else {

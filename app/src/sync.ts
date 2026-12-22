@@ -73,6 +73,9 @@ interface ApiLike {
   code?: string | null;
 }
 
+/** True when a code will never open a backup: it was deleted, or the code is wrong. Anything else may work later. */
+export const opensNothing = (e: unknown): boolean => e instanceof SyncCodeError || problemFor(e) === 'gone';
+
 function problemFor(e: unknown): SyncProblem {
   const err = e as ApiLike;
   if (err?.code === 'not_found' || err?.code === 'forbidden') return 'gone';

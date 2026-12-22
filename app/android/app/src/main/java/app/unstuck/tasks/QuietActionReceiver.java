@@ -5,8 +5,6 @@ import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.net.Uri;
-import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import java.util.Calendar;
 import org.json.JSONException;
@@ -55,7 +53,9 @@ public class QuietActionReceiver extends BroadcastReceiver {
         String task = extra.optString("task");
         int nid = extra.optInt("nid", 0);
         if ("timer".equals(open) && "done".equals(button)) {
-            Inbox.tick(ctx, task, extra.optString("step"));
+            String step = extra.optString("step");
+            // Not on a widget right now? Leave the note anyway; the app checks it.
+            if (!task.isEmpty() && !step.isEmpty() && !Inbox.tick(ctx, task, step)) Inbox.add(ctx, Inbox.tickNote(task, step));
         } else if ("nudge".equals(open) && "later".equals(button)) {
             Inbox.add(ctx, Inbox.note("later", "nid", nid, "task", task));
         } else if ("nudge".equals(open) && "tonight".equals(button)) {
@@ -91,23 +91,9 @@ public class QuietActionReceiver extends BroadcastReceiver {
     }
 
     private static void showTonight(Context ctx, Intent intent) {
-        if (!UnstuckNativePlugin.canNotify(ctx)) return;
         String task = intent.getStringExtra("task");
-        String link = task == null || task.isEmpty() ? "unstuck://home" : "unstuck://task/" + Uri.encode(task);
-        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, "nudge")
-            .setSmallIcon(R.drawable.ic_stat_unstuck)
-            .setColor(0xFF2F45FF)
-            .setContentTitle(intent.getStringExtra("title"))
-            .setContentText(intent.getStringExtra("body"))
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(intent.getStringExtra("body")))
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setAutoCancel(true)
-            .setContentIntent(UnstuckNativePlugin.openIntent(ctx, link));
-        try {
-            NotificationManagerCompat.from(ctx).notify(SNOOZE_ID, b.build());
-        } catch (SecurityException ignored) {
-            // Permission withdrawn between the check and the call.
-        }
+        String link = task == null || task.isEmpty() ? "unstuck://home" : MainActivity.taskLink(task);
+        Notices.show(ctx, SNOOZE_ID, Notices.nudge(ctx, intent.getStringExtra("title"), intent.getStringExtra("body"), link));
     }
 
     /** What a widget's tick button sends. `slot` keeps the buttons on one widget apart. */

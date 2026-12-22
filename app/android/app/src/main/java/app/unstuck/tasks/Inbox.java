@@ -20,19 +20,21 @@ final class Inbox {
 
     private Inbox() {}
 
-    static synchronized void add(Context ctx, JSONObject note) {
+    /** False when the note could not be kept. */
+    static synchronized boolean add(Context ctx, JSONObject note) {
         SharedPreferences p = prefs(ctx);
         JSONArray all = read(p);
-        if (all.length() >= MAX_NOTES) return;
+        if (all.length() >= MAX_NOTES) return false;
         try {
             note.put("at", System.currentTimeMillis());
         } catch (JSONException e) {
-            return;
+            return false;
         }
         all.put(note);
         // commit, not apply: a receiver's process can be gone a moment later.
         p.edit().putString(KEY, all.toString()).commit();
         UnstuckNativePlugin.inboxChanged();
+        return true;
     }
 
     /** Every note, oldest first. Reading empties the queue. */
@@ -43,13 +45,20 @@ final class Inbox {
         return all;
     }
 
-    static void tick(Context ctx, String task, String step) {
-        if (task == null || task.isEmpty() || step == null || step.isEmpty()) return;
-        add(ctx, note("tick", "task", task, "step", step));
-        if (WidgetStore.tick(ctx, task, step)) {
-            UnstuckWidgetProvider.refreshAll(ctx);
-            NowListWidgetProvider.refreshAll(ctx);
-        }
+    /**
+     * Tick a step without the app: leave the note, and move the widgets on right away.
+     * False when no widget shows that step as the next one, so a double tap counts once.
+     */
+    static synchronized boolean tick(Context ctx, String task, String step) {
+        String moved = WidgetStore.ticked(WidgetStore.json(ctx), task, step);
+        if (moved == null || !add(ctx, tickNote(task, step))) return false;
+        WidgetStore.save(ctx, moved);
+        UnstuckWidgetProvider.refreshAll(ctx);
+        return true;
+    }
+
+    static JSONObject tickNote(String task, String step) {
+        return note("tick", "task", task, "step", step);
     }
 
     /** Text from another app's share sheet, for the notepad. */

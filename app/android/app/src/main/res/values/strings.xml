@@ -11,7 +11,7 @@
     <string name="widget_all_done">All stones crossed</string>
     <string name="widget_stones">%1$d of %2$d stones</string>
     <string name="widget_paused">%1$s left</string>
-    <string name="widget_times_up">Time\'s up</string>
+    <string name="widget_times_up">Time’s up</string>
     <string name="widget_now_label">Now</string>
     <string name="widget_now_title">Now</string>
     <string name="widget_now_description">Your Now pile, with the next step of each task.</string>
@@ -27,6 +27,6 @@
     <string name="scroll_title">Still scrolling?</string>
     <string name="scroll_step">No harm done. One tiny stone: %1$s</string>
     <string name="scroll_body">No harm done. Fancy one tiny stone before the next video?</string>
-    <string name="scroll_late_title">It\'s getting late</string>
+    <string name="scroll_late_title">It’s getting late</string>
     <string name="scroll_late_body">The stones can wait until morning. Sleep is a good next step.</string>
 </resources>

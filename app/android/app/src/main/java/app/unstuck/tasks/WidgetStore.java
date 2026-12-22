@@ -60,13 +60,19 @@ final class WidgetStore {
     private WidgetStore() {}
 
     static void save(Context ctx, String json) {
-        prefs(ctx).edit().putString(KEY, json).apply();
+        // commit, not apply: a widget button's process can be gone a moment later.
+        prefs(ctx).edit().putString(KEY, json).commit();
+    }
+
+    @Nullable
+    static String json(Context ctx) {
+        return prefs(ctx).getString(KEY, null);
     }
 
     /** The latest snapshot, or null when the app hasn't written one or it can't be read. */
     @Nullable
     static WidgetStore load(Context ctx) {
-        String json = prefs(ctx).getString(KEY, null);
+        String json = json(ctx);
         if (json == null) return null;
         try {
             JSONObject o = new JSONObject(json);
@@ -83,32 +89,35 @@ final class WidgetStore {
             JSONObject t = o.optJSONObject("timer");
             if (t != null) w.timer = new Timer(t);
             return w;
-        } catch (Exception e) {
+        } catch (JSONException e) {
             return null;
         }
     }
 
-    /**
-     * Move the snapshot on after a step was ticked outside the app, so the widgets
-     * show the next one right away. False when that step isn't the next one any more.
-     */
-    static synchronized boolean tick(Context ctx, String id, String step) {
-        String json = prefs(ctx).getString(KEY, null);
-        if (json == null) return false;
+    /** The task to show when there's room for one. */
+    @Nullable
+    Task current() {
+        if (focus != null) return focus;
+        return now.isEmpty() ? null : now.get(0);
+    }
+
+    /** The snapshot with one step ticked wherever that task appears, or null when that step isn't the next one any more. */
+    @Nullable
+    static String ticked(@Nullable String json, String id, String step) {
+        if (json == null) return null;
         try {
             JSONObject o = new JSONObject(json);
             boolean hit = move(o.optJSONObject("focus"), id, step);
             JSONArray list = o.optJSONArray("now");
             if (list != null) for (int i = 0; i < list.length(); i++) hit |= move(list.optJSONObject(i), id, step);
-            if (hit) prefs(ctx).edit().putString(KEY, o.toString()).commit();
-            return hit;
+            return hit ? o.toString() : null;
         } catch (JSONException e) {
-            return false;
+            return null;
         }
     }
 
     private static boolean move(@Nullable JSONObject t, String id, String step) throws JSONException {
-        if (t == null || !id.equals(t.optString("id")) || t.isNull("next") || !step.equals(t.optString("next"))) return false;
+        if (t == null || !t.optString("id").equals(id) || t.isNull("next") || !t.optString("next").equals(step)) return false;
         JSONArray rest = t.optJSONArray("rest");
         JSONArray left = new JSONArray();
         if (rest != null) for (int i = 1; i < rest.length(); i++) left.put(rest.optString(i));

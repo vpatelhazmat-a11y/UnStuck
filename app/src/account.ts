@@ -1,4 +1,5 @@
 import type { AccountResponse, SignInProvider } from '@unstuck/shared';
+import { opensNothing } from './sync';
 
 /**
  * Optional sign-in, and the backup key that follows it.
@@ -29,13 +30,15 @@ export interface AccountDeps {
   save(a: AccountResponse | null): void;
 }
 
-export interface SignInResult {
-  account: AccountResponse;
-  /** Tasks brought back from a backup found in the keychain, or null if none was found. */
-  restored: number | null;
-  /** A saved backup was found but couldn't be opened (for example, it was deleted). */
-  restoreFailed: boolean;
-}
+/** What became of the backup whose code is saved in the keychain. */
+export type SavedBackup =
+  /** No code is saved, or this phone has a backup already. */
+  | { found: 'none' }
+  | { found: 'opened'; tasks: number }
+  /** It was deleted, so its code opens nothing. */
+  | { found: 'gone' }
+  /** Not just now, for example without a connection. The code stays saved. */
+  | { found: 'unreachable'; error: unknown };
 
 export class Account {
   constructor(private readonly d: AccountDeps) {}
@@ -52,28 +55,28 @@ export class Account {
     return this.state.signedIn;
   }
 
-  async signIn(): Promise<SignInResult> {
+  /** Sign in, and open the backup saved by another phone if there is one. */
+  async signIn(): Promise<SavedBackup> {
     const provider = this.d.provider;
     if (!provider) throw new Error('Sign-in is not available here.');
     const { nonce } = await this.d.api.signInNonce();
     const { idToken } = await this.d.nativeSignIn(provider, nonce);
     const account = await this.d.api.signIn(provider, idToken, nonce);
     this.d.save(account);
-    let restored: number | null = null;
-    let restoreFailed = false;
-    if (this.d.backup.on) {
-      await this.keepCode();
-    } else {
-      const code = await this.d.synced.get();
-      if (code) {
-        try {
-          restored = await this.d.backup.join(code);
-        } catch {
-          restoreFailed = true;
-        }
-      }
+    if (!this.d.backup.on) return this.openSaved();
+    await this.keepCode();
+    return { found: 'none' };
+  }
+
+  /** Open the backup whose code is in the keychain. Tasks from it are added to any already here. */
+  async openSaved(): Promise<SavedBackup> {
+    const code = await this.d.synced.get();
+    if (!code) return { found: 'none' };
+    try {
+      return { found: 'opened', tasks: await this.d.backup.join(code) };
+    } catch (error) {
+      return opensNothing(error) ? { found: 'gone' } : { found: 'unreachable', error };
     }
-    return { account, restored, restoreFailed };
   }
 
   /** Save this phone's recovery code to the keychain. Call after backup is turned on while signed in. */
@@ -119,10 +122,5 @@ export class Account {
     } catch {
       return this.state;
     }
-  }
-
-  /** Forget the account on this phone only (after "Delete my data"). */
-  clearLocal(): void {
-    this.d.save(null);
   }
 }

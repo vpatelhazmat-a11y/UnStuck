@@ -32,7 +32,8 @@ struct WidgetData: Codable {
         let total: Int
 
         var endDate: Date { Date(timeIntervalSince1970: endsAt / 1000) }
-        var startDate: Date { endDate.addingTimeInterval(-Double(total)) }
+        /// From start to end. Never backwards, which would crash the widget, whatever the snapshot says.
+        var span: ClosedRange<Date> { endDate.addingTimeInterval(-Double(max(0, total)))...endDate }
     }
 
     let v: Int
@@ -42,6 +43,10 @@ struct WidgetData: Codable {
     let nowCount: Int
     let timer: Timer?
 
+    /// The task to show when there's room for one.
+    var current: Task? { focus ?? now.first }
+
+    /// Must match the App Group in App.entitlements and UnstuckWidgets.entitlements.
     static let appGroup = "group.app.unstuck.tasks"
     static let key = "widget.v1"
 
@@ -77,9 +82,9 @@ struct WidgetData: Codable {
     /// What the widget gallery shows before the app has run.
     static let preview = WidgetData(
         v: 1, updated: 0,
-        focus: Task(id: "preview", title: "Do the taxes", next: "Find last year's return", done: 3, total: 7),
+        focus: Task(id: "preview", title: "Do the taxes", next: "Find last year’s return", done: 3, total: 7),
         now: [
-            Task(id: "preview", title: "Do the taxes", next: "Find last year's return", done: 3, total: 7),
+            Task(id: "preview", title: "Do the taxes", next: "Find last year’s return", done: 3, total: 7),
             Task(id: "p2", title: "Reply to Sam", next: nil, done: 0, total: 0),
             Task(id: "p3", title: "Book the dentist", next: "Find the number", done: 0, total: 3),
         ],

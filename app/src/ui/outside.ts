@@ -9,6 +9,7 @@ import { countCrossed } from '../progress';
 import { noteSnoozed, nudges, saveNudges, snoozeTonight } from '../reminders';
 import { byId, persist, redraw, state } from '../state';
 import { tally } from '../totals';
+import { publishWidgets } from '../widgets';
 import { crossNextStone, finishTask } from './crossing';
 import { addTasks, addToNotepad, goToNotepad } from './dump';
 import { openJar } from './jar';
@@ -126,7 +127,7 @@ export async function readOutside(): Promise<void> {
   if (stones || added) {
     persist();
     redraw();
-  }
+  } else publishWidgets(); // A widget may show a tick that didn't count here.
   // The Lock Screen timer names the next stone, which may have moved on.
   if (stones) tellPhone();
   if (ticked) sayTicked(ticked, stones);

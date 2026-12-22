@@ -1,10 +1,11 @@
 import type { AccountResponse } from '@unstuck/shared';
 import { describe, expect, it } from 'vitest';
 import { Account, type AccountDeps } from '../src/account';
+import { SyncCodeError } from '../src/sync';
 
 class Canceled extends Error {}
 
-function setup(opts: { backupOn?: boolean; synced?: string | null; joinFails?: boolean; provider?: 'apple' | 'google' | null } = {}) {
+function setup(opts: { backupOn?: boolean; synced?: string | null; joinFails?: unknown; provider?: 'apple' | 'google' | null } = {}) {
   const calls: string[] = [];
   let saved: AccountResponse | null = null;
   let synced: string | null = opts.synced ?? null;
@@ -37,7 +38,7 @@ function setup(opts: { backupOn?: boolean; synced?: string | null; joinFails?: b
       },
       code: async () => (backupOn ? 'CODE-ON-THIS-PHONE' : null),
       join: async (c) => {
-        if (opts.joinFails) throw new Error('gone');
+        if (opts.joinFails) throw opts.joinFails;
         calls.push(`join:${c}`);
         backupOn = true;
         return 3;
@@ -52,9 +53,8 @@ function setup(opts: { backupOn?: boolean; synced?: string | null; joinFails?: b
 describe('optional sign-in', () => {
   it('passes the server nonce to Apple and the token to the server', async () => {
     const t = setup();
-    const r = await t.acc.signIn();
+    await t.acc.signIn();
     expect(t.calls[0]).toBe('signIn:apple:tok-apple-n-123:n-123');
-    expect(r.account.signedIn).toBe(true);
     expect(t.acc.signedIn).toBe(true);
   });
 
@@ -62,21 +62,33 @@ describe('optional sign-in', () => {
     const t = setup({ backupOn: true });
     const r = await t.acc.signIn();
     expect(t.synced()).toBe('CODE-ON-THIS-PHONE');
-    expect(r.restored).toBeNull();
+    expect(r).toEqual({ found: 'none' });
   });
 
   it('on a new phone, finds the saved code and restores the backup', async () => {
     const t = setup({ synced: 'SAVED-CODE' });
     const r = await t.acc.signIn();
     expect(t.calls).toContain('join:SAVED-CODE');
-    expect(r.restored).toBe(3);
+    expect(r).toEqual({ found: 'opened', tasks: 3 });
   });
 
-  it('a saved code that no longer works still signs in', async () => {
-    const t = setup({ synced: 'OLD-CODE', joinFails: true });
-    const r = await t.acc.signIn();
-    expect(r.account.signedIn).toBe(true);
-    expect(r.restoreFailed).toBe(true);
+  it('signs in even when the saved backup was deleted or its code is broken', async () => {
+    for (const joinFails of [{ code: 'not_found' }, new SyncCodeError('no')]) {
+      const t = setup({ synced: 'OLD-CODE', joinFails });
+      expect(await t.acc.signIn()).toEqual({ found: 'gone' });
+      expect(t.acc.signedIn).toBe(true);
+    }
+  });
+
+  it('keeps the saved code, and can try again, when the backup is only out of reach', async () => {
+    const offline = { kind: 'offline' };
+    const opts = { synced: 'SAVED-CODE', joinFails: offline as unknown };
+    const t = setup(opts);
+    expect(await t.acc.signIn()).toEqual({ found: 'unreachable', error: offline });
+    expect(t.acc.signedIn).toBe(true);
+    expect(t.synced()).toBe('SAVED-CODE');
+    opts.joinFails = undefined;
+    expect(await t.acc.openSaved()).toEqual({ found: 'opened', tasks: 3 });
   });
 
   it('closing the Apple sheet changes nothing', async () => {

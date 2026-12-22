@@ -32,8 +32,7 @@ enum ScrollCheck {
         let at = now.addingTimeInterval(delay)
         let content = UNMutableNotificationContent()
         let hour = Calendar.current.component(.hour, from: at)
-        let data = WidgetData.load()
-        let task = data?.focus ?? data?.now.first
+        let task = WidgetData.load()?.current
         if hour >= 22 || hour < 6 {
             content.title = "It’s getting late"
             content.body = "The stones can wait until morning. Sleep is a good next step."
@@ -57,7 +56,6 @@ enum ScrollCheck {
     }
 }
 
-@available(iOS 16.0, *)
 enum ScrollMoment: String, AppEnum {
     case opened
     case closed
@@ -69,7 +67,6 @@ enum ScrollMoment: String, AppEnum {
     ]
 }
 
-@available(iOS 16.0, *)
 struct ScrollCheckIntent: AppIntent {
     static let title: LocalizedStringResource = "Scroll check"
     static let description = IntentDescription("For an automation: 20 minutes after a scrolling app opens, Pip offers one small step. Twice a day at most.")

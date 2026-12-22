@@ -1,4 +1,5 @@
 import type { SignInProvider } from '@unstuck/shared';
+import type { SavedBackup } from '../account';
 import { ApiError } from '../api';
 import { $, clicked } from '../dom';
 import { SignInCanceled, signInProvider } from '../native';
@@ -69,13 +70,24 @@ function accountError(e: unknown): string {
   return 'Something went wrong. Please try again.';
 }
 
+function signedInMessage(backup: SavedBackup): string {
+  switch (backup.found) {
+    case 'none':
+      return 'Signed in.';
+    case 'opened':
+      return backup.tasks ? `Signed in. Restored ${plural(backup.tasks, 'task')} from your backup.` : 'Signed in. Your backup is on.';
+    case 'gone':
+      return 'Signed in. Your saved backup was deleted, so you can start a new one.';
+    case 'unreachable':
+      return 'Signed in. Your backup is safe, but out of reach right now. Tap “Find my backup” in a bit.';
+  }
+}
+
 async function signIn(): Promise<void> {
-  const { restored, restoreFailed } = await account.signIn();
+  const backup = await account.signIn();
   drawAccount();
   refreshBackupPanel();
-  if (restoreFailed) toast('Signed in. Your saved backup couldn’t be opened, so you can start a new one.');
-  else if (restored === null) toast('Signed in.');
-  else toast(restored ? `Signed in. Restored ${plural(restored, 'task')} from your backup.` : 'Signed in. Your backup is on.');
+  toast(signedInMessage(backup));
   $('#acOut').focus();
 }
 
