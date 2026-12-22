@@ -1,24 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DAY,
-  buddyLine,
-  dayString,
-  daysUntil,
-  dueFromText,
-  dueLabel,
-  isDay,
-  pickScore,
-  newId,
-  pruneDone,
-  pickTask,
-  resumeCandidate,
-  reviveTasks,
-  sampleTasks,
-  whenLabel,
-  winsData,
-  winsText,
-  type Task,
-} from '../src/model';
+import { DAY, dayString, daysUntil, dueFromText, dueLabel, isDay, whenLabel } from '../src/days';
+import { newId, pickScore, pickTask, pruneDone, resumeCandidate, reviveTasks, sampleTasks, type Task } from '../src/model';
+import { buddyLine } from '../src/pipLines';
+import { winsData, winsText } from '../src/wins';
 
 const task = (over: Partial<Task> = {}): Task => ({
   id: newId(),

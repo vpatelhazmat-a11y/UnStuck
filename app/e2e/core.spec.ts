@@ -254,7 +254,7 @@ test('Pip looks back on the week on a Monday, once', async ({ page }) => {
   await page.locator('#fAddIn').fill('fill the can');
   await page.locator('#fAdd button').click();
   await page.locator('#fSteps .chk').first().click();
-  await expect(page.locator('#planSub')).toHaveText('1 of 1 stones');
+  await expect(page.locator('#planSub')).toHaveText('1 of 1 stone');
   await page.waitForTimeout(600);
   await page.evaluate(() => sessionStorage.clear());
   await page.clock.setSystemTime(new Date('2026-06-15T09:00:00'));

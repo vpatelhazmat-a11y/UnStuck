@@ -1,4 +1,5 @@
-import type { NudgeContext } from './nudge';
+import type { NudgeContext, Subject } from './nudge';
+import { plural } from './text';
 
 /**
  * Pip's nudge library. Each notification is built from parts (a title, a
@@ -146,22 +147,24 @@ function clip(s: string, n: number): string {
   return t.length <= n ? t : `${t.slice(0, n - 1).trimEnd()}…`;
 }
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+/** The task a nudge of this kind talks about. */
+export const subjectOf = (fam: Family, ctx: NudgeContext): Subject | null => (fam === 'due' ? ctx.due : (ctx.half ?? ctx.focus));
 
 /** Fill a part with the person's own task, step and counts. */
-export function fill(text: string, ctx: NudgeContext, fam?: Family): string {
-  const due = fam === 'due' ? ctx.due : null;
-  const step = due ? (due.step ?? '') : (ctx.half?.step ?? ctx.focus?.step ?? '');
-  const task = due ? due.title : (ctx.half?.title ?? ctx.focus?.title ?? '');
-  const out = text
-    .replace('{cue}', clip(ctx.focus?.cue ?? '', MAX_TASK))
-    .replace('{week}', plural(ctx.week ?? 0, 'stone', 'stones'))
-    .replace('{when}', due?.when ?? 'soon')
-    .replace('{step}', clip(step, MAX_STEP))
-    .replace('{task}', clip(task, MAX_TASK))
-    .replace('{left}', plural(ctx.half?.left ?? 1, 'stone', 'stones'))
-    .replace('{open}', plural(ctx.open, 'thing', 'things'))
-    .replace('{n}', plural(ctx.yesterday, 'stone', 'stones'));
+export function fill(text: string, ctx: NudgeContext, fam: Family): string {
+  const about = subjectOf(fam, ctx);
+  const words: Readonly<Record<string, string>> = {
+    task: clip(about?.title ?? '', MAX_TASK),
+    step: clip(about?.step ?? '', MAX_STEP),
+    cue: clip(ctx.focus?.cue ?? '', MAX_TASK),
+    when: ctx.due?.when ?? 'soon',
+    left: plural(ctx.half?.left ?? 1, 'stone'),
+    open: plural(ctx.open, 'thing'),
+    n: plural(ctx.yesterday, 'stone'),
+    week: plural(ctx.week, 'stone'),
+  };
+  // In one pass, so nothing inside the person's own words is ever read as a blank to fill.
+  const out = text.replace(/\{(\w+)\}/g, (_, name: string) => words[name] ?? '');
   // A step that starts a sentence gets a capital letter.
   return out.charAt(0).toUpperCase() + out.slice(1);
 }
@@ -191,7 +194,7 @@ export function compose(fam: Family, tone: Tone, ctx: NudgeContext, rand: () => 
   const usable = all.filter(([c, a]) => {
     if (fam === 'due' && !ctx.due?.step && cores[c]!.includes('{step}')) return false;
     // The person's own "when" only fits the task it was written for.
-    if (cores[c]!.includes('{cue}') && (!ctx.focus?.cue || (ctx.half && ctx.half.title !== ctx.focus.title))) return false;
+    if (cores[c]!.includes('{cue}') && (!ctx.focus?.cue || (ctx.half && ctx.half.id !== ctx.focus.id))) return false;
     return !(fit.brief && /five minutes/i.test(asks[a]!));
   });
   const fresh = usable.filter(([c, a]) => !avoid.has(`${fam}.${c}.${a}`));

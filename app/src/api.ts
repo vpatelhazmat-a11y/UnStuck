@@ -71,6 +71,8 @@ export interface ApiOptions {
   now?: () => number;
   /** Apple App Attest / Play Integrity. Absent in a browser. */
   deviceCheck?: DeviceCheck;
+  /** The AI helps left changed, or the server refused this phone. */
+  onChange?: () => void;
 }
 
 interface StoredToken {
@@ -122,18 +124,21 @@ export class Api {
   private tokenCache: StoredToken | null | undefined = undefined;
   /** Set when the server refuses this device; stops retrying until restart. */
   private refused = false;
-  quota: QuotaInfo | null;
 
   constructor(private readonly opts: ApiOptions) {
     this.base = opts.baseUrl.replace(/\/+$/, '');
     this.f = opts.fetch ?? fetch.bind(globalThis);
     this.now = opts.now ?? Date.now;
-    this.quota = store.get<QuotaInfo | null>('quota', null);
   }
 
   /** False when this build has no server or the server refused the device. */
   get enabled(): boolean {
     return Boolean(this.base) && !this.refused;
+  }
+
+  /** How many AI helps are left, as the server last told us. */
+  get quota(): QuotaInfo | null {
+    return store.get<QuotaInfo | null>('quota', null);
   }
 
   get deviceId(): string {
@@ -182,8 +187,8 @@ export class Api {
   }
 
   private setQuota(q: QuotaInfo): void {
-    this.quota = q;
     store.set('quota', q);
+    this.opts.onChange?.();
   }
 
   /* ---------------- device token ---------------- */
@@ -216,7 +221,10 @@ export class Api {
     );
     if (r.status !== 200) {
       const e = this.fail(r.status, r.data);
-      if (e.kind === 'off') this.refused = true;
+      if (e.kind === 'off') {
+        this.refused = true;
+        this.opts.onChange?.();
+      }
       throw e;
     }
     if (proof) this.opts.deviceCheck?.keep(proof.keyId);

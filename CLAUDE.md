@@ -29,7 +29,7 @@ The app was called Unstuck until December 2026. Code names keep the old word on 
 
 | Path | What |
 | --- | --- |
-| `app/` | The phone app: Capacitor 9 + Vite + TypeScript. `app/src/app.ts` is the UI, `app/ios` and `app/android` the native projects, `app/ios/App/UnstuckWidgets` the iPhone widgets and Lock Screen timer. |
+| `app/` | The phone app: Capacitor 9 + Vite + TypeScript. `app/src/app.ts` starts it, each part of the screen has its own file in `app/src/ui`, and `app/src/state.ts` holds the tasks; `app/ios` and `app/android` the native projects, `app/ios/App/UnstuckWidgets` the iPhone widgets and Lock Screen timer. |
 | `worker/` | The backend on Cloudflare Workers: Durable Objects, D1, rate limits, AI calls, device checks, RevenueCat webhook, encrypted backup. |
 | `shared/` | Types, limits and validators used by both. |
 | `docs/` | Brief, setup, architecture, runbook, security, Pip's character guide. |

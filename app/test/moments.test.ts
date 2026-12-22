@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { countStone, freshMoments, mayAskReview, mayOffer, recapWeek, reviveMoments, weekStart, OFFER_EVERY, REVIEW_EVERY } from '../src/moments';
-import { winsData, winsText, type Task } from '../src/model';
+import type { Task } from '../src/model';
+import { countStone, freshMoments, mayAskReview, mayOffer, OFFER_EVERY, recapWeek, REVIEW_EVERY, reviveMoments, weekStart } from '../src/moments';
+import { winsData, winsText } from '../src/wins';
 
 /** Monday 2026-01-05, local time. */
 const at = (day: number, h = 12): number => new Date(2026, 0, day, h).getTime();

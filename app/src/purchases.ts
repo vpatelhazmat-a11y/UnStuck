@@ -85,17 +85,23 @@ const KIND: Partial<Record<PACKAGE_TYPE, PlanKind>> = {
 class RevenueCatStore implements Store {
   readonly available = true;
   private packages = new Map<string, PurchasesPackage>();
+  private appUserId = '';
   private ready: Promise<void> | null = null;
 
   constructor(private readonly apiKey: string) {}
 
   configure(appUserId: string): Promise<void> {
-    this.ready ??= Purchases.configure({ apiKey: this.apiKey, appUserID: appUserId });
-    return this.ready;
+    this.appUserId = appUserId;
+    return this.need();
   }
 
+  /** RevenueCat has to be set up before anything else. If that failed, the next call tries again. */
   private async need(): Promise<void> {
-    if (!this.ready) throw new StoreError('Purchases are not set up yet.');
+    if (!this.appUserId) throw new StoreError('Purchases are still loading. Please try again in a moment.');
+    this.ready ??= Purchases.configure({ apiKey: this.apiKey, appUserID: this.appUserId }).catch((e: unknown) => {
+      this.ready = null;
+      throw e;
+    });
     await this.ready;
   }
 
@@ -143,7 +149,7 @@ class RevenueCatStore implements Store {
       const code = (e as { code?: PURCHASES_ERROR_CODE }).code;
       if (code === PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) return 'cancelled';
       if (code === PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR) return 'pending';
-      throw new StoreError((e as Error)?.message || 'The purchase did not go through.');
+      throw e;
     }
   }
 

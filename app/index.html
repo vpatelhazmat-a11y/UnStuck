@@ -133,7 +133,7 @@
    <p class="sub" id="pondSub"></p>
    <div class="looks" id="looks" role="group" aria-label="What Pip wears"></div>
   </section>
-  <div class="sheetbtns"><button class="btn tom" id="winsShare">Share a picture</button><button class="btn line" id="winsCopy">Copy as text</button><button class="btn line" id="winsClose">Close</button></div>
+  <div class="sheetbtns"><button class="btn tom" id="winsShare">Share a picture</button><button class="btn line" id="winsCopy">Copy as text</button><button class="btn line" id="winsClose" data-close>Close</button></div>
   <textarea id="copyBox" hidden readonly aria-label="Text to copy"></textarea>
   <p class="fine" id="winsPro" hidden>Want more help next week? <button class="linkbtn" id="winsProBtn">See Pro</button></p>
  </div>
@@ -145,13 +145,13 @@
   <canvas id="shareCv" role="img" aria-label="Your win as a picture"></canvas>
   <label class="swrow" id="shareNameRow"><span><b>Show what it was</b><small>Off, the picture only says how many stones.</small></span><input type="checkbox" role="switch" id="shareName"></label>
   <p class="pmsg" id="shareMsg" role="status"></p>
-  <div class="sheetbtns"><button class="btn tom" id="shareGo">Share</button><button class="btn line" id="shareClose">Not now</button></div>
+  <div class="sheetbtns"><button class="btn tom" id="shareGo">Share</button><button class="btn line" id="shareClose" data-close>Not now</button></div>
  </div>
 </div>
 <div class="ovl sit" id="sitOv" hidden role="dialog" aria-modal="true" aria-labelledby="sitH">
  <div class="sitin">
   <h2 id="sitH" class="sr">Sitting with Pip</h2>
-  <div class="sittop"><button class="ico" id="sitSound" aria-pressed="false" aria-label="River sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 8c3-3 6 3 9 0s6-3 9 0M3 13c3-3 6 3 9 0s6-3 9 0M3 18c3-3 6 3 9 0s6-3 9 0"/></svg></button><button class="ico" id="sitClose" aria-label="Close">✕</button></div>
+  <div class="sittop"><button class="ico" id="sitSound" aria-pressed="false" aria-label="River sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 8c3-3 6 3 9 0s6-3 9 0M3 13c3-3 6 3 9 0s6-3 9 0M3 18c3-3 6 3 9 0s6-3 9 0"/></svg></button><button class="ico" id="sitClose" data-close aria-label="Close">✕</button></div>
   <p id="sitTask"></p>
   <p id="sitStep"></p>
   <b id="sitTime">5:00</b>
@@ -177,7 +177,7 @@
   <button class="btn tom wide" id="proBuy">Continue</button>
   <p class="fine" id="proFine"></p>
   <p class="prolinks"><button class="linkbtn" id="proRestore">Restore purchases</button><span aria-hidden="true">·</span><a id="proTerms" target="_blank" rel="noopener noreferrer">Terms of Use</a><span aria-hidden="true">·</span><a id="proPrivacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
-  <button class="btn line wide" id="proClose">Not now</button>
+  <button class="btn line wide" id="proClose" data-close>Not now</button>
  </div>
 </div>
 <div class="ovl" id="careOv" hidden role="dialog" aria-modal="true" aria-labelledby="careH">
@@ -190,7 +190,7 @@
    <li><b>In immediate danger:</b> call your local emergency number.</li>
   </ul>
   <p class="sub">Your list is still here whenever you want it. Nothing you typed is kept by Pip.</p>
-  <div class="sheetbtns"><a class="btn tom" href="tel:988">Call or text 988</a><button class="btn line" id="careClose">Back to my list</button></div>
+  <div class="sheetbtns"><a class="btn tom" href="tel:988">Call or text 988</a><button class="btn line" id="careClose" data-close>Back to my list</button></div>
  </div>
 </div>
 <div class="ovl" id="setOv" hidden role="dialog" aria-modal="true" aria-labelledby="setH">
@@ -241,7 +241,7 @@
   </section>
   <p class="prolinks" id="rateRow" hidden><a id="setRate" target="_blank" rel="noopener noreferrer">Rate Lilypip in the store</a></p>
   <p class="prolinks"><a id="setPrivacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a><span aria-hidden="true">·</span><a id="setTerms" target="_blank" rel="noopener noreferrer">Terms of Use</a><span aria-hidden="true">·</span><span class="ver" id="setVer"></span></p>
-  <button class="btn line wide" id="setClose">Done</button>
+  <button class="btn line wide" id="setClose" data-close>Done</button>
  </div>
 </div>
 <div class="ovl" id="askOv" hidden role="alertdialog" aria-modal="true" aria-labelledby="askH" aria-describedby="askBody">

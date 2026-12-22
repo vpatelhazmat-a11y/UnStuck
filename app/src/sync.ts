@@ -178,13 +178,17 @@ export class Syncer {
     this.running = (async () => {
       do {
         this.again = false;
+        const keys = this.keys;
+        let problem: SyncProblem = null;
         try {
           await this.cycle(false);
-          this.status.problem = this.d.canWrite() || !unsent(this.state!).length ? null : 'pro';
+          if (this.state && unsent(this.state).length && !this.d.canWrite()) problem = 'pro';
         } catch (e) {
-          this.status.problem = problemFor(e);
+          problem = problemFor(e);
         }
-      } while (this.again && this.status.problem === null);
+        // If backup was turned off or started over meanwhile, how this run went no longer matters.
+        if (this.keys === keys) this.status.problem = problem;
+      } while (this.again && this.on && this.status.problem === null);
     })();
     try {
       await this.running;
@@ -249,6 +253,8 @@ export class Syncer {
     const keys = this.keys!;
     const st = this.state!;
     const clock = this.clock!;
+    /** Backup was turned off, or started over, while this run was waiting. */
+    const stopped = (): boolean => this.keys !== keys;
     this.status.busy = true;
     this.emit();
     try {
@@ -258,10 +264,12 @@ export class Syncer {
       for (;;) {
         const batch = this.d.canWrite() || create ? this.nextBatch(st) : [];
         const changes = await this.seal(keys, batch);
+        if (stopped()) return;
         const res = await this.d.transport.sync({ space: keys.space, key: keys.key, since: st.seq, changes, ...(create && first ? { create: true } : {}) });
         first = false;
         markSent(st, batch);
         const rows = await this.open(keys, res.rows);
+        if (stopped()) return;
         const touched = applyRemote(st, rows, clock, this.d.now());
         if (touched.size) {
           tasks = materialize(st, this.d.tasks(), touched);
@@ -277,7 +285,7 @@ export class Syncer {
       this.persist();
       this.status.lastOk = this.d.now();
     } finally {
-      this.status.busy = false;
+      if (!stopped()) this.status.busy = false;
     }
   }
 

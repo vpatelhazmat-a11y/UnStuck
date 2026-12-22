@@ -1,11 +1,11 @@
 import { SecureStoragePlugin } from 'capacitor-secure-storage-plugin';
 
 /**
- * Small secrets that must not sit in ordinary app storage: the backup
- * secret. On iPhone this is the Keychain (readable after first unlock,
- * carried over by encrypted iPhone backups); on Android, storage encrypted
- * with a Keystore key. In a browser build it falls back to localStorage,
- * which is only used for development.
+ * Small secrets that must not sit in ordinary app storage: the backup secret
+ * and this phone's token for our server. On iPhone this is the Keychain
+ * (readable after first unlock, carried over by encrypted iPhone backups); on
+ * Android, storage encrypted with a Keystore key. In a browser build it falls
+ * back to localStorage, which is only used for development.
  */
 
 const PREFIX = 'unstuck.secret.';
@@ -36,14 +36,3 @@ export const secrets: Secrets = {
     }
   },
 };
-
-/** For tests. */
-export function memorySecrets(): Secrets & { data: Map<string, string> } {
-  const data = new Map<string, string>();
-  return {
-    data,
-    get: async (n) => data.get(n) ?? null,
-    set: async (n, v) => void data.set(n, v),
-    remove: async (n) => void data.delete(n),
-  };
-}

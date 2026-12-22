@@ -1,4 +1,9 @@
-import { compose, type Family, type Moment, type Tone, TONES } from './nudgeText';
+import { DAY, daysUntil } from './days';
+import { nextStep, started, stonesDone, type Task } from './model';
+import { weekStart } from './moments';
+import { compose, subjectOf, TONES, type Family, type Moment, type Tone } from './nudgeText';
+import { isOpen } from './routine';
+import { stonesBetween } from './wins';
 
 /**
  * Pip's daily nudge: a small learning engine that runs only on the phone.
@@ -17,18 +22,21 @@ import { compose, type Family, type Moment, type Tone, TONES } from './nudgeText
  * person comes back. The Sunday recap takes that day's place, and a snoozed
  * nudge comes back only because the person asked for it.
  *
+ * Every nudge is worded for the day it arrives, not the day it is planned:
+ * "due tomorrow" written on a Monday would be wrong by Wednesday.
+ *
  * Nothing here leaves the device. Pure functions over a small state object,
  * so the whole thing is easy to test.
  */
 
-export const DAY = 864e5;
 const MIN = 6e4;
 /** A nudge "worked" if a stone is crossed this long after it arrives. */
 export const WINDOW = 30 * MIN;
 /** Wordings seen this recently are rested. */
 const REST = 14 * DAY;
 /** Days after the last visit to send a comeback nudge. After the last one, silence. */
-export const COMEBACK_DAYS = [2, 4, 7, 14] as const;
+export const COMEBACK_DAYS: readonly number[] = [2, 4, 7, 14];
+const LAST_COMEBACK = Math.max(...COMEBACK_DAYS);
 
 export interface SlotInfo {
   /** First hour (local). */
@@ -94,20 +102,27 @@ export interface NudgeState {
   asked: number;
 }
 
-/** What the app knows right now, so the message can point at something real. */
+/** A task a nudge can point at, and its next step if it has one. */
+export interface Subject {
+  id: string;
+  title: string;
+  step: string | null;
+}
+
+/** How things stand on the day a nudge arrives, so its words can point at something real. */
 export interface NudgeContext {
-  /** The task in focus and its next step, if there is one. */
-  focus: { title: string; step: string | null; cue?: string } | null;
-  /** A started plan that still has stones left. */
-  half: { title: string; step: string; left: number } | null;
+  /** The task in focus. */
+  focus: (Subject & { cue?: string }) | null;
+  /** A started task that still has stones left. */
+  half: (Subject & { left: number }) | null;
   /** Open tasks across the piles. */
   open: number;
-  /** Stones crossed yesterday. */
+  /** Stones crossed the day before. */
   yesterday: number;
   /** Stones crossed since Monday, for the Sunday recap. */
-  week?: number;
-  /** An open task due today or tomorrow: it takes priority. */
-  due?: { title: string; step: string | null; when: 'today' | 'tomorrow' } | null;
+  week: number;
+  /** An open task due that day or the next: it takes priority. */
+  due: (Subject & { when: 'today' | 'tomorrow' }) | null;
 }
 
 export interface Plan {
@@ -291,6 +306,28 @@ function pickBest<T>(opts: readonly T[], belief: (o: T) => Arm, rand: () => numb
   return best;
 }
 
+/* ---------------- what there is to say ---------------- */
+
+const subject = (t: Task): Subject => ({ id: t.id, title: t.title, step: nextStep(t)?.t ?? null });
+
+/** How things will stand at `at`, if nothing changes before then. */
+export function nudgeContext(tasks: readonly Task[], focusId: string | null, at: number): NudgeContext {
+  const open = tasks.filter((t) => isOpen(t, at));
+  const focus = open.find((t) => t.id === focusId);
+  const half = focus && started(focus) ? focus : open.find(started);
+  const today = startOfDay(at);
+  // The soonest due date wins.
+  const due = (['today', 'tomorrow'] as const).map((when, n) => ({ when, task: open.find((t) => t.due && daysUntil(t.due, at) === n) })).find((x) => x.task);
+  return {
+    focus: focus ? { ...subject(focus), cue: focus.cue } : null,
+    half: half ? { ...subject(half), left: half.steps.length - stonesDone(half) } : null,
+    open: open.length,
+    yesterday: stonesBetween(tasks, addDays(today, -1), today),
+    week: stonesBetween(tasks, weekStart(at), at),
+    due: due?.task ? { ...subject(due.task), when: due.when } : null,
+  };
+}
+
 /* ---------------- planning ---------------- */
 
 function startOfDay(t: number): number {
@@ -378,24 +415,27 @@ function sundayOf(t: number): number {
 
 /**
  * Work out the nudges to schedule from now on: today's or tomorrow's daily
- * nudge, then comeback nudges in case the app isn't opened again. Call it
- * each time the app opens or goes to the background; it replaces the last plan.
+ * nudge, then the ones for if the app isn't opened again: comebacks, and the
+ * day before something is due. Call it each time the app opens or goes to the
+ * background; it replaces the last plan. `contextAt` tells how things stand
+ * at a moment.
  */
-export function plan(s: NudgeState, ctx: NudgeContext, now: number, rand: () => number = Math.random, taskId?: string): Plan[] {
+export function plan(s: NudgeState, contextAt: (at: number) => NudgeContext, now: number, rand: () => number = Math.random): Plan[] {
   if (!s.on) return [];
   const today = startOfDay(now);
   const last = s.lastActive || now;
   const away = Math.floor((today - startOfDay(last)) / DAY);
-  if (away > COMEBACK_DAYS[COMEBACK_DAYS.length - 1]!) return [];
+  if (away > LAST_COMEBACK) return [];
 
   const recent = new Set(s.sent.filter((x) => now - x.at < REST).map((x) => x.tpl));
   const out: Plan[] = [];
   let id = FIRST_ID;
-  const make = (when: number, slot: number, asked: Family[]): void => {
+  const make = (when: number, slot: number, only?: Family): void => {
+    const ctx = contextAt(when);
     let at = when;
-    let fams = asked;
+    let fams = only ? [only] : families(ctx);
     // Sunday of a week with stones in it: look back together instead of pointing forward.
-    if ((ctx.week ?? 0) > 0 && s.ignored < 3 && !ctx.due && startOfDay(at) === sundayOf(now)) {
+    if (ctx.week > 0 && s.ignored < 3 && !ctx.due && startOfDay(at) === sundayOf(now)) {
       fams = ['recap'];
       if (typeof s.slot !== 'number') {
         const d = new Date(at);
@@ -417,14 +457,14 @@ export function plan(s: NudgeState, ctx: NudgeContext, now: number, rand: () => 
       title: m.title,
       body: m.body,
       kind: kindOf(fam),
-      task: fam === 'next' || fam === 'half' || fam === 'due' ? taskId : undefined,
+      task: fam === 'next' || fam === 'half' || fam === 'due' ? subjectOf(fam, ctx)?.id : undefined,
     });
   };
 
   // Today's or tomorrow's daily nudge. Skipped today if a stone was already crossed
   // or a nudge already went out; after three ignored in a row, only every third day.
   const gap = s.ignored >= 3 ? 3 : 1;
-  const lastSent = s.sent.filter((x) => x.at <= now).reduce((m, x) => Math.max(m, x.at), 0);
+  const lastSent = Math.max(0, ...s.sent.filter((x) => x.at <= now).map((x) => x.at));
   let first = today;
   const doneToday = s.lastStone >= today || lastSent >= today;
   if (doneToday) first = addDays(today, 1);
@@ -433,19 +473,21 @@ export function plan(s: NudgeState, ctx: NudgeContext, now: number, rand: () => 
   let at = timeIn(s, slot, first, rand);
   if (at <= now + 10 * MIN) {
     // This slot has passed today: try a later slot today, else the same slot tomorrow.
-    const later = SLOTS.findIndex((sl, i) => i > slot && timeIn(s, i, first, () => 0) > now + 10 * MIN);
+    const later = SLOTS.findIndex((_, i) => i > slot && timeIn(s, i, first, () => 0) > now + 10 * MIN);
     if (first === today && later >= 0 && typeof s.slot !== 'number') at = timeIn(s, later, first, rand);
     else at = timeIn(s, slot, addDays(first, 1), rand);
   }
   const daySlot = SLOTS.findIndex((sl) => new Date(at).getHours() >= sl.from && new Date(at).getHours() < sl.to);
-  make(at, Math.max(0, daySlot), families(ctx));
+  make(at, Math.max(0, daySlot));
 
-  // Comebacks, counted from the last visit, after the daily nudge.
-  for (const d of COMEBACK_DAYS) {
+  // The days after that, counted from the last visit.
+  for (let d = 1; d <= LAST_COMEBACK; d++) {
     const day = addDays(startOfDay(last), d);
     if (day <= startOfDay(at)) continue;
+    const dueNext = s.ignored < 3 && contextAt(day).due?.when === 'tomorrow';
+    if (!dueNext && !COMEBACK_DAYS.includes(d)) continue;
     const sl = chooseSlot(s, day, rand);
-    make(timeIn(s, sl, day, rand), sl, ['back']);
+    make(timeIn(s, sl, day, rand), sl, dueNext ? 'due' : 'back');
   }
   return out.filter((p) => p.id <= LAST_ID);
 }

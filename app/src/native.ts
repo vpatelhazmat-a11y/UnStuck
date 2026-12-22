@@ -116,7 +116,7 @@ let lastJson = '';
 let pending: ReturnType<typeof setTimeout> | null = null;
 
 /** Send a new snapshot to the widgets. Unchanged snapshots are skipped; bursts are merged. */
-export function publishWidgets(data: Omit<WidgetData, 'v' | 'updated'>): void {
+export function sendWidgets(data: Omit<WidgetData, 'v' | 'updated'>): void {
   if (!isNative) return;
   const json = JSON.stringify({ v: 1, ...data });
   if (json === lastJson) return;
@@ -130,7 +130,7 @@ export function publishWidgets(data: Omit<WidgetData, 'v' | 'updated'>): void {
 }
 
 export function clearWidgets(): void {
-  publishWidgets({ focus: null, now: [], nowCount: 0, timer: null });
+  sendWidgets({ focus: null, now: [], nowCount: 0, timer: null });
 }
 
 /* ---------------- things done outside the app ---------------- */

@@ -48,6 +48,22 @@ beforeEach(() => {
 });
 
 describe('Api', () => {
+  it('reads the saved AI allowance, and says when it changes', async () => {
+    const { f } = fakeFetch((path) =>
+      path === '/v1/device/register'
+        ? { status: 200, body: { token: 'tok1', expiresAt: Date.now() + 864e5 } }
+        : { status: 200, body: { result: { items: [{ title: 'Pay rent', bucket: 'now' }], concern: false }, quota, via: 'primary' } },
+    );
+    const seen: unknown[] = [];
+    const api = new Api({ baseUrl: 'https://api.test', appVersion: '0.1.0', platform: 'web', fetch: f, onChange: () => seen.push(api.quota) });
+    expect(api.quota).toBeNull();
+    // Storage is read after the app has started, not when this object is made.
+    mem.set('quota', { ...quota, remaining: 2 });
+    expect(api.quota?.remaining).toBe(2);
+    await api.sort({ text: 'x' });
+    expect(seen).toEqual([quota]);
+  });
+
   it('registers once, reuses the token, and normalizes results', async () => {
     const { api, calls } = make((path) => {
       if (path === '/v1/device/register') return { status: 200, body: { token: 'tok1', expiresAt: Date.now() + 864e5 } };

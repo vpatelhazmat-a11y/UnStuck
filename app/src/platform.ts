@@ -42,10 +42,15 @@ export function hideNativeSplash(): void {
 
 /** Run when the app goes to the background or comes back. */
 export function onAppState(fn: (active: boolean) => void): void {
-  if (isNative) {
-    App.addListener('appStateChange', ({ isActive }) => fn(isActive)).catch(() => {});
-  }
-  document.addEventListener('visibilitychange', () => fn(document.visibilityState === 'visible'));
+  let active = true;
+  // Phones report each change twice, once from the system and once from the page.
+  const report = (now: boolean): void => {
+    if (now === active) return;
+    active = now;
+    fn(now);
+  };
+  if (isNative) App.addListener('appStateChange', ({ isActive }) => report(isActive)).catch(() => {});
+  document.addEventListener('visibilitychange', () => report(document.visibilityState === 'visible'));
 }
 
 /** Android back button: give the app a chance to close a sheet first. */

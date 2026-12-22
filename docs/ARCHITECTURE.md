@@ -9,7 +9,7 @@ Everything the person relies on (their piles, stones, timer, wins, body double) 
 ```
 Phone (Capacitor app)
   ├─ On-device storage (Capacitor Preferences)
-  ├─ Offline sorter + starter library (app/src/offline.ts)
+  ├─ Offline sorter + starter library (app/src/offline.ts, recipes.ts)
   └─ Api client (app/src/api.ts): device token, timeouts, one retry, plain error kinds
         │ HTTPS, JSON, max 16 KB per AI request
         ▼
@@ -22,6 +22,18 @@ Cloudflare Worker (worker/src/index.ts)
         ├─ Circuit breaker: skips the primary for 60 s after repeated failures
         └─ Amazon Bedrock (optional fallback, same model)
 ```
+
+## Inside the app
+
+`app/src/app.ts` starts everything and is the only file that knows about every part. The rest falls into three groups:
+
+- **Rules**, with no screen and no storage, so they are easy to test: `model.ts` (tasks), `days.ts`, `routine.ts`, `wins.ts`, `nudge.ts` and `nudgeText.ts`, `moments.ts`, `counts.ts`, `offline.ts` and `recipes.ts`, `backup.ts` and `sync.ts`, `track.ts` (where the stones go).
+- **State and services**: `state.ts` holds the tasks and is the only way to change them. `progress.ts`, `reminders.ts` and `totals.ts` keep what follows from a crossed stone. `services.ts` sets up the server client, the store, backup and sign-in once.
+- **The screen**, one file for each part, in `app/src/ui/`. Each has a `wire…` function that `app.ts` calls once.
+
+Parts don't call each other to stay up to date. A change is announced with a signal (`events.ts`), such as `redrawn` after any change to the tasks or `proChanged` when Pro starts or ends, and whoever cares listens. That keeps the imports one-way: no file needs another that needs it back.
+
+An undo or a button that is pressed later looks its task up again by id, because a sync may have replaced it meanwhile.
 
 ## An AI request, step by step
 

@@ -1,4 +1,5 @@
-import { DAY, dayString, daysUntil, type Task } from './model';
+import { DAY, dayString, daysUntil } from './days';
+import type { Task } from './model';
 
 /**
  * Routines: tasks that come back. When a repeating task is finished, the
@@ -32,6 +33,8 @@ export function toRepeat(x: unknown): number[] | undefined {
 }
 
 export const repeatValue = (r: readonly number[] | undefined): string => (r ?? []).join('');
+
+export const repeatName = (r: readonly number[]): string => REPEATS.find((x) => x.v === repeatValue(r))?.n ?? 'Repeats';
 
 /** Resting until a later day, so it stays out of the piles for now. */
 export function resting(t: Task, now: number = Date.now()): boolean {

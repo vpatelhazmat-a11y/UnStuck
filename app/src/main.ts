@@ -9,10 +9,7 @@ import '@fontsource/atkinson-hyperlegible/700.css';
 import './styles.css';
 import { start } from './app';
 
-// Empty when the build has no backend: the app then runs fully on-device.
-const apiBase = (import.meta.env.VITE_API_URL ?? '').trim();
-
-start(apiBase).catch((e: unknown) => {
+start().catch((e: unknown) => {
   // Last-resort guard: never leave a blank screen.
   console.error('Lilypip failed to start', e instanceof Error ? e.name : e);
   document.body.insertAdjacentHTML(
