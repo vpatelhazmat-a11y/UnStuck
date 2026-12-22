@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NudgeContext } from '../src/nudge';
 import { rng } from '../src/track';
-import { ASKS, CLOSERS, CORES, TITLES, TONES, combinations, compose, fill, type Family } from '../src/nudgeText';
+import { ASKS, CLOSERS, CORES, MOMENTS, TITLES, TONES, combinations, compose, fill, type Family } from '../src/nudgeText';
 
 const FAMS = Object.keys(CORES) as Family[];
 const ctx = (over: Partial<NudgeContext> = {}): NudgeContext => ({
@@ -9,6 +9,7 @@ const ctx = (over: Partial<NudgeContext> = {}): NudgeContext => ({
   half: { title: 'Clean the kitchen', step: 'load the dishwasher', left: 3 },
   open: 7,
   yesterday: 2,
+  week: 9,
   due: { title: 'Rent form', step: 'find the form', when: 'tomorrow' },
   ...over,
 });
@@ -40,6 +41,7 @@ function* everyPart(): Generator<string> {
     yield* TITLES[t];
     yield* CLOSERS[t];
   }
+  for (const x of Object.values(MOMENTS)) yield* x;
   for (const f of FAMS) {
     yield* CORES[f];
     yield* ASKS[f];
@@ -57,7 +59,7 @@ describe('Pip’s nudge library', () => {
   });
 
   it('keeps titles short enough for a Lock Screen', () => {
-    for (const t of TONES) for (const x of TITLES[t]) expect(x.length, x).toBeLessThanOrEqual(24);
+    for (const x of [...Object.values(TITLES).flat(), ...Object.values(MOMENTS).flat()]) expect(x.length, x).toBeLessThanOrEqual(24);
   });
 
   it('can make tens of thousands of different nudges', () => {
@@ -114,5 +116,14 @@ describe('Pip’s nudge library', () => {
       expect(m.body).toContain('today');
       expect(m.body).not.toContain('Next stone');
     }
+  });
+
+  it('uses the person’s own start cue only when there is one, and only for that task', () => {
+    const r = rng(2);
+    const bodies = (c: NudgeContext): string[] => Array.from({ length: 200 }, () => compose('next', 'plain', c, r).body);
+    const focus = { title: 'Do my taxes', step: 'open the tax folder', cue: 'after coffee' };
+    expect(bodies(ctx({ half: null, focus })).some((b) => b.startsWith('After coffee: open the tax folder.'))).toBe(true);
+    expect(bodies(ctx({ focus })).some((b) => b.includes('coffee'))).toBe(false);
+    expect(bodies(ctx({ half: null })).some((b) => b.startsWith(':'))).toBe(false);
   });
 });

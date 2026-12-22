@@ -1,4 +1,4 @@
-import { compose, type Family, type Tone, TONES } from './nudgeText';
+import { compose, type Family, type Moment, type Tone, TONES } from './nudgeText';
 
 /**
  * Pip's daily nudge: a small learning engine that runs only on the phone.
@@ -14,7 +14,8 @@ import { compose, type Family, type Tone, TONES } from './nudgeText';
  * Hard limits that learning can never override: one nudge a day at most,
  * none in quiet hours, none on a day a stone was already crossed, backing
  * off after three ignored nudges, and silence after 14 days away until the
- * person comes back.
+ * person comes back. The Sunday recap takes that day's place, and a snoozed
+ * nudge comes back only because the person asked for it.
  *
  * Nothing here leaves the device. Pure functions over a small state object,
  * so the whole thing is easy to test.
@@ -75,6 +76,11 @@ export interface NudgeState {
   /** When stones get crossed, by local hour, slowly fading. */
   hours: number[];
   slots: Arm[];
+  /** The same two for Saturdays and Sundays, which run on different clocks. */
+  weHours: number[];
+  weSlots: Arm[];
+  /** Typical minutes in the app per visit, slowly fading. 0 = not known yet. */
+  visit: number;
   /** Keyed `${family}.${tone}`. */
   msgs: Record<string, Arm>;
   sent: Sent[];
@@ -91,13 +97,15 @@ export interface NudgeState {
 /** What the app knows right now, so the message can point at something real. */
 export interface NudgeContext {
   /** The task in focus and its next step, if there is one. */
-  focus: { title: string; step: string | null } | null;
+  focus: { title: string; step: string | null; cue?: string } | null;
   /** A started plan that still has stones left. */
   half: { title: string; step: string; left: number } | null;
   /** Open tasks across the piles. */
   open: number;
   /** Stones crossed yesterday. */
   yesterday: number;
+  /** Stones crossed since Monday, for the Sunday recap. */
+  week?: number;
   /** An open task due today or tomorrow: it takes priority. */
   due?: { title: string; step: string | null; when: 'today' | 'tomorrow' } | null;
 }
@@ -112,13 +120,19 @@ export interface Plan {
   title: string;
   body: string;
   /** Which buttons the notification shows. */
-  kind: 'step' | 'pick' | 'dump';
+  kind: 'step' | 'due' | 'pick' | 'dump' | 'recap';
   /** Task to open, if any. */
   task?: string;
 }
 
 const FIRST_ID = 3001;
 const LAST_ID = 3099;
+/** "Snooze to tonight" has its own id, so re-planning doesn't cancel it. */
+export const SNOOZE_ID = 3100;
+/** When the Sunday recap arrives, unless the person fixed a time of day. */
+const RECAP_HOUR = 18;
+/** A due nudge offers "Tonight" only when it arrives before this hour. */
+const TONIGHT = 19;
 
 export function freshState(): NudgeState {
   return {
@@ -127,6 +141,9 @@ export function freshState(): NudgeState {
     slot: 'learn',
     hours: Array.from({ length: 24 }, () => 0),
     slots: SLOTS.map(() => ({ a: 1, b: 1 })),
+    weHours: Array.from({ length: 24 }, () => 0),
+    weSlots: SLOTS.map(() => ({ a: 1, b: 1 })),
+    visit: 0,
     msgs: {},
     sent: [],
     ignored: 0,
@@ -147,8 +164,8 @@ export function reviveState(x: unknown): NudgeState {
   const f = freshState();
   if (!x || typeof x !== 'object') return f;
   const o = x as Partial<NudgeState>;
-  const hours = Array.isArray(o.hours) && o.hours.length === 24 ? o.hours.map((h) => Math.max(0, num(h, 0))) : f.hours;
-  const slots = Array.isArray(o.slots) && o.slots.length === SLOTS.length ? o.slots.map(arm) : f.slots;
+  const day = (x: unknown): number[] => (Array.isArray(x) && x.length === 24 ? x.map((h) => Math.max(0, num(h, 0))) : [...f.hours]);
+  const arms = (x: unknown): Arm[] => (Array.isArray(x) && x.length === SLOTS.length ? x.map(arm) : f.slots.map((a) => ({ ...a })));
   const msgs: Record<string, Arm> = {};
   if (o.msgs && typeof o.msgs === 'object') for (const [k, v] of Object.entries(o.msgs)) msgs[k] = arm(v);
   const sent = Array.isArray(o.sent)
@@ -159,8 +176,11 @@ export function reviveState(x: unknown): NudgeState {
     v: 1,
     on: o.on !== false,
     slot,
-    hours,
-    slots,
+    hours: day(o.hours),
+    slots: arms(o.slots),
+    weHours: day(o.weHours),
+    weSlots: arms(o.weSlots),
+    visit: Math.max(0, Math.min(120, num(o.visit, 0))),
     msgs,
     sent,
     ignored: Math.max(0, Math.floor(num(o.ignored, 0))),
@@ -172,13 +192,25 @@ export function reviveState(x: unknown): NudgeState {
 
 /* ---------------- learning ---------------- */
 
+const isWeekend = (t: number): boolean => [0, 6].includes(new Date(t).getDay());
+const hoursFor = (s: NudgeState, t: number): number[] => (isWeekend(t) ? s.weHours : s.hours);
+const slotsFor = (s: NudgeState, t: number): Arm[] => (isWeekend(t) ? s.weSlots : s.slots);
+
+/** A visit to the app ended after this many minutes. Short visits get shorter asks. */
+export function noteVisit(s: NudgeState, minutes: number): void {
+  const m = Math.max(0, Math.min(120, minutes));
+  if (m < 0.1) return;
+  s.visit = s.visit ? s.visit * 0.8 + m * 0.2 : m;
+}
+
 /** The person opened the app or crossed a stone. */
 export function noteActivity(s: NudgeState, t: number, kind: 'open' | 'stone'): void {
   s.lastActive = Math.max(s.lastActive, t);
   if (kind !== 'stone') return;
   s.lastStone = Math.max(s.lastStone, t);
-  for (let i = 0; i < 24; i++) s.hours[i]! *= 0.97;
-  s.hours[new Date(t).getHours()]! += 1;
+  const hours = hoursFor(s, t);
+  for (let i = 0; i < 24; i++) hours[i]! *= 0.97;
+  hours[new Date(t).getHours()]! += 1;
   for (const x of s.sent) if (!x.acted && t >= x.at && t <= x.at + WINDOW) x.acted = true;
   s.ignored = 0;
 }
@@ -194,8 +226,10 @@ export function settle(s: NudgeState, now: number): void {
   for (const x of s.sent) {
     if (x.scored || now < x.at + WINDOW) continue;
     x.scored = true;
+    // A recap is a look back, not a push: nothing to learn, and no harm if it's left alone.
+    if (x.fam === 'recap') continue;
     const r = x.acted ? 1 : x.opened ? 0.5 : 0;
-    const sl = s.slots[x.slot];
+    const sl = slotsFor(s, x.at)[x.slot];
     if (sl) {
       sl.a += r;
       sl.b += 1 - r;
@@ -272,17 +306,19 @@ function addDays(t: number, n: number): number {
 }
 
 /** Which slot: the person's choice, or learned (with when they tend to cross stones as a head start). */
-function chooseSlot(s: NudgeState, rand: () => number): number {
+function chooseSlot(s: NudgeState, day: number, rand: () => number): number {
   if (typeof s.slot === 'number') return s.slot;
-  const total = s.hours.reduce((x, y) => x + y, 0) || 1;
+  const hours = hoursFor(s, day);
+  const slots = slotsFor(s, day);
+  const total = hours.reduce((x, y) => x + y, 0) || 1;
   const idx = SLOTS.map((_, i) => i);
   return pickBest(
     idx,
     (i) => {
       const sl = SLOTS[i]!;
       let h = 0;
-      for (let k = sl.from; k < sl.to; k++) h += s.hours[k]!;
-      const a = s.slots[i]!;
+      for (let k = sl.from; k < sl.to; k++) h += hours[k]!;
+      const a = slots[i]!;
       return { a: a.a + (2 * h) / total, b: a.b };
     },
     rand,
@@ -292,11 +328,12 @@ function chooseSlot(s: NudgeState, rand: () => number): number {
 /** A time inside the slot: the hour this person is most active in, at a round-ish minute. */
 function timeIn(s: NudgeState, slot: number, day: number, rand: () => number): number {
   const sl = SLOTS[slot]!;
+  const hours = hoursFor(s, day);
   let hour = sl.from + 1;
   let top = 0;
   for (let h = sl.from; h < sl.to; h++)
-    if (s.hours[h]! > top) {
-      top = s.hours[h]!;
+    if (hours[h]! > top) {
+      top = hours[h]!;
       hour = h;
     }
   const d = new Date(day);
@@ -316,7 +353,27 @@ function families(ctx: NudgeContext): Family[] {
 }
 
 function kindOf(fam: Family): Plan['kind'] {
-  return fam === 'next' || fam === 'half' || fam === 'due' ? 'step' : fam === 'dump' ? 'dump' : 'pick';
+  if (fam === 'due' || fam === 'dump' || fam === 'recap') return fam;
+  return fam === 'next' || fam === 'half' ? 'step' : 'pick';
+}
+
+/** Which part of the day a nudge lands in, so its words fit. */
+export function momentOf(at: number): Moment {
+  if (isWeekend(at)) return 'weekend';
+  const h = new Date(at).getHours();
+  return h < 11 ? 'morning' : h < 14 ? 'midday' : h < 17 ? 'afternoon' : 'evening';
+}
+
+/** "Snooze to tonight": 7 PM today, or null when it's already too close to that. */
+export function tonight(now: number): number | null {
+  const d = new Date(now);
+  d.setHours(TONIGHT, 0, 0, 0);
+  return d.getTime() - now >= 30 * MIN ? d.getTime() : null;
+}
+
+/** The Sunday that ends the week `t` is in, at midnight. */
+function sundayOf(t: number): number {
+  return addDays(startOfDay(t), (7 - new Date(t).getDay()) % 7);
 }
 
 /**
@@ -334,10 +391,21 @@ export function plan(s: NudgeState, ctx: NudgeContext, now: number, rand: () => 
   const recent = new Set(s.sent.filter((x) => now - x.at < REST).map((x) => x.tpl));
   const out: Plan[] = [];
   let id = FIRST_ID;
-  const make = (at: number, slot: number, fams: Family[]): void => {
+  const make = (when: number, slot: number, asked: Family[]): void => {
+    let at = when;
+    let fams = asked;
+    // Sunday of a week with stones in it: look back together instead of pointing forward.
+    if ((ctx.week ?? 0) > 0 && s.ignored < 3 && !ctx.due && startOfDay(at) === sundayOf(now)) {
+      fams = ['recap'];
+      if (typeof s.slot !== 'number') {
+        const d = new Date(at);
+        d.setHours(RECAP_HOUR, 0, 0, 0);
+        if (d.getTime() > now + 10 * MIN) at = d.getTime();
+      }
+    }
     const combos = fams.flatMap((f) => TONES.map((t) => [f, t] as const));
     const [fam, tone] = pickBest(combos, ([f, t]) => s.msgs[`${f}.${t}`] ?? { a: 1, b: 1 }, rand);
-    const m = compose(fam, tone, ctx, rand, recent);
+    const m = compose(fam, tone, ctx, rand, recent, { moment: momentOf(at), brief: s.visit > 0 && s.visit < 3 });
     recent.add(m.tpl);
     out.push({
       id: id++,
@@ -361,7 +429,7 @@ export function plan(s: NudgeState, ctx: NudgeContext, now: number, rand: () => 
   const doneToday = s.lastStone >= today || lastSent >= today;
   if (doneToday) first = addDays(today, 1);
   if (lastSent && gap > 1) first = Math.max(first, addDays(startOfDay(lastSent), gap));
-  const slot = chooseSlot(s, rand);
+  const slot = chooseSlot(s, first, rand);
   let at = timeIn(s, slot, first, rand);
   if (at <= now + 10 * MIN) {
     // This slot has passed today: try a later slot today, else the same slot tomorrow.
@@ -376,7 +444,8 @@ export function plan(s: NudgeState, ctx: NudgeContext, now: number, rand: () => 
   for (const d of COMEBACK_DAYS) {
     const day = addDays(startOfDay(last), d);
     if (day <= startOfDay(at)) continue;
-    make(timeIn(s, slot, day, rand), slot, ['back']);
+    const sl = chooseSlot(s, day, rand);
+    make(timeIn(s, sl, day, rand), sl, ['back']);
   }
   return out.filter((p) => p.id <= LAST_ID);
 }

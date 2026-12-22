@@ -27,6 +27,7 @@ const KEYS = [
   'alerts',
   'account',
   'nudge',
+  'moments',
 ] as const;
 export type Key = (typeof KEYS)[number];
 

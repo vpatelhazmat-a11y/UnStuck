@@ -2,6 +2,7 @@ import AuthenticationServices
 import Capacitor
 import Foundation
 import Security
+import StoreKit
 import UIKit
 import UserNotifications
 import WidgetKit
@@ -31,6 +32,7 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "removeSyncedSecret", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "quietNotifications", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "notificationStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestReview", returnType: CAPPluginReturnPromise),
     ]
 
     /// Must match the App Group in App.entitlements and UnstuckWidgets.entitlements.
@@ -82,6 +84,18 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
             default: s = "prompt"
             }
             call.resolve(["status": s])
+        }
+    }
+
+    /// Apple's own rating box. iOS decides whether it appears, three times a year at most.
+    @objc func requestReview(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let scene = self.bridge?.webView?.window?.windowScene else {
+                call.resolve(["ok": false])
+                return
+            }
+            SKStoreReviewController.requestReview(in: scene)
+            call.resolve(["ok": true])
         }
     }
 

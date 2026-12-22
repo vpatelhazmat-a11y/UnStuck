@@ -81,6 +81,8 @@
     <select class="sel" id="fRepeat" aria-label="Repeats"></select>
     <button class="del" id="fDel">Delete task</button>
    </div>
+   <label class="cuebox"><span>I’ll start</span><input id="fCue" list="cueList" maxlength="40" autocomplete="off" placeholder="after coffee, when I get home…" aria-label="When you’ll start (optional)"></label>
+   <datalist id="cueList"><option value="After coffee"></option><option value="After breakfast"></option><option value="When I sit down at my desk"></option><option value="After lunch"></option><option value="When I get home"></option><option value="After dinner"></option></datalist>
    <ol id="fSteps"></ol>
    <form id="fAdd"><input id="fAddIn" placeholder="Add a stone yourself" aria-label="Add a step" maxlength="120"><button class="btn" type="submit">Add</button></form>
    <div class="breaker" id="breaker">
@@ -119,11 +121,13 @@
 <div class="ovl" id="winsOv" hidden role="dialog" aria-modal="true" aria-labelledby="winsH">
  <div class="sheet">
   <h2 id="winsH">Today’s jar</h2>
+  <div class="seg2" id="winsSeg" role="group" aria-label="Which days"><button data-d="1" aria-pressed="true">Today</button><button data-d="7" aria-pressed="false">Last 7 days</button></div>
   <p class="sub" id="winsSub"></p>
   <div class="jarwrap"><svg id="jar" viewBox="0 0 170 190" aria-hidden="true"></svg><p id="winsSum"></p></div>
   <ul class="wins" id="winsList"></ul>
   <div class="sheetbtns"><button class="btn tom" id="winsCopy">Copy to share</button><button class="btn line" id="winsClose">Close</button></div>
   <textarea id="copyBox" hidden readonly aria-label="Text to copy"></textarea>
+  <p class="fine" id="winsPro" hidden>Want more help next week? <button class="linkbtn" id="winsProBtn">See Pro</button></p>
  </div>
 </div>
 <div class="ovl" id="proOv" hidden role="dialog" aria-modal="true" aria-labelledby="proH">
@@ -190,6 +194,7 @@
    <p class="sub" id="dataSub">Your tasks live on this phone. What you type is sent to Pip’s AI only when you ask for help, and is not kept.</p>
    <button class="btn line" id="delBtn">Delete my data</button>
   </section>
+  <p class="prolinks" id="rateRow" hidden><a id="setRate" target="_blank" rel="noopener noreferrer">Rate Lilypip in the store</a></p>
   <p class="prolinks"><a id="setPrivacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a><span aria-hidden="true">·</span><a id="setTerms" target="_blank" rel="noopener noreferrer">Terms of Use</a><span aria-hidden="true">·</span><span class="ver" id="setVer"></span></p>
   <button class="btn line wide" id="setClose">Done</button>
  </div>

@@ -25,6 +25,7 @@ interface UnstuckNativePlugin {
   removeSyncedSecret(): Promise<void>;
   quietNotifications(): Promise<{ ok: boolean }>;
   notificationStatus(): Promise<{ status: NotifyStatus }>;
+  requestReview(): Promise<{ ok: boolean }>;
 }
 
 /** 'quiet' is Apple's provisional permission: delivered to Notification Center only. */
@@ -41,6 +42,12 @@ export async function quietNotifications(): Promise<boolean> {
 export async function notificationStatus(): Promise<NotifyStatus> {
   if (!isNative) return 'denied';
   return (await Native.notificationStatus().catch(() => ({ status: 'prompt' as const }))).status;
+}
+
+/** Ask the store for its own rating box. It may choose not to show it. */
+export async function requestReview(): Promise<boolean> {
+  if (!isNative) return false;
+  return (await Native.requestReview().catch(() => ({ ok: false }))).ok;
 }
 
 /* ---------------- widget snapshot ---------------- */

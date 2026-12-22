@@ -11,6 +11,8 @@ interface ImportMetaEnv {
   readonly VITE_PRIVACY_URL?: string;
   /** Google OAuth web client id. Android's Sign in with Google asks for a token made for it. Empty hides Google sign-in. */
   readonly VITE_GOOGLE_WEB_CLIENT_ID?: string;
+  /** The app's numeric id in App Store Connect. Shows "Rate Lilypip" in Settings on iPhone. Empty hides it. */
+  readonly VITE_APP_STORE_ID?: string;
   /** "1" = fake store for development and automated tests. Never set for store builds. */
   readonly VITE_FAKE_STORE?: string;
 }

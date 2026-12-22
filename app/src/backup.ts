@@ -208,6 +208,7 @@ export const TASK_FIELDS = [
   'due',
   'repeat',
   'wake',
+  'cue',
 ] as const;
 
 /** Compile-time check: a field added to Task but not listed above would silently be lost on sync. */

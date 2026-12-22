@@ -10,6 +10,9 @@
 	<array>
 		<string>Default</string>
 	</array>
+	<!-- The "five minutes are up" alert may break through a Focus: the person set that timer. -->
+	<key>com.apple.developer.usernotifications.time-sensitive</key>
+	<true/>
 	<!-- Shared with the UnstuckWidgets extension: the app writes the widget snapshot here. -->
 	<key>com.apple.security.application-groups</key>
 	<array>

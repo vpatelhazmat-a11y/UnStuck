@@ -186,3 +186,59 @@ test('a routine rests after it is done, and undo brings it back', async ({ page 
   await expect(card).toHaveCount(1);
   await expect(page.locator('#restSec')).toBeHidden();
 });
+
+test('a start cue is kept, and the jar can show the last seven days', async ({ page }) => {
+  const errors = await open(page);
+  await dump(page, ['water the plants']);
+  await openTask(page, 'water the plants');
+  await page.locator('#fAddIn').fill('fill the can');
+  await page.locator('#fAdd button').click();
+  await page.locator('#fCue').fill('After coffee');
+  await page.locator('#fCue').press('Enter');
+  await expect(page.locator('#bTxt')).toHaveText('Okay. After coffee: fill the can');
+  await page.locator('#fSteps .chk').first().click();
+  await page.reload();
+  await expect(page.locator('#fCue')).toHaveValue('After coffee');
+  await page.locator('#winsBtn').click();
+  await expect(page.locator('#winsH')).toHaveText('Today’s jar');
+  await page.locator('#winsSeg [data-d="7"]').click();
+  await expect(page.locator('#winsH')).toHaveText('This week’s jar');
+  await expect(page.locator('#winsSum')).toContainText('1 stone crossed');
+  expect(errors).toEqual([]);
+});
+
+test('Pip looks back on the week on a Monday, once', async ({ page }) => {
+  await page.clock.setSystemTime(new Date('2026-06-13T12:00:00'));
+  await open(page);
+  await dump(page, ['water the plants']);
+  await openTask(page, 'water the plants');
+  await page.locator('#fAddIn').fill('fill the can');
+  await page.locator('#fAdd button').click();
+  await page.locator('#fSteps .chk').first().click();
+  await expect(page.locator('#planSub')).toHaveText('1 of 1 stones');
+  await page.waitForTimeout(600);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.clock.setSystemTime(new Date('2026-06-15T09:00:00'));
+  await page.reload();
+  await expect(page.locator('#bTxt')).toHaveText('1 stone crossed this week. Every one counts.', { timeout: 8000 });
+  await page.locator('#bAct').click();
+  await expect(page.locator('#winsH')).toHaveText('This week’s jar');
+});
+
+test('after three stones in a day, Pip mentions Pro quietly, once a week', async ({ page }) => {
+  await open(page);
+  await dump(page, ['water the plants']);
+  await openTask(page, 'water the plants');
+  for (const s of ['one', 'two', 'three', 'four']) {
+    await page.locator('#fAddIn').fill(s);
+    await page.locator('#fAdd button').click();
+  }
+  for (let i = 0; i < 3; i++) {
+    await page.locator('#fSteps li:not(.done) .chk').first().click();
+    await expect(page.locator('#planSub')).toHaveText(`${i + 1} of 4 stones`);
+    await page.waitForTimeout(900);
+  }
+  await expect(page.locator('#bTxt')).toContainText('Pro has 60 AI helps a day', { timeout: 12000 });
+  await page.locator('#bAct').click();
+  await expect(page.locator('#proH')).toBeVisible();
+});

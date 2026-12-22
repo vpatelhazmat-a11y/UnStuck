@@ -33,6 +33,8 @@ import com.google.android.gms.auth.blockstore.RetrieveBytesRequest;
 import com.google.android.gms.auth.blockstore.StoreBytesData;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import com.google.android.play.core.review.ReviewManager;
+import com.google.android.play.core.review.ReviewManagerFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Locale;
@@ -119,6 +121,21 @@ public class UnstuckNativePlugin extends Plugin {
             // Permission withdrawn between the check and the call.
         }
         call.resolve();
+    }
+
+    /** Google Play's own rating box. Play decides whether it appears. */
+    @PluginMethod
+    public void requestReview(PluginCall call) {
+        ReviewManager manager = ReviewManagerFactory.create(getContext());
+        manager
+            .requestReviewFlow()
+            .addOnCompleteListener(task -> {
+                boolean ok = task.isSuccessful() && getActivity() != null;
+                if (ok) manager.launchReviewFlow(getActivity(), task.getResult());
+                JSObject r = new JSObject();
+                r.put("ok", ok);
+                call.resolve(r);
+            });
     }
 
     /** iPhone only: Android has no quiet ("provisional") notification permission. */

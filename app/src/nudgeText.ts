@@ -9,17 +9,31 @@ import type { NudgeContext } from './nudge';
  * test/nudgeText.test.ts checks every combination.
  */
 
-export type Family = 'next' | 'half' | 'pick' | 'wins' | 'dump' | 'back' | 'due';
+export type Family = 'next' | 'half' | 'pick' | 'wins' | 'dump' | 'back' | 'due' | 'recap';
 export type Tone = 'calm' | 'playful' | 'cheer' | 'plain' | 'cosy';
+/** When a nudge lands, so its title can fit the day. */
+export type Moment = 'morning' | 'midday' | 'afternoon' | 'evening' | 'weekend';
 export const TONES: readonly Tone[] = ['calm', 'playful', 'cheer', 'plain', 'cosy'];
 
 export const TITLES: Readonly<Record<Tone, readonly string[]>> = {
   calm: ['Pip here', 'A quiet nudge', 'Hey', 'From Pip', 'One small thing', 'Just a nudge', 'Pip, by the river', 'When you’re ready'],
   playful: ['Ribbit', 'Plip', 'Psst', 'Frog mail', 'Boop', 'A frog says hi', 'Hop hop', 'Lily pad update'],
-  cheer: ['You’ve got this', 'Sun’s out', 'Hop to it', 'Pip’s cheering', 'Small and mighty', 'One hop away', 'Stone spotted', 'Ready, set, hop'],
+  cheer: ['You’ve got this', 'Here we hop', 'Hop to it', 'Pip’s cheering', 'Small and mighty', 'One hop away', 'Stone spotted', 'Ready, set, hop'],
   plain: ['Next step', 'Lilypip', 'One thing', 'Quick one', 'Your next stone', 'Today’s one thing', 'Pip’s pick', 'A tiny task'],
   cosy: ['Gentle nudge', 'Hey, you', 'Soft reminder', 'Tiny thought', 'Warm hello', 'A little nudge', 'Pip waves', 'Quietly, from Pip'],
 };
+
+/** Titles that only make sense at one time of day. Mixed in with the tone's own. */
+export const MOMENTS: Readonly<Record<Moment, readonly string[]>> = {
+  morning: ['Morning', 'Sun’s up', 'First hop of the day', 'Morning, from the river'],
+  midday: ['Midday hop', 'Lunch-ish', 'Middle of the day'],
+  afternoon: ['Afternoon hop', 'Still light out', 'A little afternoon nudge'],
+  evening: ['Evening', 'Quiet evening hop', 'Sun’s going down', 'One more, maybe'],
+  weekend: ['Weekend pace', 'Slow weekend hop', 'Weekend, no rush'],
+};
+
+/** Titles for the Sunday recap. */
+const RECAP_TITLES = ['Your week in stones', 'A week of hops', 'Sunday at the river', 'Look what you crossed'];
 
 /** The line about the real thing. {step} {task} {left} {open} {n} are filled in. */
 export const CORES: Readonly<Record<Family, readonly string[]>> = {
@@ -30,6 +44,7 @@ export const CORES: Readonly<Record<Family, readonly string[]>> = {
     'The next tiny thing is {step}.',
     'Your next stone is waiting: {step}.',
     'One hop: {step}.',
+    '{cue}: {step}.',
   ],
   half: [
     '{task} is part-way across. Next: {step}.',
@@ -57,6 +72,7 @@ export const CORES: Readonly<Record<Family, readonly string[]>> = {
     '{task}, due {when}. One stone now makes it lighter.',
     '{task} is due {when}. Next stone: {step}.',
   ],
+  recap: ['{week} crossed this week. Every one counts.', 'This week: {week}. The jar looks lovely.', '{week} this week. Come and see the jar.'],
   back: [
     'Your piles are just as you left them.',
     'No catching up needed. Just one stone, whenever.',
@@ -97,6 +113,8 @@ const LIGHT_ASKS = [
   'Just one.',
 ];
 
+const RECAP_ASKS = ['Nothing to do. Just a look.', 'Rest counts too.', 'No homework.', 'Have a peek whenever.'];
+
 export const ASKS: Readonly<Record<Family, readonly string[]>> = {
   next: STEP_ASKS,
   half: STEP_ASKS,
@@ -105,6 +123,7 @@ export const ASKS: Readonly<Record<Family, readonly string[]>> = {
   dump: LIGHT_ASKS,
   back: LIGHT_ASKS,
   due: STEP_ASKS,
+  recap: RECAP_ASKS,
 };
 
 /** Optional sign-offs. '' means none. */
@@ -113,7 +132,7 @@ export const CLOSERS: Readonly<Record<Tone, readonly string[]>> = {
   playful: ['', 'Ribbit.', 'Plip.', 'Hop hop.', '*happy frog wobble*', 'Boop.', 'Splash optional.'],
   cheer: ['', 'Hop hop.', 'Tiny wins count.', 'You’ve done harder.', 'Let’s cross.', 'Far shore ahead.', 'We’ve got this.'],
   plain: ['', 'That’s it.', 'Nothing more.', 'One thing.', 'Simple.', 'Keep it small.', 'Done is done.'],
-  cosy: ['', 'I’ll wait by the water.', 'I’m on my lily pad.', 'Sun’s warm today.', 'Go gently.', 'Snacks allowed.', 'Tea first is fine.'],
+  cosy: ['', 'I’ll wait by the water.', 'I’m on my lily pad.', 'The water’s calm.', 'Go gently.', 'Snacks allowed.', 'Tea first is fine.'],
 };
 
 const MAX_STEP = 48;
@@ -135,6 +154,8 @@ export function fill(text: string, ctx: NudgeContext, fam?: Family): string {
   const step = due ? (due.step ?? '') : (ctx.half?.step ?? ctx.focus?.step ?? '');
   const task = due ? due.title : (ctx.half?.title ?? ctx.focus?.title ?? '');
   const out = text
+    .replace('{cue}', clip(ctx.focus?.cue ?? '', MAX_TASK))
+    .replace('{week}', plural(ctx.week ?? 0, 'stone', 'stones'))
     .replace('{when}', due?.when ?? 'soon')
     .replace('{step}', clip(step, MAX_STEP))
     .replace('{task}', clip(task, MAX_TASK))
@@ -154,24 +175,41 @@ export interface Composed {
 
 const at = <T>(xs: readonly T[], rand: () => number): T => xs[Math.floor(rand() * xs.length) % xs.length]!;
 
+export interface Fit {
+  moment?: Moment;
+  /** People who drop in for a minute or two get asks that size. */
+  brief?: boolean;
+}
+
 /** Build one nudge. Wordings in `avoid` are skipped while there are others to use. */
-export function compose(fam: Family, tone: Tone, ctx: NudgeContext, rand: () => number, avoid: ReadonlySet<string> = new Set()): Composed {
+export function compose(fam: Family, tone: Tone, ctx: NudgeContext, rand: () => number, avoid: ReadonlySet<string> = new Set(), fit: Fit = {}): Composed {
   const cores = CORES[fam];
   const asks = ASKS[fam];
   const all: Array<[number, number]> = [];
   for (let c = 0; c < cores.length; c++) for (let a = 0; a < asks.length; a++) all.push([c, a]);
   // A line about the next step needs a step to point at.
-  const usable = all.filter(([c]) => !(fam === 'due' && !ctx.due?.step && cores[c]!.includes('{step}')));
+  const usable = all.filter(([c, a]) => {
+    if (fam === 'due' && !ctx.due?.step && cores[c]!.includes('{step}')) return false;
+    // The person's own "when" only fits the task it was written for.
+    if (cores[c]!.includes('{cue}') && (!ctx.focus?.cue || (ctx.half && ctx.half.title !== ctx.focus.title))) return false;
+    return !(fit.brief && /five minutes/i.test(asks[a]!));
+  });
   const fresh = usable.filter(([c, a]) => !avoid.has(`${fam}.${c}.${a}`));
   const [c, a] = at(fresh.length ? fresh : usable, rand);
-  const closer = rand() < 0.5 ? '' : at(CLOSERS[tone], rand);
+  const closer = fam === 'recap' || rand() < 0.5 ? '' : at(CLOSERS[tone], rand);
   const body = [fill(cores[c]!, ctx, fam), asks[a]!, closer].filter(Boolean).join(' ');
-  return { title: at(TITLES[tone], rand), body, tpl: `${fam}.${c}.${a}` };
+  const titles = fam === 'recap' ? RECAP_TITLES : fit.moment && rand() < 0.35 ? MOMENTS[fit.moment] : TITLES[tone];
+  return { title: at(titles, rand), body, tpl: `${fam}.${c}.${a}` };
 }
 
 /** How many different nudges the library can make, before a single task name is added. */
 export function combinations(): number {
   let n = 0;
-  for (const t of TONES) for (const f of Object.keys(CORES) as Family[]) n += TITLES[t].length * CORES[f].length * ASKS[f].length * CLOSERS[t].length;
+  const moments = Object.values(MOMENTS).reduce((m, x) => m + x.length, 0);
+  for (const t of TONES)
+    for (const f of Object.keys(CORES) as Family[]) {
+      const titles = f === 'recap' ? RECAP_TITLES.length : TITLES[t].length + moments;
+      n += titles * CORES[f].length * ASKS[f].length * (f === 'recap' ? 1 : CLOSERS[t].length);
+    }
   return n;
 }
