@@ -1,5 +1,7 @@
+import { base64, fromBase64, fromPem, sha256, utf8 } from '../lib/encoding';
 import { cborBytes, cborMap, decodeCbor } from './cbor';
-import { OID, children, ecdsaDerToRaw, parseCertificate, parseOne, pemToDer, type Certificate } from './der';
+import { OID, children, ecdsaDerToRaw, parseCertificate, parseOne, type Certificate } from './der';
+import { AttestError } from './error';
 
 /**
  * Apple App Attest verification, following Apple's "Validating apps that
@@ -17,10 +19,8 @@ export const APPLE_APP_ATTEST_ROOT_PEM = `-----BEGIN CERTIFICATE-----
 MIICITCCAaegAwIBAgIQC/O+DvHN0uD7jG5yH2IXmDAKBggqhkjOPQQDAzBSMSYwJAYDVQQDDB1BcHBsZSBBcHAgQXR0ZXN0YXRpb24gUm9vdCBDQTETMBEGA1UECgwKQXBwbGUgSW5jLjETMBEGA1UECAwKQ2FsaWZvcm5pYTAeFw0yMDAzMTgxODMyNTNaFw00NTAzMTUwMDAwMDBaMFIxJjAkBgNVBAMMHUFwcGxlIEFwcCBBdHRlc3RhdGlvbiBSb290IENBMRMwEQYDVQQKDApBcHBsZSBJbmMuMRMwEQYDVQQIDApDYWxpZm9ybmlhMHYwEAYHKoZIzj0CAQYFK4EEACIDYgAERTHhmLW07ATaFQIEVwTtT4dyctdhNbJhFs/Ii2FdCgAHGbpphY3+d8qjuDngIN3WVhQUBHAoMeQ/cLiP1sOUtgjqK9auYen1mMEvRq9Sk3Jm5X8U62H+xTD3FE9TgS41o0IwQDAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBSskRBTM72+aEH/pwyp5frq5eWKoTAOBgNVHQ8BAf8EBAMCAQYwCgYIKoZIzj0EAwMDaAAwZQIwQgFGnByvsiVbpTKwSga0kP0e8EeDS4+sQmTvb7vn53O5+FRXgeLhpJ06ysC5PrOyAjEAp5U4xDgEgllF7En3VcE3iexZZtKeYnpqtijVoyFraWVIyd/dganmrduC1bmTBGwD
 -----END CERTIFICATE-----`;
 
-const AAGUID_PROD = new Uint8Array([...new TextEncoder().encode('appattest'), 0, 0, 0, 0, 0, 0, 0]);
-const AAGUID_DEV = new TextEncoder().encode('appattestdevelop');
-
-export class AttestError extends Error {}
+const AAGUID_PROD = utf8('appattest\0\0\0\0\0\0\0');
+const AAGUID_DEV = utf8('appattestdevelop');
 
 export interface AppleConfig {
   teamId: string;
@@ -37,8 +37,6 @@ export interface AttestedKey {
   environment: 'production' | 'development';
 }
 
-const enc = new TextEncoder();
-const sha256 = async (data: Uint8Array): Promise<Uint8Array> => new Uint8Array(await crypto.subtle.digest('SHA-256', data));
 const concat = (...parts: Uint8Array[]): Uint8Array => {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let o = 0;
@@ -49,17 +47,9 @@ const concat = (...parts: Uint8Array[]): Uint8Array => {
   return out;
 };
 const equal = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
-export const b64 = (u: Uint8Array): string => btoa(String.fromCharCode(...u));
-export const fromB64 = (s: string): Uint8Array => {
-  try {
-    return Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-  } catch {
-    throw new AttestError('Not valid base64.');
-  }
-};
 
 let rootCert: Certificate | null = null;
-const root = (): Certificate => (rootCert ??= parseCertificate(pemToDer(APPLE_APP_ATTEST_ROOT_PEM)));
+const root = (): Certificate => (rootCert ??= parseCertificate(fromPem(APPLE_APP_ATTEST_ROOT_PEM)));
 
 async function verifySignedBy(cert: Certificate, issuer: Certificate): Promise<boolean> {
   const hash = cert.sigAlg === OID.ecdsaSha256 ? 'SHA-256' : cert.sigAlg === OID.ecdsaSha384 ? 'SHA-384' : null;
@@ -84,7 +74,7 @@ async function asAttestError<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-const appIdHash = (cfg: AppleConfig): Promise<Uint8Array> => sha256(enc.encode(`${cfg.teamId}.${cfg.bundleId}`));
+const appIdHash = (cfg: AppleConfig): Promise<Uint8Array> => sha256(utf8(`${cfg.teamId}.${cfg.bundleId}`));
 
 /**
  * Verify an attestation made with DCAppAttestService.attestKey(keyId, clientDataHash: SHA256(clientData)).
@@ -99,7 +89,7 @@ async function attestationInner(opts: { attestation: string; keyId: string; clie
   if (opts.attestation.length > 16384) throw new AttestError('Attestation is too large.');
   let obj: Map<unknown, unknown>;
   try {
-    obj = cborMap(decodeCbor(fromB64(opts.attestation))) as Map<unknown, unknown>;
+    obj = cborMap(decodeCbor(fromBase64(opts.attestation))) as Map<unknown, unknown>;
   } catch {
     throw new AttestError('Attestation is not valid CBOR.');
   }
@@ -126,7 +116,7 @@ async function attestationInner(opts: { attestation: string; keyId: string; clie
   if (!(await verifySignedBy(leaf, intermediate))) throw new AttestError('Leaf certificate is not signed by the Apple intermediate.');
 
   // 2–4. nonce = SHA256(authData || SHA256(clientData)) must equal the leaf's 1.2.840.113635.100.8.2 extension.
-  const nonce = await sha256(concat(authData, await sha256(enc.encode(opts.clientData))));
+  const nonce = await sha256(concat(authData, await sha256(utf8(opts.clientData))));
   const ext = leaf.extensions.get(OID.appleNonce);
   if (!ext) throw new AttestError('Missing nonce extension.');
   let embedded: Uint8Array;
@@ -142,7 +132,7 @@ async function attestationInner(opts: { attestation: string; keyId: string; clie
   if (!equal(embedded, nonce)) throw new AttestError('Nonce does not match the challenge.');
 
   // 5. keyId = SHA256(device public key).
-  const keyId = fromB64(opts.keyId);
+  const keyId = fromBase64(opts.keyId);
   if (!equal(await sha256(leaf.publicKey), keyId)) throw new AttestError('Key identifier does not match the certificate.');
 
   // 6–9. Authenticator data: our App ID, counter 0, App Attest AAGUID, credential id = keyId.
@@ -157,7 +147,7 @@ async function attestationInner(opts: { attestation: string; keyId: string; clie
   const credLen = new DataView(authData.buffer, authData.byteOffset + 53, 2).getUint16(0);
   if (!equal(authData.subarray(55, 55 + credLen), keyId)) throw new AttestError('Credential id does not match the key identifier.');
 
-  return { keyId: b64(keyId), spki: b64(leaf.spki), environment };
+  return { keyId: base64(keyId), spki: base64(leaf.spki), environment };
 }
 
 /**
@@ -185,15 +175,15 @@ async function assertionInner(opts: {
   let signature: Uint8Array;
   let authData: Uint8Array;
   try {
-    const obj = cborMap(decodeCbor(fromB64(opts.assertion)));
+    const obj = cborMap(decodeCbor(fromBase64(opts.assertion)));
     signature = cborBytes(obj.get('signature'));
     authData = cborBytes(obj.get('authenticatorData'));
   } catch {
     throw new AttestError('Assertion is not valid CBOR.');
   }
   if (authData.length < 37) throw new AttestError('Authenticator data is too short.');
-  const nonce = await sha256(concat(authData, await sha256(enc.encode(opts.clientData))));
-  const key = await crypto.subtle.importKey('spki', fromB64(opts.spki), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  const nonce = await sha256(concat(authData, await sha256(utf8(opts.clientData))));
+  const key = await crypto.subtle.importKey('spki', fromBase64(opts.spki), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
   let ok = false;
   try {
     ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, ecdsaDerToRaw(signature, 32), nonce);

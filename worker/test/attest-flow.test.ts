@@ -1,9 +1,10 @@
+import { clientDataFor } from '@unstuck/shared';
 import { env } from 'cloudflare:test';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { AttestError } from '../src/attest/apple';
-import { checkChallenge, clientDataFor, issueChallenge } from '../src/attest/challenge';
+import { hooks as attestHooks } from '../src/attest';
+import { checkChallenge, issueChallenge } from '../src/attest/challenge';
+import { AttestError } from '../src/attest/error';
 import { checkVerdict, requestHashFor, resetGoogleTokenCache, verifyIntegrityToken } from '../src/attest/google';
-import { attestHooks } from '../src/index';
 import { call, newDeviceId } from './helpers';
 
 /* ---------------- a fake Google: real RSA service-account key, scripted verdicts ---------------- */

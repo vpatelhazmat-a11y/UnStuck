@@ -10,9 +10,9 @@ export const FOREVER = 253402300799000;
 export type ReserveResult = { ok: true; useId: number; quota: QuotaInfo; pro: boolean } | { ok: false; quota: QuotaInfo; pro: boolean };
 
 /**
- * One UserVault per device. It holds that device's quota and Pro status
- * in its own SQLite database, so no single
- * database is shared by every user and one busy user cannot slow another.
+ * One UserVault per device. It holds that device's quota and Pro status in its
+ * own SQLite database, so no single database is shared by every user and one
+ * busy user cannot slow another.
  *
  * Calls into a Durable Object run one at a time, so reserve() can never
  * hand out more actions than the limit, even under a burst of requests.
@@ -28,11 +28,6 @@ export class UserVault extends DurableObject<Env> {
         CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS uses (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL);
         CREATE INDEX IF NOT EXISTS uses_at ON uses(at);
-        CREATE TABLE IF NOT EXISTS rows (
-          kind TEXT NOT NULL, id TEXT NOT NULL, fields TEXT NOT NULL, seq INTEGER NOT NULL,
-          PRIMARY KEY (kind, id)
-        );
-        CREATE INDEX IF NOT EXISTS rows_seq ON rows(seq);
       `);
     });
   }
@@ -141,11 +136,10 @@ export class UserVault extends DurableObject<Env> {
    * Erase everything this device stored with us: usage history and device
    * details (backups are separate; see BackupSpace.erase). Purchase state is
    * kept so a paying user does not lose what they bought; RevenueCat holds
-   * the purchase record itself. Rows from the old per-device sync are removed.
+   * the purchase record itself.
    */
   wipe(): void {
     this.ctx.storage.transactionSync(() => {
-      this.sql.exec('DELETE FROM rows');
       this.sql.exec('DELETE FROM uses');
       this.sql.exec("DELETE FROM meta WHERE key NOT IN ('pro_until', 'rc_event_ts')");
     });

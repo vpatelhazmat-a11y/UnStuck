@@ -1,4 +1,4 @@
-import { LIMITS, type BreakdownRequest, type SortRequest, type SplitRequest } from '@unstuck/shared';
+import { LIMITS, type BreakdownRequest, type Mode, type SortRequest, type Spice, type SplitRequest } from '@unstuck/shared';
 
 /**
  * One fixed system prompt for every task. Keeping it identical lets Anthropic
@@ -28,7 +28,7 @@ Safety:
 Output:
 - Reply with JSON only, matching the schema you are given. No prose before or after it.`;
 
-const SPICE_RULE: Record<number, string> = {
+const SIZE_RULE: Record<Spice, string> = {
   1: '3 to 4 big chunks',
   2: '5 to 6 steps',
   3: '7 to 9 steps, each under 10 minutes',
@@ -36,7 +36,7 @@ const SPICE_RULE: Record<number, string> = {
   5: `12 to 16 tiny steps, each under 2 minutes, with the first one almost silly-small (like "open the laptop")`,
 };
 
-const MODE_HINT: Record<string, string> = {
+const MODE_HINT: Record<Exclude<Mode, ''>, string> = {
   studying: 'This is a studying task, so the steps should fit how studying really goes.',
   cleaning: 'This is a cleaning task, so the steps should fit how cleaning a real space goes.',
   work: 'This is a work task, so the steps should fit how this kind of work really goes.',
@@ -68,14 +68,14 @@ export function breakdownMessage(req: BreakdownRequest): string {
   const done = req.done?.length
     ? `\n<already_done>\n${req.done.map((s) => `- ${fence(s)}`).join('\n')}\n</already_done>\nDo not repeat anything already done.`
     : '';
-  const hint = req.mode && MODE_HINT[req.mode] ? `\n${MODE_HINT[req.mode]}` : '';
+  const hint = req.mode ? `\n${MODE_HINT[req.mode]}` : '';
   return `Break this task into steps.
 
 <task>
 ${fence(req.task)}
 </task>${done}
 
-Size: ${SPICE_RULE[req.spice] ?? SPICE_RULE[3]}.${hint}
+Size: ${SIZE_RULE[req.spice]}.${hint}
 Each step is one concrete action under 70 characters, starting with a verb, with no numbering. At most ${LIMITS.STEPS_MAX} steps.`;
 }
 

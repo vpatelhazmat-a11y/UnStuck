@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CircuitBreaker } from '../src/ai/breaker';
 import { SYSTEM_PROMPT, breakdownMessage, sortMessage } from '../src/ai/prompts';
-import { ProviderError, anthropicBody, bedrockBody, extractJson, type Provider } from '../src/ai/providers';
+import { ProviderError, anthropicBody, bedrockBody, extractJson, type Failure, type Provider } from '../src/ai/providers';
 import { normalizeSortResult, normalizeSplitResult, runAi, sortCall } from '../src/ai/run';
 import { HttpError } from '../src/http';
 import { signToken, verifyToken } from '../src/token';
@@ -77,9 +77,9 @@ describe('request bodies sent to the model', () => {
 describe('runAi', () => {
   const good: Provider = async () => ({ json: { items: [{ title: 'A' }] }, usage: null });
   const fail =
-    (retryable = true): Provider =>
+    (failure: Failure = 'busy'): Provider =>
     async () => {
-      throw new ProviderError('nope', retryable, 529);
+      throw new ProviderError('nope', failure);
     };
 
   it('uses the primary when healthy', async () => {
@@ -102,7 +102,7 @@ describe('runAi', () => {
     let calls = 0;
     const badKey: Provider = async (c, s) => {
       calls++;
-      return fail(false)(c, s);
+      return fail('rejected')(c, s);
     };
     await runAi({ primary: badKey, fallback: good, mock: false }, sortCall({ text: 'x' }), normalizeSortResult, new CircuitBreaker());
     expect(calls).toBe(1);
@@ -118,6 +118,31 @@ describe('runAi', () => {
     };
     const r = await runAi({ primary: p, fallback: good, mock: false }, sortCall({ text: 'x' }), normalizeSortResult, b);
     expect(primaryCalls).toBe(0);
+    expect(r.meta.via).toBe('fallback');
+  });
+
+  it('a question the model declines goes no further, and does not count as an outage', async () => {
+    const breaker = new CircuitBreaker({ window: 5, minSamples: 1, failRatio: 0.1, coolOffMs: 60_000 });
+    let fallbackCalls = 0;
+    const fallback: Provider = async (c, s) => {
+      fallbackCalls++;
+      return good(c, s);
+    };
+    const providers = { primary: fail('declined'), fallback, mock: false };
+    await expect(runAi(providers, sortCall({ text: 'x' }), normalizeSortResult, breaker)).rejects.toMatchObject({ code: 'ai_unavailable' });
+    expect(fallbackCalls).toBe(0);
+    // Otherwise a few odd questions from one phone would switch the AI off for everyone.
+    expect(breaker.isOpen(Date.now())).toBe(false);
+  });
+
+  it('does not make someone wait through a second timeout', async () => {
+    let calls = 0;
+    const slow: Provider = async (c, s) => {
+      calls++;
+      return fail('timeout')(c, s);
+    };
+    const r = await runAi({ primary: slow, fallback: good, mock: false }, sortCall({ text: 'x' }), normalizeSortResult, new CircuitBreaker());
+    expect(calls).toBe(1);
     expect(r.meta.via).toBe('fallback');
   });
 

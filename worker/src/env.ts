@@ -71,6 +71,13 @@ export interface Env {
 
 export const isProduction = (env: Env): boolean => env.ENVIRONMENT === 'production';
 
+/** A comma-separated setting as a list, without blanks. */
+export const listVar = (value: string | undefined): string[] =>
+  (value ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+
 export function intVar(value: string | undefined, fallback: number, min: number, max: number): number {
   const n = Number.parseInt(value ?? '', 10);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;

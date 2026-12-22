@@ -39,9 +39,9 @@ npm run loadtest -w worker -- --users 1000          # a crowd against a running 
 
 | Suite                     | What it proves                                                                                                    |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `shared` (13 tests)       | Every AI answer is cleaned, capped and typed before anyone sees it; requests are validated.                       |
-| `worker` (127 tests)      | Tokens, quotas, refunds, fallbacks, kill switches, the daily AI ceiling, backup size limits, RevenueCat, sync, sign-in, App Attest on genuine Apple data, Play Integrity. |
-| `app` (137 tests)         | API client retries, errors and device checks, offline sorting, starter steps, routines, nudges, Pro offers, the inbox from widgets and Siri, data recovery, encrypted backup and two-phone sync. |
+| `shared`       | Every AI answer is cleaned, capped and typed before anyone sees it; requests are validated.                       |
+| `worker`      | Tokens, quotas, refunds, fallbacks, kill switches, the daily AI ceiling, backup size limits, RevenueCat, sync, sign-in, App Attest on genuine Apple data, Play Integrity. |
+| `app`         | API client retries, errors and device checks, offline sorting, starter steps, routines, nudges, Pro offers, the inbox from widgets and Siri, data recovery, encrypted backup and two-phone sync. |
 
 ## Running on a phone
 
@@ -79,7 +79,7 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 - Privacy policy and terms served by the backend at `/privacy` and `/terms`, linked from the paywall and Settings.
 - Store listing text, screenshot plan and privacy-label answers in [docs/STORE.md](docs/STORE.md).
 - The device sign-in token lives in the Keychain/Keystore.
-- Browser end-to-end tests (Playwright, 56 tests on desktop and phone sizes, including accessibility checks) run in CI.
+- Browser end-to-end tests (Playwright, on desktop and phone sizes, including accessibility checks) run in CI.
 - A generator for an offline library of about 1,000 starter breakdowns (`npm run starters -w worker`); the app uses it once it has been run.
 - Optional sign-in with Apple (iPhone) or Google (Android) in Settings. A new phone signed in the same way restores the backup from the recovery code kept in iCloud Keychain or the Google account. In-app account deletion, as both stores require.
 - Pip's daily nudge: one smart notification a day, learned on the phone (best time, message kind and tone), with action buttons, quiet hours, back-off and a gentle permission ask after the first crossed stone.
