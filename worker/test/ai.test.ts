@@ -99,12 +99,18 @@ describe('quota', () => {
   it('slows down bursts even for Pro users (10 AI calls per minute)', async () => {
     const { token, deviceId } = await registerDevice();
     await makePro(deviceId);
-    const statuses: number[] = [];
-    for (let i = 0; i < 11; i++) statuses.push((await call('POST', '/v1/ai/sort', { token, body: { text: `fast ${i}` } })).status);
-    expect(statuses.slice(0, 10).every((s) => s === 200)).toBe(true);
-    expect(statuses[10]).toBe(429);
+    // The limiter counts by clock minute, so a burst that crosses into a new minute may get up to twice as many.
+    let ok = 0;
+    let last = 200;
+    while (last === 200 && ok <= 20) {
+      last = (await call('POST', '/v1/ai/sort', { token, body: { text: `fast ${ok}` } })).status;
+      if (last === 200) ok++;
+    }
+    expect(last).toBe(429);
+    expect(ok).toBeGreaterThanOrEqual(10);
+    expect(ok).toBeLessThanOrEqual(20);
     const me = await call('GET', '/v1/me', { token });
-    expect(me.body.quota.remaining).toBe(50);
+    expect(me.body.quota.remaining).toBe(60 - ok);
   });
 
   it('cannot be overspent by a burst of parallel requests', async () => {
