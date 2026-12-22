@@ -7,7 +7,7 @@ import { api, shop } from '../services';
 import { fanfare } from '../sound';
 import { tally } from '../totals';
 import { bigBurst } from './effects';
-import { closeSheet, openSheet } from './sheets';
+import { closeWhenDone, openSheet } from './sheets';
 import { toast } from './toast';
 
 /** Lilypip Pro: the paywall, buying, restoring, and the Pro button at the top. */
@@ -129,7 +129,7 @@ async function buy(): Promise<void> {
 async function welcome(): Promise<void> {
   tally('buy');
   setPro('store', true);
-  closeSheet();
+  closeWhenDone($('#proOv'));
   fanfare();
   bigBurst();
   void confirmWithServer();
@@ -147,7 +147,7 @@ async function restore(): Promise<void> {
   try {
     if (await shop.restore()) {
       setPro('store', true);
-      closeSheet();
+      closeWhenDone($('#proOv'));
       toast('Pro restored. Welcome back.');
       void confirmWithServer();
     } else message(`No Lilypip Pro purchase was found for this ${storeName()} account.`);

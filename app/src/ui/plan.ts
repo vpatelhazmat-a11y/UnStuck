@@ -2,7 +2,7 @@ import { clean, cut, isBucket, isEnergy, LIMITS, type Bucket, type Mode, type Sp
 import { daysUntil, isDay } from '../days';
 import { $, $$, clicked, esc, replaceList } from '../dom';
 import { nextStep, nextStepIndex, SPICE_COUNT, SPICE_LABEL, stonesDone, type Step, type Task } from '../model';
-import { notify } from '../notify';
+import { notificationStatus } from '../native';
 import { isPro, proChanged } from '../pro';
 import { nudges } from '../reminders';
 import { REPEATS, repeatValue, toRepeat } from '../routine';
@@ -121,10 +121,13 @@ function setDue(t: Task, input: HTMLInputElement): void {
   if (isDay(input.value)) t.due = input.value;
   else delete t.due;
   save(t);
-  if (!t.due) return;
-  const soon = daysUntil(t.due) <= 1;
-  const willNudge = notify.available && nudges.on;
-  say(soon || !willNudge ? 'Noted. I’ll keep this one near the top.' : 'Noted. I’ll nudge you the day before.', { ttl: 4000 });
+  if (t.due) void sayNoted(t.due);
+}
+
+/** Promise a nudge only when one can arrive. */
+async function sayNoted(due: string): Promise<void> {
+  const mayNudge = nudges.on && ['full', 'quiet'].includes(await notificationStatus());
+  say(mayNudge && daysUntil(due) > 1 ? 'Noted. I’ll nudge you the day before.' : 'Noted. I’ll keep this one near the top.', { ttl: 4000 });
 }
 
 function setRepeat(t: Task, select: HTMLSelectElement): void {

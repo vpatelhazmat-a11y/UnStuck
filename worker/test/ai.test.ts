@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { FOREVER } from '../src/vault';
-import { call, registerDevice } from './helpers';
+import { call, newDeviceId, registerDevice } from './helpers';
 
 const makePro = async (deviceId: string) => env.VAULT.getByName(deviceId).applyEntitlement(FOREVER, Date.now());
 
@@ -24,6 +24,14 @@ describe('AI sort', () => {
     const { token } = await registerDevice();
     const r = await call('POST', '/v1/ai/sort', { token, body: { text: 'laundry __concern__' } });
     expect(r.body.result.concern).toBe(true);
+  });
+
+  it('answers when nothing in the text is a task, whether or not someone may be in crisis', async () => {
+    const { token } = await registerDevice();
+    const crisis = await call('POST', '/v1/ai/sort', { token, body: { text: '__concern__' } });
+    expect(crisis.body.result).toEqual({ items: [], concern: true });
+    const feelings = await call('POST', '/v1/ai/sort', { token, body: { text: '__feelings__' } });
+    expect(feelings.body.result).toEqual({ items: [], concern: false });
   });
 
   it('rejects invalid and oversized input without spending quota', async () => {
@@ -84,6 +92,17 @@ describe('quota', () => {
     await makePro(deviceId);
     const me = await call('GET', '/v1/me', { token });
     expect(me.body).toEqual({ pro: true, quota: { limit: 60, remaining: 60, resetAt: null } });
+  });
+
+  it('after Pro ends, counts down to when a free action is really back', async () => {
+    const hour = 3600e3;
+    const start = Date.now() - 10 * hour;
+    const vault = env.VAULT.getByName(newDeviceId());
+    await vault.applyEntitlement(start + 9 * hour, start);
+    for (let i = 0; i < 8; i++) await vault.reserve(5, 60, start + i * hour);
+    // Eight uses against a limit of five: four have to be a day old before one is free again.
+    const { quota } = await vault.quota(5, 60, start + 10 * hour);
+    expect(quota).toEqual({ limit: 5, remaining: 0, resetAt: start + 3 * hour + 24 * hour });
   });
 
   it('never charges for failed AI calls', async () => {

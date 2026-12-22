@@ -10,6 +10,7 @@ import { noteSnoozed, nudges, saveNudges, snoozeTonight } from '../reminders';
 import { byId, persist, redraw, state } from '../state';
 import { tally } from '../totals';
 import { publishWidgets } from '../widgets';
+import { maybeCare } from './ai';
 import { crossNextStone, finishTask } from './crossing';
 import { addTasks, addToNotepad, goToNotepad } from './dump';
 import { openJar } from './jar';
@@ -91,6 +92,7 @@ export async function readOutside(): Promise<void> {
   let ticked: Task | null = null;
   let stones = 0;
   let added = 0;
+  let concern = false;
   const shared: string[] = [];
   let start = false;
   for (const note of notes) {
@@ -105,9 +107,15 @@ export async function readOutside(): Promise<void> {
         tally('outside');
         break;
       }
-      case 'add':
-        added += addTasks(offlineSort(note.text)).length;
+      case 'add': {
+        const { items, left } = offlineSort(note.text);
+        if (items.length) added += addTasks(items).length;
+        if (left.length) {
+          concern = true;
+          addToNotepad(left.join('\n'));
+        }
         break;
+      }
       case 'draft':
         shared.push(note.text);
         break;
@@ -138,6 +146,7 @@ export async function readOutside(): Promise<void> {
     openLink('add');
   }
   if (start) openLink('start');
+  maybeCare(concern, true);
 }
 
 function sayTicked(t: Task, stones: number): void {

@@ -123,5 +123,5 @@ export const normalizeSortResult = (raw: unknown): SortResult | null => normaliz
 export const normalizeBreakdownResult = (raw: unknown): StepsResult | null => normalizeSteps(raw, LIMITS.STEPS_MAX);
 export const normalizeSplitResult = (raw: unknown): StepsResult | null => {
   const r = normalizeSteps(raw, LIMITS.SPLIT_MAX);
-  return r && r.steps.length >= LIMITS.SPLIT_MIN ? r : null;
+  return r && (r.concern || r.steps.length >= LIMITS.SPLIT_MIN) ? r : null;
 };

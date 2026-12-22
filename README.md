@@ -58,7 +58,7 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 
 - The full app experience moved into a real codebase, with fonts bundled (no Google Fonts), a strict Content-Security-Policy, safe rendering of all user and AI text, native haptics, status bar, splash, Android back button and app icons.
 - Works completely offline: rule-based sorting, a library of starter breakdowns for 28 common tasks, local body-double check-ins. When AI is down, over quota or offline, the app says so in one line and carries on.
-- A calm safety card (988 and findahelpline.com) when Pip's AI flags that someone may be in crisis.
+- A calm safety card (988 and findahelpline.com) when someone may be in crisis, with or without the AI.
 - The backend from the research plan: one Durable Object per user (quota, Pro status, sync), D1 for global switches, per-device burst limits, Claude Haiku 5.5 with prompt caching, low effort, no thinking and structured JSON, a circuit breaker, optional Amazon Bedrock fallback, a RevenueCat webhook, account data deletion, and structured logs that never contain user text.
 
 **Stage 2: device checks and the paywall**

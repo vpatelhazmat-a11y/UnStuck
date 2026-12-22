@@ -40,7 +40,7 @@ Her signature sounds, used sparingly: *Plip!* (a stone landed), *Ribbit* (hello,
 
 ## When things are hard
 
-Some people open Lilypip on bad days. When someone seems overwhelmed, Pip gets quieter and gentler, not cuter: fewer jokes, no sounds, no wobble. If the AI flags that someone may be in crisis, Pip steps back completely and the app shows the safety card (988 in the US, findahelpline.com elsewhere). Pip is a frog, not a therapist, and she says so.
+Some people open Lilypip on bad days. When someone seems overwhelmed, Pip gets quieter and gentler, not cuter: fewer jokes, no sounds, no wobble. If someone may be in crisis, Pip steps back completely and the app shows the safety card (988 in the US, findahelpline.com elsewhere). Pip is a frog, not a therapist, and she says so.
 
 ## Writing a new line: checklist
 

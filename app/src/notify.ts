@@ -1,5 +1,6 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { DAY } from './days';
+import { inOrder } from './inOrder';
 import { cancelNativeSnooze } from './native';
 import { nudgeIds, SNOOZE_ID, tonight, type Plan } from './nudge';
 import { isNative, platform } from './platform';
@@ -17,6 +18,11 @@ const TRIAL_ID = 2001;
 export type Permission = 'granted' | 'denied' | 'prompt';
 
 const KINDS: readonly Plan['kind'][] = ['step', 'due', 'pick', 'dump', 'recap'];
+
+const timerJobs = inOrder();
+const nudgeJobs = inOrder();
+
+const clearNudges = (): Promise<void> => LocalNotifications.cancel({ notifications: nudgeIds().map((id) => ({ id })) }).catch(() => {});
 
 let channelsMade = false;
 
@@ -165,35 +171,39 @@ export const notify = {
   },
 
   /** Alert at `endsAt`. Silent while the app is open: Pip chimes in the app instead. */
-  async timerAt(endsAt: number, body: string, step: { task: string; step: string } | null): Promise<void> {
-    if (!isNative || endsAt <= Date.now()) return;
-    if ((await this.permission()) !== 'granted') return;
-    await channels();
-    await actions();
-    await LocalNotifications.cancel({ notifications: [{ id: TIMER_ID }] }).catch(() => {});
-    await LocalNotifications.schedule({
-      notifications: [
-        {
-          id: TIMER_ID,
-          title: 'Five minutes, done',
-          body,
-          schedule: { at: new Date(endsAt), allowWhileIdle: true },
-          channelId: 'timer',
-          foreground: false,
-          isExactNotification: await this.exactAllowed(),
-          actionTypeId: step ? 'timer-end' : 'timer-more',
-          // The person set this timer and is waiting for it, so it may break through a Focus.
-          interruptionLevel: 'timeSensitive',
-          extra: { open: 'timer', task: step?.task ?? '', step: step?.step ?? '' },
-        },
-      ],
-    }).catch(() => {});
+  timerAt(endsAt: number, body: string, step: { task: string; step: string } | null): Promise<void> {
+    return timerJobs(async () => {
+      if (!isNative || endsAt <= Date.now()) return;
+      if ((await this.permission()) !== 'granted') return;
+      await channels();
+      await actions();
+      await LocalNotifications.cancel({ notifications: [{ id: TIMER_ID }] }).catch(() => {});
+      await LocalNotifications.schedule({
+        notifications: [
+          {
+            id: TIMER_ID,
+            title: 'Five minutes, done',
+            body,
+            schedule: { at: new Date(endsAt), allowWhileIdle: true },
+            channelId: 'timer',
+            foreground: false,
+            isExactNotification: await this.exactAllowed(),
+            actionTypeId: step ? 'timer-end' : 'timer-more',
+            // The person set this timer and is waiting for it, so it may break through a Focus.
+            interruptionLevel: 'timeSensitive',
+            extra: { open: 'timer', task: step?.task ?? '', step: step?.step ?? '' },
+          },
+        ],
+      }).catch(() => {});
+    });
   },
 
-  async cancelTimer(): Promise<void> {
-    if (!isNative) return;
-    await LocalNotifications.cancel({ notifications: [{ id: TIMER_ID }] }).catch(() => {});
-    await LocalNotifications.removeDeliveredNotificationsById({ ids: [TIMER_ID] }).catch(() => {});
+  cancelTimer(): Promise<void> {
+    return timerJobs(async () => {
+      if (!isNative) return;
+      await LocalNotifications.cancel({ notifications: [{ id: TIMER_ID }] }).catch(() => {});
+      await LocalNotifications.removeDeliveredNotificationsById({ ids: [TIMER_ID] }).catch(() => {});
+    });
   },
 
   /**
@@ -231,25 +241,27 @@ export const notify = {
    * Schedule Pip's nudges, replacing any planned before. `pro` picks which
    * buttons step nudges get ("Make it smaller" is a Pro feature).
    */
-  async nudges(plans: readonly Plan[], pro: boolean): Promise<boolean> {
-    if (!isNative) return false;
-    await this.cancelNudges();
-    if (!plans.length || (await this.permission()) !== 'granted') return false;
-    await channels();
-    await actions();
-    await LocalNotifications.schedule({
-      notifications: plans.map((p) => ({
-        id: p.id,
-        title: p.title,
-        body: p.body,
-        schedule: { at: new Date(p.at), allowWhileIdle: true },
-        channelId: 'nudge',
-        isExactNotification: false,
-        actionTypeId: actionsFor(p, pro),
-        extra: { open: 'nudge', nid: p.id, task: p.task ?? '', kind: p.kind },
-      })),
-    }).catch(() => {});
-    return true;
+  nudges(plans: readonly Plan[], pro: boolean): Promise<boolean> {
+    return nudgeJobs(async () => {
+      if (!isNative) return false;
+      await clearNudges();
+      if (!plans.length || (await this.permission()) !== 'granted') return false;
+      await channels();
+      await actions();
+      await LocalNotifications.schedule({
+        notifications: plans.map((p) => ({
+          id: p.id,
+          title: p.title,
+          body: p.body,
+          schedule: { at: new Date(p.at), allowWhileIdle: true },
+          channelId: 'nudge',
+          isExactNotification: false,
+          actionTypeId: actionsFor(p, pro),
+          extra: { open: 'nudge', nid: p.id, task: p.task ?? '', kind: p.kind },
+        })),
+      }).catch(() => {});
+      return true;
+    });
   },
 
   /** "Tonight" on a due nudge: the same words again this evening. False when it's evening already. */
@@ -282,7 +294,7 @@ export const notify = {
 
   async cancelNudges(): Promise<void> {
     if (!isNative) return;
-    await LocalNotifications.cancel({ notifications: nudgeIds().map((id) => ({ id })) }).catch(() => {});
+    await nudgeJobs(clearNudges);
   },
 
   /** Tapping a notification or one of its buttons. */

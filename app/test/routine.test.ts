@@ -45,7 +45,8 @@ describe('routines', () => {
   });
 
   it('comes back fresh: steps unticked, resting until its day, then open', () => {
-    const n = nextCopy(task({ repeat: toRepeat('0123456'), due: '2026-06-15' }), MON)!;
+    const n = nextCopy(task({ repeat: toRepeat('0123456'), due: '2026-06-15', cue: 'After coffee' }), MON)!;
+    expect(n.cue).toBe('After coffee');
     expect(n.steps.every((s) => !s.done && s.at === 0)).toBe(true);
     expect(n.due).toBeUndefined();
     expect(resting(n, MON)).toBe(true);

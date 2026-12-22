@@ -1,5 +1,6 @@
 import { registerPlugin } from '@capacitor/core';
 import { LiveActivity } from 'capacitor-live-activity';
+import { inOrder } from './inOrder';
 import { isNative, platform } from './platform';
 
 /**
@@ -185,6 +186,7 @@ export const scrollCheck = {
 
 const ACTIVITY = 'timer';
 let activityOn = false;
+const lockScreen = inOrder();
 
 export interface LiveTimer {
   state: 'running' | 'paused' | 'done';
@@ -208,62 +210,68 @@ function values(t: LiveTimer): Record<string, string> {
 }
 
 /** Show or update the Lock Screen timer. */
-export async function showLiveTimer(t: LiveTimer): Promise<void> {
-  if (!isNative) return;
-  try {
-    if (platform === 'android') {
-      if (t.state === 'done') await Native.hideTimer();
-      else
-        await Native.showTimer({
-          endsAt: t.endsAt,
-          title: t.state === 'paused' ? 'Paused' : t.step || t.task || 'Five minutes',
-          text: t.state !== 'paused' ? t.task : t.task ? `${t.task} · pick it back up when you can` : 'Pick it back up when you can.',
-          paused: t.state === 'paused',
-          leftSec: t.leftSec,
-        });
-      return;
+export function showLiveTimer(t: LiveTimer): Promise<void> {
+  return lockScreen(async () => {
+    if (!isNative) return;
+    try {
+      if (platform === 'android') {
+        if (t.state === 'done') await Native.hideTimer();
+        else
+          await Native.showTimer({
+            endsAt: t.endsAt,
+            title: t.state === 'paused' ? 'Paused' : t.step || t.task || 'Five minutes',
+            text: t.state !== 'paused' ? t.task : t.task ? `${t.task} · pick it back up when you can` : 'Pick it back up when you can.',
+            paused: t.state === 'paused',
+            leftSec: t.leftSec,
+          });
+        return;
+      }
+      const contentState = values(t);
+      if (activityOn && (await LiveActivity.isRunning({ id: ACTIVITY })).value) {
+        if (t.state === 'done')
+          await LiveActivity.endActivity({ id: ACTIVITY, contentState, dismissalPolicy: 'after', dismissalDate: Math.round(Date.now() / 1000) + 15 * 60 });
+        else await LiveActivity.updateActivity({ id: ACTIVITY, contentState });
+        if (t.state === 'done') activityOn = false;
+        return;
+      }
+      if (t.state === 'done') return;
+      if (!(await LiveActivity.isAvailable()).value) return;
+      await LiveActivity.startActivity({ id: ACTIVITY, attributes: { kind: 'timer' }, contentState });
+      activityOn = true;
+    } catch {
+      /* Live Activities switched off by the user, or not supported: the in-app timer still works. */
     }
-    const contentState = values(t);
-    if (activityOn && (await LiveActivity.isRunning({ id: ACTIVITY })).value) {
-      if (t.state === 'done')
-        await LiveActivity.endActivity({ id: ACTIVITY, contentState, dismissalPolicy: 'after', dismissalDate: Math.round(Date.now() / 1000) + 15 * 60 });
-      else await LiveActivity.updateActivity({ id: ACTIVITY, contentState });
-      if (t.state === 'done') activityOn = false;
-      return;
-    }
-    if (t.state === 'done') return;
-    if (!(await LiveActivity.isAvailable()).value) return;
-    await LiveActivity.startActivity({ id: ACTIVITY, attributes: { kind: 'timer' }, contentState });
-    activityOn = true;
-  } catch {
-    /* Live Activities switched off by the user, or not supported: the in-app timer still works. */
-  }
+  });
 }
 
 /** Remove the Lock Screen timer right away (reset). */
-export async function hideLiveTimer(): Promise<void> {
-  if (!isNative) return;
-  try {
-    if (platform === 'android') await Native.hideTimer();
-    else {
-      const running = (await LiveActivity.isRunning({ id: ACTIVITY })).value;
-      if (running) await LiveActivity.endActivity({ id: ACTIVITY, contentState: { state: 'done' }, dismissalPolicy: 'immediate' });
+export function hideLiveTimer(): Promise<void> {
+  return lockScreen(async () => {
+    if (!isNative) return;
+    try {
+      if (platform === 'android') await Native.hideTimer();
+      else {
+        const running = (await LiveActivity.isRunning({ id: ACTIVITY })).value;
+        if (running) await LiveActivity.endActivity({ id: ACTIVITY, contentState: { state: 'done' }, dismissalPolicy: 'immediate' });
+      }
+    } catch {
+      /* nothing showing */
     }
-  } catch {
-    /* nothing showing */
-  }
-  activityOn = false;
+    activityOn = false;
+  });
 }
 
 /** After a restart, pick up a Live Activity the previous run left behind. */
-export async function adoptLiveTimer(): Promise<boolean> {
-  if (platform !== 'ios') return false;
-  try {
-    activityOn = (await LiveActivity.isRunning({ id: ACTIVITY })).value;
-  } catch {
-    activityOn = false;
-  }
-  return activityOn;
+export function adoptLiveTimer(): Promise<boolean> {
+  return lockScreen(async () => {
+    if (platform !== 'ios') return false;
+    try {
+      activityOn = (await LiveActivity.isRunning({ id: ACTIVITY })).value;
+    } catch {
+      activityOn = false;
+    }
+    return activityOn;
+  });
 }
 
 /* ---------------- optional sign-in and the synced backup key ---------------- */

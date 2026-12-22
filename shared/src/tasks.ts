@@ -76,7 +76,8 @@ export const isSpice = (v: unknown): v is Spice => v === 1 || v === 2 || v === 3
 
 /**
  * Turn whatever the model (or a server) returned into a safe SortResult.
- * Returns null when nothing usable is left.
+ * An empty list is a real answer: nothing in the text was a task. Null means
+ * the answer was jumbled.
  */
 export function normalizeSort(raw: unknown): SortResult | null {
   if (!isObject(raw) || !Array.isArray(raw.items)) return null;
@@ -98,11 +99,12 @@ export function normalizeSort(raw: unknown): SortResult | null {
     });
     if (items.length >= LIMITS.ITEMS_MAX) break;
   }
-  if (!items.length) return null;
-  return { items, concern: raw.concern === true };
+  const concern = raw.concern === true;
+  if (!items.length && raw.items.length && !concern) return null;
+  return { items, concern };
 }
 
-/** Turn a raw steps payload into a safe StepsResult, or null. */
+/** Turn a raw steps payload into a safe StepsResult, or null. Only someone who may be in crisis gets an answer without steps. */
 export function normalizeSteps(raw: unknown, max: number = LIMITS.STEPS_MAX): StepsResult | null {
   if (!isObject(raw) || !Array.isArray(raw.steps)) return null;
   const steps: string[] = [];
@@ -111,8 +113,9 @@ export function normalizeSteps(raw: unknown, max: number = LIMITS.STEPS_MAX): St
     if (t) steps.push(t);
     if (steps.length >= max) break;
   }
-  if (!steps.length) return null;
-  return { steps, concern: raw.concern === true };
+  const concern = raw.concern === true;
+  if (!steps.length && !concern) return null;
+  return { steps, concern };
 }
 
 /* ---------------- requests ---------------- */

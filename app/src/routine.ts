@@ -80,6 +80,7 @@ export function nextCopy(t: Task, now: number = Date.now()): Task | null {
     created: now,
     touched: now,
     repeat: [...t.repeat!],
+    ...(t.cue ? { cue: t.cue } : {}),
     wake,
   };
 }
