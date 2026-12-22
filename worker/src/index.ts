@@ -1,8 +1,10 @@
 import { accountFor, deleteAccount, issueNonce, revokeApple, signIn, signOut } from './account';
+import { addCounts } from './counts';
 import { getApp } from './get';
 import { htmlResponse, privacyHtml, termsHtml } from './legal';
 import {
   validateBreakdownRequest,
+  validateCounts,
   validateProof,
   validateRegisterRequest,
   validateSortRequest,
@@ -272,6 +274,22 @@ async function ai<Req, Res>(
   return json(body);
 }
 
+/* ---------------- anonymous daily totals ---------------- */
+
+/** Off until switched on in D1. The token only shows the report comes from the real app; whose it is isn't stored. */
+async function counts(c: Ctx): Promise<Response> {
+  const claims = await authenticate(c);
+  await burstLimit(c.env.API_RL, claims.sub, 'requests');
+  const body = await readJson(c.req, 4 * 1024);
+  if (!(await getConfig(c.env, c.now)).countsEnabled) return json({ ok: false });
+  const v = validateCounts(body, c.now);
+  if (!v.ok) throw new HttpError('bad_request', v.message);
+  // The request log would otherwise tie "this phone reported today" to a device prefix.
+  delete c.log.dev;
+  await addCounts(c.env, claims.plat, v.value);
+  return json({ ok: true });
+}
+
 /* ---------------- encrypted backup and sync ---------------- */
 
 function spaceAuth(body: unknown): { space: string; key: string } {
@@ -368,9 +386,10 @@ const ROUTES: Record<string, Handler> = {
   'POST /v1/ai/sort': (c) => ai(c, validateSortRequest, sortCall, normalizeSortResult),
   'POST /v1/ai/breakdown': (c) => ai(c, validateBreakdownRequest, breakdownCall, normalizeBreakdownResult),
   'POST /v1/ai/split': (c) => ai(c, validateSplitRequest, splitCall, normalizeSplitResult),
+  'POST /v1/counts': counts,
   'POST /v1/sync': sync,
   'POST /v1/sync/delete': deleteSpace,
-  'GET /privacy': (c) => htmlResponse(privacyHtml(c.env)),
+  'GET /privacy': async (c) => htmlResponse(privacyHtml(c.env, (await getConfig(c.env, c.now)).countsEnabled === true)),
   'GET /terms': (c) => htmlResponse(termsHtml(c.env)),
   'GET /get': async (c) => getApp(c.req, c.url, c.env),
   'POST /v1/webhooks/revenuecat': (c) => handleRevenueCat(c.req, c.env, undefined, c.now),

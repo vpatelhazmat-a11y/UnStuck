@@ -93,7 +93,8 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 2. The Lock Screen and widget screenshot from a real phone (the other store screenshots and the feature graphic are done).
 3. A lawyer's look at the privacy policy and terms.
 4. Turn on sign-in: the Sign in with Apple capability and key, and a Google OAuth web client id (docs/SETUP.md, step 5b).
-5. The rest of the nudges plan: anonymous daily counts, and the doom-scroll rescue.
+5. Anonymous daily totals are built but switched off: turn them on after the lawyer's look (docs/RUNBOOK.md).
+6. The doom-scroll rescue.
 
 **Waiting on the owner:** the accounts and keys in [docs/SETUP.md](docs/SETUP.md), and a real-phone test of sign-in, the widgets, the Lock Screen timer, App Attest, Play Integrity, purchases and the Claude call.
 

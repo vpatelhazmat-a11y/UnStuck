@@ -91,7 +91,37 @@ export interface ConfigResponse {
   syncEnabled: boolean;
   banner: string | null;
   minAppVersion: string;
+  /** Anonymous daily totals may be offered. Missing on older servers. */
+  countsEnabled?: boolean;
 }
+
+/* ---------------- anonymous daily totals ---------------- */
+
+/** Everything that is ever counted. Never text, never times, never an id. */
+export const COUNT_METRICS = ['open', 'stone', 'task', 'timer', 'breakdown', 'dump', 'sit', 'share', 'outside', 'nudge_tap', 'paywall', 'buy'] as const;
+export type CountMetric = (typeof COUNT_METRICS)[number];
+
+/** How long someone has had the app, kept coarse on purpose. */
+export const COUNT_STAGES = ['week1', 'month1', 'later'] as const;
+export type CountStage = (typeof COUNT_STAGES)[number];
+
+export interface CountsDay {
+  /** The phone's own calendar day. */
+  day: string;
+  /** How many since the last report. */
+  add: Partial<Record<CountMetric, number>>;
+  /** Which of them this phone is reporting for the first time that day. */
+  first: CountMetric[];
+}
+
+export interface CountsReport {
+  stage: CountStage;
+  days: CountsDay[];
+}
+
+/** One phone can't move a total by more than this per thing and day in one report. */
+export const COUNT_MAX = 200;
+export const COUNT_DAYS_MAX = 4;
 
 /**
  * Proof that a request comes from the real app on a real device.
@@ -365,6 +395,30 @@ export function validateSplitRequest(body: unknown): Valid<SplitRequest> {
   const step = cut(clean(body.step), LIMITS.STEP_MAX);
   if (!task || !step) return { ok: false, message: '`task` and `step` are required.' };
   return { ok: true, value: { task, step } };
+}
+
+export function validateCounts(body: unknown, now: number): Valid<CountsReport> {
+  if (!isObj(body)) return { ok: false, message: 'Expected a JSON object.' };
+  const stage = COUNT_STAGES.find((x) => x === body.stage);
+  if (!stage) return { ok: false, message: '`stage` is invalid.' };
+  if (!Array.isArray(body.days) || body.days.length < 1 || body.days.length > COUNT_DAYS_MAX) return { ok: false, message: '`days` is invalid.' };
+  const days: CountsDay[] = [];
+  for (const d of body.days) {
+    if (!isObj(d) || typeof d.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d.day)) return { ok: false, message: '`day` is invalid.' };
+    // Phones are in every time zone, so allow a day either side of the server's.
+    const at = Date.parse(`${d.day}T12:00:00Z`);
+    if (!(Math.abs(at - now) < (COUNT_DAYS_MAX + 1.5) * 864e5) || at - now > 1.5 * 864e5) return { ok: false, message: '`day` is out of range.' };
+    if (days.some((x) => x.day === d.day)) return { ok: false, message: 'Each day once.' };
+    const src = isObj(d.add) ? d.add : {};
+    const add: CountsDay['add'] = {};
+    for (const m of COUNT_METRICS) {
+      const n = src[m];
+      if (typeof n === 'number' && Number.isInteger(n) && n > 0) add[m] = Math.min(n, COUNT_MAX);
+    }
+    const said = Array.isArray(d.first) ? d.first : [];
+    days.push({ day: d.day, add, first: COUNT_METRICS.filter((m) => add[m] && said.includes(m)) });
+  }
+  return { ok: true, value: { stage, days } };
 }
 
 export function validateRegisterRequest(body: unknown): Valid<RegisterRequest> {

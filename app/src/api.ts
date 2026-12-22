@@ -11,6 +11,7 @@ import {
   type ChallengeResponse,
   type DeviceProof,
   type ConfigResponse,
+  type CountsReport,
   type ErrorCode,
   type MeResponse,
   type QuotaInfo,
@@ -322,6 +323,11 @@ export class Api {
     const r = await this.authed<MeResponse>('POST', '/v1/me/purchases', undefined, OTHER_TIMEOUT_MS);
     this.setQuota(r.quota);
     return r;
+  }
+
+  /** Anonymous daily totals. False when the server has them switched off. */
+  async counts(report: CountsReport): Promise<boolean> {
+    return (await this.authed<{ ok: boolean }>('POST', '/v1/counts', report, OTHER_TIMEOUT_MS)).ok === true;
   }
 
   async deleteMe(): Promise<void> {

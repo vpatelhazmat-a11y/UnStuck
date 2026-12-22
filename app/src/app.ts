@@ -1,4 +1,4 @@
-import { LIMITS, clean, compareVersions, cut, type Energy, type Mode, type Spice, type SortItem } from '@unstuck/shared';
+import { LIMITS, clean, compareVersions, cut, type Energy, type Mode, type Spice, type SortItem, type CountMetric } from '@unstuck/shared';
 import { Account } from './account';
 import { Api, ApiError } from './api';
 import { deviceCheck } from './devicecheck';
@@ -46,6 +46,7 @@ import {
   shareImage,
   takeInbox,
 } from './native';
+import { answer, bump, freshCounts, mayAskCounts, report, reviveCounts, settleReport, type Counts } from './counts';
 import { readInbox, stepsAfterNext, tickFromOutside } from './inbox';
 import { notify, type NotifyAction } from './notify';
 import { LOOKS, justGrew, lookById, mayWear, nextThing, pondSvg } from './pond';
@@ -229,6 +230,7 @@ async function sortDump(ev: Event): Promise<void> {
   if (!items || !items.length) items = offlineSort(text);
   const from = box.getBoundingClientRect();
   const fresh = addItems(items);
+  tally('dump');
   persist();
   box.value = '';
   btn.disabled = false;
@@ -327,12 +329,13 @@ async function breakDown(t: Task, idx: number | null = null): Promise<void> {
     fs.insertAdjacentHTML('beforeend', '<li class="skelrow"></li><li class="skelrow"></li><li class="skelrow"></li>');
   }
   const done = t.steps.filter((s) => s.done).map((s) => s.t);
+  const target = whole ? '' : t.steps[idx]!.t;
   let steps: string[] | null = null;
   let concern = false;
   let viaAi = false;
   if (aiAvailable()) {
     try {
-      const r = whole ? await api.breakdown({ task: t.title, spice: t.spice, mode: t.mode, done }) : await api.split({ task: t.title, step: t.steps[idx]!.t });
+      const r = whole ? await api.breakdown({ task: t.title, spice: t.spice, mode: t.mode, done }) : await api.split({ task: t.title, step: target });
       steps = r.steps;
       concern = r.concern;
       viaAi = true;
@@ -340,15 +343,20 @@ async function breakDown(t: Task, idx: number | null = null): Promise<void> {
       explainFallback(e, whole ? 'Here’s a starter set you can edit.' : 'Here’s a simple split.');
     }
   }
-  if (!steps) steps = whole ? starterSteps(t.title, t.spice, done) : offlineSplit(t.steps[idx]!.t);
+  if (!steps) steps = whole ? starterSteps(t.title, t.spice, done) : offlineSplit(target);
 
   // The task may have been deleted or changed while we waited.
   const live = byId(t.id);
   if (live && steps.length) {
     const fresh = steps.map((x) => ({ t: cut(x, LIMITS.STEP_MAX), done: false, at: 0 }));
     if (whole) live.steps = [...live.steps.filter((s) => s.done), ...fresh];
-    else if (live.steps[idx!] && !live.steps[idx!]!.done) live.steps.splice(idx!, 1, ...fresh);
+    else {
+      // Steps may have moved meanwhile (a tick on a widget, a sync), so find it again by its words.
+      const i = live.steps.findIndex((s) => !s.done && s.t === target);
+      if (i >= 0) live.steps.splice(i, 1, ...fresh);
+    }
     crackBoulder(false);
+    tally('breakdown');
     save(live, { pop: true });
     const n = live.steps.findIndex((s) => !s.done);
     if (whole && n >= 0)
@@ -869,6 +877,7 @@ function finishTask(t: Task): void {
   celebrate(t);
   t.done = true;
   t.doneAt = now();
+  tally('task');
   stoneCrossed();
   setFocus(null);
   const next = S.sample ? null : spawnNext(S.tasks, t, now());
@@ -1213,6 +1222,7 @@ async function sendCard(): Promise<void> {
   const how = await shareImage(png, cardText(card.c, link));
   if (how === 'failed') $('#shareMsg').textContent = 'That didn’t open. Try once more?';
   else if (how !== 'canceled') {
+    tally('share');
     M.shy = 0;
     saveMoments();
     closeSheets();
@@ -1250,6 +1260,7 @@ async function keepAwake(on: boolean): Promise<void> {
 }
 
 function openSit(): void {
+  tally('sit');
   $('#sitSay').textContent = 'I’ll sit right here while you work.';
   openSheet($('#sitOv'), $('#sitMain'));
   drawSit();
@@ -1705,6 +1716,7 @@ function wire(): void {
     }
     T.end = now() + T.left * 1000;
     T.run = true;
+    tally('timer');
     const n = t?.steps.find((s) => !s.done);
     say(n ? `Go. Only this stone: ${n.t}` : 'Go. Only the next tiny thing. Nothing else exists.', { ttl: 8000 });
     if (T.iv) clearInterval(T.iv);
@@ -1996,6 +2008,56 @@ let N: NudgeState = reviveState(null);
 let nudgeT: ReturnType<typeof setTimeout> | 0 = 0;
 const saveNudge = (): void => store.set('nudge', N);
 
+/* ---------------- anonymous daily totals, only after a yes ---------------- */
+
+let C: Counts = freshCounts(Date.now());
+/** The server's switch. While it's off, nothing is asked, counted or sent. */
+let countsOpen = false;
+let countsBusy = false;
+
+function tally(m: CountMetric): void {
+  if (countsOpen && !S.sample && bump(C, m, now())) store.set('counts', C);
+}
+
+async function sendCounts(): Promise<void> {
+  if (!countsOpen || countsBusy || !api.enabled) return;
+  const r = report(C, now());
+  if (!r) return;
+  countsBusy = true;
+  try {
+    if (await api.counts(r)) settleReport(C, r, now());
+    store.set('counts', C);
+  } catch {
+    /* The tally waits for next time. */
+  } finally {
+    countsBusy = false;
+  }
+}
+
+function setCounts(yes: boolean): void {
+  answer(C, yes);
+  store.set('counts', C);
+}
+
+/** Asked once, as one of Pip's lines. No answer means no. */
+function askCounts(): void {
+  if (!countsOpen || T.run || sheetStack.length || !mayAskCounts(C, M.life, now())) return;
+  setCounts(false);
+  say(
+    {
+      txt: 'Can I add your stones to everyone’s total? Just numbers, never what they say.',
+      act: [
+        'Count me in',
+        () => {
+          setCounts(true);
+          say('Counted. You can change it in Settings.', { ttl: 5000 });
+        },
+      ],
+    },
+    { ttl: 15000 },
+  );
+}
+
 /* ---------------- extras: the look back, Pro offers, the rating box ---------------- */
 
 let M: Moments = reviveMoments(null);
@@ -2051,7 +2113,9 @@ function stoneCrossed(): void {
   snoozed = null;
   noteActivity(N, now(), 'stone');
   saveNudge();
+  tally('stone');
   if (shouldAsk(N) && notify.available && !S.sample) setTimeout(() => void askToNudge(), 2600);
+  else if (!S.sample) setTimeout(askCounts, 6500);
 }
 
 /** What Pip can point at right now. */
@@ -2139,6 +2203,7 @@ async function askToNudge(): Promise<void> {
 
 /** A tap on a notification, or one of its buttons. */
 function onNotify(a: NotifyAction): void {
+  if (a.open === 'nudge' && a.action !== 'later') tally('nudge_tap');
   if (a.open === 'nudge') {
     if (a.nid) {
       noteOpened(N, a.nid);
@@ -2238,6 +2303,8 @@ async function readOutside(): Promise<void> {
       stones++;
       countStone(M, op.at);
       noteActivity(N, op.at, 'stone');
+      tally('stone');
+      tally('outside');
     } else if (op.op === 'add') added += addItems(offlineSort(op.text)).length;
     else if (op.op === 'draft') draft = draft ? `${draft}\n${op.text}` : op.text;
     else if (op.op === 'start') start = true;
@@ -2744,6 +2811,8 @@ function openSettings(): void {
   openSheet($('#setOv'), $('#setClose'));
   void drawAlerts();
   drawNudges();
+  $('#ctRow').hidden = !countsOpen || S.sample;
+  $<HTMLInputElement>('#ctOn').checked = C.yes === true;
   if (syncer.on) void syncer.run();
 }
 
@@ -2820,6 +2889,7 @@ function wireSettings(): void {
     timerSide();
     await drawAlerts();
   });
+  $('#ctOn').addEventListener('change', (e) => setCounts((e.target as HTMLInputElement).checked));
   $('#ndOn').addEventListener('change', async (e) => {
     N.on = (e.target as HTMLInputElement).checked;
     N.asked ||= now();
@@ -2988,6 +3058,7 @@ async function openPaywall(why?: string): Promise<void> {
     void openManage();
     return;
   }
+  tally('paywall');
   $('#proWhy').textContent = why ?? 'More help from Pip on the hard days.';
   proMsg('');
   setLink('#proTerms', legalUrl('terms'));
@@ -3015,6 +3086,7 @@ async function buySelected(): Promise<void> {
   try {
     const r = await shop.buy(chosen);
     if (r === 'purchased') {
+      tally('buy');
       setPro('store', true);
       closeSheets();
       fanfare();
@@ -3093,6 +3165,10 @@ async function loadRemoteConfig(): Promise<void> {
   if (!cfg) return;
   const wasPaused = aiPaused;
   aiPaused = !cfg.aiEnabled;
+  const first = !countsOpen;
+  countsOpen = cfg.countsEnabled === true;
+  if (countsOpen && first) tally('open');
+  void sendCounts();
   if (compareVersions(__APP_VERSION__, cfg.minAppVersion) < 0) banner('A newer version of Lilypip is ready. Update from the store to keep everything working.');
   else banner(cfg.banner);
   if (wasPaused !== aiPaused) {
@@ -3128,6 +3204,8 @@ export async function start(apiBase: string): Promise<void> {
   syncer = makeSyncer();
   account = makeAccount();
   N = reviveState(store.get<unknown>('nudge', null));
+  C = reviveCounts(store.get<unknown>('counts', null), now());
+  if (!store.get<unknown>('counts', null)) store.set('counts', C);
   M = reviveMoments(store.get<unknown>('moments', null), S.sample ? 0 : S.tasks.reduce((n, t) => n + t.steps.filter((x) => x.done).length, 0));
   if (!S.sample) noteActivity(N, now(), 'open');
   setSoundEnabled(store.get('sound', true));
@@ -3157,7 +3235,10 @@ export async function start(apiBase: string): Promise<void> {
   notify.onAction(onNotify);
   let opened = now();
   onAppState((active) => {
-    if (active) void readOutside();
+    if (active) {
+      void readOutside();
+      tally('open');
+    } else void sendCounts();
     // A new day may have started while the app was away: routines wake, due labels move on.
     if (active && shownDay !== dayString(now())) renderAll();
     if (!active) {

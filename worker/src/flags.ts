@@ -39,6 +39,7 @@ export async function getConfig(env: Env, now = Date.now()): Promise<ConfigRespo
     aiEnabled: env.AI_ENABLED !== 'false' && f.ai_enabled !== 'false',
     syncEnabled: f.sync_enabled === 'true',
     banner: banner ? banner.slice(0, 200) : null,
+    countsEnabled: f.counts_enabled === 'true',
     minAppVersion: f.min_app_version || env.MIN_APP_VERSION || '0.0.0',
   };
 }

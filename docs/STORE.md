@@ -100,6 +100,10 @@ Answer **Yes, we collect data** and declare exactly these. For each: **not linke
 
 Do **not** declare: contact info, location, health, contacts, browsing, search, usage data for analytics, or advertising data. Tracking: **No**. This matches `app/ios/App/App/PrivacyInfo.xcprivacy`; if you add a data type there, add it here.
 
+### If you turn on anonymous totals
+
+They're off by default (docs/RUNBOOK.md). Before turning them on, add **Usage Data → Product Interaction**, purpose Analytics, not linked, not tracking, to the App Store label, and the same in `PrivacyInfo.xcprivacy` (`NSPrivacyCollectedDataTypeProductInteraction`, `NSPrivacyCollectedDataTypePurposeAnalytics`), which needs an app update. On Google Play add **App activity → App interactions**, collected, optional, Analytics. Change "no tracking" in the description only if you also stop asking first.
+
 ## Google Play data safety form
 
 - **Does your app collect or share any of the required user data types?** Yes.
