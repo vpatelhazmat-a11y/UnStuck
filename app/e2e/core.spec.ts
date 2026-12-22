@@ -121,7 +121,7 @@ test('dumping a task that is already in the piles does not add it twice', async 
 test('settings shows no stray dots when the legal pages are not set up', async ({ page }) => {
   await open(page);
   await page.locator('#setBtn').click();
-  const row = page.locator('#setOv .prolinks');
+  const row = page.locator('#setOv .prolinks', { hasText: 'Version' });
   await expect(row).toContainText('Version');
   await expect(row).not.toContainText('·', { useInnerText: true });
 });
