@@ -138,3 +138,11 @@ Both stores, entitlement `pro` in RevenueCat (see `docs/SETUP.md` step 7):
 ```
 Lilypip works without an account. Sign-in (Sign in with Apple, in Settings → Account) is optional; it saves the backup's recovery code to iCloud Keychain. Delete my account is in the same place. AI features need a network connection and are limited to 5 a day on the free tier; the review device gets the same limits. To see Pro, use the sandbox purchase on the paywall (tap any Pro tag). Live Activities: start the five-minute timer, then lock the device.
 ```
+
+### Usage access (scroll check, Android)
+
+If Play Console asks why the app uses `PACKAGE_USAGE_STATS`:
+
+> Lilypip has an optional feature, off by default, that offers the user a small task step after about 20 minutes in social or video apps. The user turns it on in the app's settings, where it explains what is read, and then allows usage access in Android settings. The check runs on the device. App usage is not stored, logged or sent off the device.
+
+In the data safety form, app activity stays **not collected**, because it never leaves the phone.

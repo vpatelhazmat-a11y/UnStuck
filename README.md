@@ -94,7 +94,7 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 3. A lawyer's look at the privacy policy and terms.
 4. Turn on sign-in: the Sign in with Apple capability and key, and a Google OAuth web client id (docs/SETUP.md, step 5b).
 5. Anonymous daily totals are built but switched off: turn them on after the lawyer's look (docs/RUNBOOK.md).
-6. The doom-scroll rescue.
+6. On Android, declare usage access for the scroll check in Play Console (docs/STORE.md has the text).
 
 **Waiting on the owner:** the accounts and keys in [docs/SETUP.md](docs/SETUP.md), and a real-phone test of sign-in, the widgets, the Lock Screen timer, App Attest, Play Integrity, purchases and the Claude call.
 

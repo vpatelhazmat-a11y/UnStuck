@@ -4,12 +4,14 @@ import android.Manifest;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.CancellationSignal;
+import android.provider.Settings;
 import android.util.Base64;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -91,6 +93,33 @@ public class UnstuckNativePlugin extends Plugin {
     public void cancelSnooze(PluginCall call) {
         QuietActionReceiver.cancelSnooze(getContext());
         call.resolve();
+    }
+
+    @PluginMethod
+    public void scrollStatus(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("on", ScrollCheck.isOn(getContext()));
+        r.put("allowed", ScrollCheck.allowed(getContext()));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void setScroll(PluginCall call) {
+        ScrollCheck.set(getContext(), Boolean.TRUE.equals(call.getBoolean("on", false)));
+        call.resolve();
+    }
+
+    /** Android's own list of apps with usage access. There is no pop-up for this one. */
+    @PluginMethod
+    public void openUsageAccess(PluginCall call) {
+        Intent i = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (ActivityNotFoundException e) {
+            call.reject("No such settings screen");
+        }
     }
 
     @PluginMethod
@@ -186,7 +215,7 @@ public class UnstuckNativePlugin extends Plugin {
             JSObject r = new JSObject();
             r.put("done", true);
             call.resolve(r);
-        } catch (IOException | IllegalArgumentException | android.content.ActivityNotFoundException e) {
+        } catch (IOException | IllegalArgumentException | ActivityNotFoundException e) {
             call.reject("Couldn't share");
         }
     }

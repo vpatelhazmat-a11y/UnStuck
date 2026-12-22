@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C0DE00000000000000000B08 /* ScrollCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000A05 /* ScrollCheck.swift */; };
 		C0DE00000000000000000B01 /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000A01 /* Inbox.swift */; };
 		C0DE00000000000000000B02 /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000A01 /* Inbox.swift */; };
 		C0DE00000000000000000B03 /* TickStepIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000A02 /* TickStepIntent.swift */; };
@@ -60,6 +61,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		C0DE00000000000000000A05 /* ScrollCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollCheck.swift; sourceTree = "<group>"; };
 		C0DE00000000000000000A01 /* Inbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Inbox.swift; sourceTree = "<group>"; };
 		C0DE00000000000000000A02 /* TickStepIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TickStepIntent.swift; sourceTree = "<group>"; };
 		C0DE00000000000000000A03 /* LilypipShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LilypipShortcuts.swift; sourceTree = "<group>"; };
@@ -133,6 +135,7 @@
 				C0DEB0783C67B6DC400042A2 /* UnstuckNativePlugin.swift */,
 				C0DE00000000000000000A03 /* LilypipShortcuts.swift */,
 				C0DE00000000000000000A04 /* NotificationActions.swift */,
+				C0DE00000000000000000A05 /* ScrollCheck.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -286,6 +289,7 @@
 				C0DE00000000000000000B04 /* TickStepIntent.swift in Sources */,
 				C0DE00000000000000000B05 /* LilypipShortcuts.swift in Sources */,
 				C0DE00000000000000000B06 /* NotificationActions.swift in Sources */,
+				C0DE00000000000000000B08 /* ScrollCheck.swift in Sources */,
 				C0DE00000000000000000B07 /* WidgetData.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

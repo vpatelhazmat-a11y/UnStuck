@@ -391,6 +391,9 @@ html.dark .btn.sso.apple{background:#fff;color:#000}
 .btn.sso.google{background:#fff;color:#1f1f1f;box-shadow:inset 0 0 0 1px #747775;font-family:Roboto,system-ui,sans-serif;font-weight:500}
 html.dark .btn.sso.google{background:#131314;color:#e3e3e3;box-shadow:inset 0 0 0 1px #8e918f}
 .setsec .linkbtn{margin-top:8px}
+.setsec summary{min-height:44px;display:flex;align-items:center;font:800 17px var(--txt);cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+.setsec summary::-webkit-details-marker{display:none}
+.how{margin:0 0 16px;padding-left:22px;display:grid;gap:8px;font-size:16px;line-height:1.45}
 .swrow{display:flex;align-items:center;gap:16px;justify-content:space-between;cursor:pointer;padding:6px 0}
 .swrow b{display:block;font:800 16px/1.3 var(--disp)}
 .swrow small{display:block;color:var(--mute);font-size:14px;line-height:1.4;margin-top:2px}

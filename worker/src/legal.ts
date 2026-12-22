@@ -106,6 +106,9 @@ ${counts ? COUNTS_HTML : ''}<h2>Signing in (optional)</h2>
 <h2>Notifications</h2>
 <p>Timer alerts, the Lock Screen timer and the trial reminder are created on your phone. We don’t send push notifications and we don’t collect a push token.</p>
 
+<h2>Scroll check (optional)</h2>
+<p>You can ask Lilypip to offer you a small step when you’ve been scrolling for a while. On Android, that needs usage access, which you allow in Android’s own settings. The app then looks at whether one of a short list of scrolling apps has been open, on your phone only. It doesn’t save which apps you use, and nothing about it is sent to us or anyone else. On iPhone you connect it yourself with a Shortcuts automation, and Lilypip isn’t told which app you opened.</p>
+
 <h2>Who processes data for us</h2>
 <ul>
 <li>Cloudflare: runs our server and stores encrypted backups.</li>
