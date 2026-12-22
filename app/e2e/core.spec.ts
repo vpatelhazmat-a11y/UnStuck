@@ -286,6 +286,23 @@ test('sitting with Pip shows the step, runs the timer and ticks it off', async (
   expect(errors).toEqual([]);
 });
 
+test('the count beside a pile never covers its name on an upright iPad', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await open(page);
+  for (const pile of ['now', 'soon', 'someday']) {
+    const note = await page.locator(`.col[data-b="${pile}"] h3 small`).boundingBox();
+    const count = await page.locator(`.col[data-b="${pile}"] h3 i`).boundingBox();
+    const apart = note!.x + note!.width <= count!.x || note!.y >= count!.y + count!.height || note!.y + note!.height <= count!.y;
+    expect(apart, pile).toBe(true);
+  }
+});
+
+test('the pond doesn’t start at zero', async ({ page }) => {
+  await open(page);
+  await page.locator('#winsBtn').click();
+  await expect(page.locator('#pondSub')).toHaveText('Cross your first stone and a lily pad turns up.');
+});
+
 test('Pip’s pond grows with stones, and a look she has earned stays on', async ({ page }) => {
   await page.addInitScript(() => {
     const key = 'CapacitorStorage.unstuck.v1.moments';

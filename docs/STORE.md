@@ -71,20 +71,22 @@ Privacy: <your server URL>/privacy
 
 ## Screenshots
 
-Take them from the app with the sample tasks (they appear on a fresh install), light theme, then two in dark. Suggested order and captions (keep captions under about 30 characters):
+Done: a set of six for iPhone, iPad and Android is in the shared project files (`store-screenshots/`, preview in `store-preview-iphone.png`, earlier sets in `previous-*`). Two soft colors take turns, periwinkle and lemon. Pip, the phones and the pond things are real 3D models, big and tilted, and some run from one picture into the next so people want to swipe. Every phone shows the real app. Headlines are two to six words, with one part in a handwritten script:
 
-Done: a set of six is in the shared project files (`store-screenshots/`, preview in `store-preview-iphone.png`). One river of stepping stones runs along the bottom of all six, so the set reads as one picture when swiped, and each picture has its own bold color. Big headline, a large phone, one detail popped out:
+1. The Lilypip name in fat 3D letters, a tilted phone with the river, Pip on her lily pad: **Big tasks, _tiny steps_**
+2. Pip filling the bottom of the picture, three stones with ticks (No sign-up, Works offline, No streaks to break): **Made for _ADHD_ brains**
+3. Sticky notes flying around the piles, Pip peeking over the phone: **Dump the mess, Pip _sorts it_**
+4. The next step popped out of the plan as a thick card, stones along the bottom: **Only see the _next step_**
+5. Sit with Pip on the phone, the five-minute sun in front: **Start with just _five minutes_**
+6. Today's jar on the phone, a glass jar of marbles, Pip waving: **Every tiny win _counts_**
 
-1. Cobalt, "The ADHD task-breaker" tag, river screen, Pip on a stone saying "Just this one.": **Big task? Cross it stone by stone.**
-2. Tomato, a messy sticky note, an arrow, and Now / Soon / Someday chips: **Dump the mess. Pip sorts it.**
-3. Lemon, the plan with the next stone enlarged: **See only the next tiny step.**
-4. Mint, the sun timer with the Lock Screen timer above it: **Can't start? Give it five minutes.**
-5. Cobalt, "Crossed!" with confetti and the wins jar: **Every hop counts.**
-6. Paper, four trust cards (encrypted backup, works offline, no sign-up, no streaks or guilt), Pip saying "Missed a day? That's okay.": **Kind. Private. No sign-up.**
+The first three show in App Store search results, so they carry the name, who it's for and what it does. Never add ratings, awards, "#1" or user counts unless they are true on the day: both stores reject it, and people notice.
+
+To change one: the Blender scenes and the headline script are in `store-screenshots/source/`, with a short README.
 
 Still to take on a real phone: the Lock Screen timer and widgets (**Your next step, always in view.**).
 
-Sizes: App Store needs 6.9" iPhone (1320 × 2868) and, because the app runs on iPad, 13" iPad (2064 × 2752). Google Play needs at least two phone screenshots (1080 × 1920 or larger) and a 1024 × 500 feature graphic (cobalt, Pip, wordmark).
+Sizes: App Store needs 6.9" iPhone (1320 × 2868) and, because the app runs on iPad, 13" iPad (2064 × 2752). Google Play needs at least two phone screenshots (1080 × 1920 or larger) and a 1024 × 500 feature graphic.
 
 ## App Store privacy label ("App Privacy")
 

@@ -261,8 +261,10 @@ li.done .mini.split{visibility:hidden}
 .col[data-b=someday]{background:var(--sky);color:var(--ink)}
 .col h3{font-size:34px;font-weight:900;display:flex;align-items:center;gap:10px;padding:0 6px 14px}
 .col h3 small{font:700 15px var(--disp);opacity:.75;letter-spacing:0}
-.col h3 i{margin-left:auto;display:grid;place-items:center;min-width:36px;height:36px;padding:0 8px;border-radius:99px;background:#fff;color:#14110f;font:900 17px var(--disp);font-style:normal;font-variant-numeric:tabular-nums}
+.col h3 i{margin-left:auto;flex:none;display:grid;place-items:center;min-width:36px;height:36px;padding:0 8px;border-radius:99px;background:#fff;color:#14110f;font:900 17px var(--disp);font-style:normal;font-variant-numeric:tabular-nums}
 .col[data-b=soon] h3 i{background:#14110f;color:var(--lemon)}
+/* Three narrow columns (iPad upright): the small note goes under the name, so the count never covers it. */
+@media(min-width:820px) and (max-width:1060px){.col h3{flex-wrap:wrap;row-gap:2px}.col h3 small{order:1;flex-basis:100%}}
 .cards{display:grid;gap:8px}
 .card{display:flex;align-items:flex-start;gap:12px;background:#fff;color:#14110f;border-radius:20px;padding:14px 14px 14px 12px;transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s,opacity .3s}
 html.dark .card{background:#1f232b;color:#f4f1ea}
