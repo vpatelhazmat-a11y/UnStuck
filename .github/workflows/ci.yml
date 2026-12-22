@@ -73,6 +73,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          # Keeps the downloaded libraries, so a busy Maven server can't fail the build.
+          cache: gradle
+          cache-dependency-path: |
+            app/android/*.gradle
+            app/android/app/*.gradle
+            app/android/gradle/wrapper/gradle-wrapper.properties
       - run: npm ci
       - run: npm run cap:sync -w app
       # The release build runs the code shrinker, which can break things the debug build doesn't show.

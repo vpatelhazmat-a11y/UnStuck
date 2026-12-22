@@ -1181,8 +1181,10 @@ function currentLook(): string {
 function drawPond(): void {
   const next = nextThing(M.life);
   $('#pond').innerHTML = pondSvg(M.life);
-  $('#pondSub').textContent =
-    `${M.life} ${M.life === 1 ? 'stone' : 'stones'} crossed, ever. ` + (next ? `At ${next.at}, ${next.name} turns up.` : 'The pond has everything now.');
+  // Before the first stone, a zero would argue with the sample tasks' own count above it.
+  $('#pondSub').textContent = !M.life
+    ? `Cross your first stone and ${next?.name ?? 'something'} turns up.`
+    : `${M.life} ${M.life === 1 ? 'stone' : 'stones'} crossed, ever. ` + (next ? `At ${next.at}, ${next.name} turns up.` : 'The pond has everything now.');
   const on = currentLook();
   $('#looks').innerHTML = LOOKS.map((l) => {
     const ok = mayWear(l, M.life, isPro());
