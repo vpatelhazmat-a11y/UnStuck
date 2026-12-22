@@ -13,6 +13,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p scripts/tsconfig.json",
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
+    "loadtest": "node scripts/loadtest.mjs",
     "starters": "node scripts/starters.ts"
   },
   "dependencies": {

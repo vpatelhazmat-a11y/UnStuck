@@ -186,6 +186,12 @@ export const SYNC_LIMITS = {
   MAX_FIELD_BYTES: 16384,
   MAX_BODY_BYTES: 512 * 1024,
   PAGE: 500,
+  /** A page also stops here, so one answer never gets too big for a phone or the server. */
+  MAX_PAGE_BYTES: 2 * 1024 * 1024,
+  /** Different fields one row can collect over time. The app uses about 25. */
+  MAX_ROW_FIELDS: 64,
+  /** The most one backup can hold. Years of tasks come to a few megabytes. */
+  MAX_SPACE_BYTES: 64 * 1024 * 1024,
   /** Reject clocks further ahead than this, so one bad device clock cannot win forever. */
   MAX_CLOCK_SKEW_MS: 24 * 60 * 60 * 1000,
   /** A backup nobody has opened for this long is deleted. */

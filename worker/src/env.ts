@@ -32,6 +32,8 @@ export interface Env {
   ANDROID_REATTEST_DAYS: string;
   FREE_DAILY_LIMIT: string;
   PRO_DAILY_LIMIT: string;
+  /** AI calls a day for everyone together (budget.ts). 0 means no ceiling. */
+  AI_DAILY_CEILING?: string;
   MIN_APP_VERSION: string;
   ALLOWED_ORIGINS: string;
   /** RevenueCat entitlement identifier that means Pro. */
@@ -53,6 +55,8 @@ export interface Env {
   ANTHROPIC_API_KEY?: string;
   /** At least 32 random bytes, base64 or hex. Signs device tokens. */
   TOKEN_SECRET?: string;
+  /** The secret before the last rotation. Tokens it signed keep working until they are refreshed. Remove it after 30 days. */
+  TOKEN_SECRET_PREVIOUS?: string;
   /** The exact Authorization header value configured in RevenueCat's webhook settings. */
   REVENUECAT_WEBHOOK_AUTH?: string;
   /** RevenueCat secret API key (v1). Lets the webhook confirm entitlements with RevenueCat. */

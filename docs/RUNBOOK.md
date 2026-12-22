@@ -19,6 +19,10 @@ npx wrangler d1 execute unstuck --remote --command "UPDATE flags SET value='true
 npx wrangler d1 execute unstuck --remote --command "INSERT INTO flags (key,value) VALUES ('banner','Pip''s AI is resting. Your list works as normal.') ON CONFLICT(key) DO UPDATE SET value=excluded.value"
 # Ask old app versions to update
 npx wrangler d1 execute unstuck --remote --command "INSERT INTO flags (key,value) VALUES ('min_app_version','1.2.0') ON CONFLICT(key) DO UPDATE SET value=excluded.value"
+# Raise or lower the daily ceiling on AI calls for everyone together (0 = no ceiling)
+npx wrangler d1 execute unstuck --remote --command "INSERT INTO flags (key,value) VALUES ('ai_daily_ceiling','100000') ON CONFLICT(key) DO UPDATE SET value=excluded.value"
+# How many AI calls each day so far
+npx wrangler d1 execute unstuck --remote --command "SELECT * FROM ai_daily ORDER BY day DESC LIMIT 14"
 ```
 
 ## Anonymous daily totals
@@ -46,9 +50,10 @@ If D1 itself is unreachable, the Worker keeps the last known switches. The hard 
 | A bad deploy (errors right after deploying) | `npx wrangler rollback` in `worker/`. |
 | A spike of 429s | Normal during a viral moment: the burst limiter is working. If Anthropic returns 429 (`via` missing, many `ai_unavailable`), request a tier increase. |
 | Cloudflare is down | Nothing to do. The app keeps working offline and the calls retry on their own. |
-| New Android users can't sign in (`Device check service is unavailable` in logs) | Check the Google Cloud status page and the Play Integrity quota (10,000/day) in Play Console. Existing users are fine: they only re-check weekly, and the app works offline meanwhile. If it lasts hours, set `ATTESTATION_MODE` to `"optional"`, deploy, and set it back to `"required"` the moment Google recovers. |
-| New iPhone users get `attestation_required` | Usually a wrong `APPLE_TEAM_ID` or bundle id after a change: `npm run smoke` shows `iosChecks`. Apple's App Attest service has outages too; the same temporary `"optional"` switch applies. |
+| New Android users can't sign in (`Device check service is unavailable` in logs) | Check the Google Cloud status page and the Play Integrity quota (10,000/day) in Play Console. Existing users are fine: they only re-check weekly, and the app works offline meanwhile. New users have everything except AI and backup until Google recovers. Production always asks for a device check, whatever `ATTESTATION_MODE` says, so there is no switch to skip it. |
+| New iPhone users get `attestation_required` | Usually a wrong `APPLE_TEAM_ID` or bundle id after a change: `npm run smoke` shows `iosChecks`. Apple's App Attest service has outages too: the app keeps trying on its own, so wait it out. |
 | Someone says they paid but has no Pro | Ask them to tap Restore on the paywall. If that fails, find their app user id (the device id) in RevenueCat and check the `pro` entitlement and the webhook log. `purchasesLookup` must be `true` in `npm run smoke`. |
+| `alert: ai_ceiling` in the logs, or everyone gets `ai_disabled` while `ai_enabled` is on | The day's ceiling on AI calls is close or reached. If the installs are real, raise it (see Switches). If they aren't, leave it: it did its job and resets at midnight UTC. |
 | Spend alert | Check usage per day in the Anthropic console. Quotas cap each device, so a jump means many new devices: check that production still has `ATTESTATION_MODE=required`. |
 
 ## Monthly drills (15 minutes)

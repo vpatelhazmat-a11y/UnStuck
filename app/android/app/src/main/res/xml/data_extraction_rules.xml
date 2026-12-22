@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Android 12 and later. Only the task list and settings go into the phone's own
+  backup, and to Google only when that backup is locked with the person's screen
+  lock. Sign-in tokens and the backup key stay out: their Keystore key can't move
+  to another phone anyway.
+-->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="sharedpref" path="CapacitorStorage.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="CapacitorStorage.xml" />
+    </device-transfer>
+</data-extraction-rules>

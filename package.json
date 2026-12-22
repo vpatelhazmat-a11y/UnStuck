@@ -30,5 +30,8 @@
   "devDependencies": {
     "patch-package": "8.0.1",
     "prettier": "~3.10.3"
+  },
+  "overrides": {
+    "plist": "^5.0.1"
   }
 }

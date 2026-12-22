@@ -234,6 +234,75 @@ describe('encrypted backup: deletion', () => {
   });
 });
 
+describe('encrypted backup: size limits', () => {
+  it('a mistyped code and a deleted backup leave nothing stored', async () => {
+    const { token } = await proDevice();
+    const typo = newSpace();
+    await call('POST', '/v1/sync', { token, body: { ...typo, since: 0 } });
+    const gone = newSpace();
+    await call('POST', '/v1/sync', { token, body: { ...gone, create: true, since: 0 } });
+    await call('POST', '/v1/sync/delete', { token, body: gone });
+    const { runInDurableObject } = await import('cloudflare:test');
+    for (const sp of [typo, gone]) {
+      const left = await runInDurableObject(env.SPACES.getByName(`space:${sp.space}`), async (_o, state) => ({
+        tables: state.storage.sql.exec("SELECT name FROM sqlite_master WHERE name IN ('meta', 'rows')").toArray().length,
+        alarm: await state.storage.getAlarm(),
+      }));
+      expect(left).toEqual({ tables: 0, alarm: null });
+    }
+    // The same code can be used for a new backup afterwards.
+    expect((await call('POST', '/v1/sync', { token, body: { ...gone, create: true, since: 0 } })).status).toBe(200);
+  });
+
+  it('refuses new writes once full, but can still be read', async () => {
+    const { token } = await proDevice();
+    const sp = newSpace();
+    const push = (id: string) =>
+      call('POST', '/v1/sync', { token, body: { ...sp, create: true, since: 0, changes: [task(id, { title: { v: 'c', h: hlc(T) } })] } });
+    expect((await push('task_0001')).status).toBe(200);
+    const { runInDurableObject } = await import('cloudflare:test');
+    await runInDurableObject(env.SPACES.getByName(`space:${sp.space}`), (o) => {
+      (o as unknown as { maxBytes: number }).maxBytes = 1;
+    });
+    const r = await push('task_0002');
+    expect(r.status).toBe(413);
+    expect((await call('POST', '/v1/sync', { token, body: { ...sp, since: 0 } })).body.rows).toHaveLength(1);
+  });
+
+  it('one row cannot collect endless different fields', async () => {
+    const { token } = await proDevice();
+    const sp = newSpace();
+    for (let batch = 0; batch < 3; batch++) {
+      const fields = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`f${batch}_${i}`, { v: 1, h: hlc(T + batch) }]));
+      expect((await call('POST', '/v1/sync', { token, body: { ...sp, create: true, since: 0, changes: [task('task_0001', fields)] } })).status).toBe(200);
+    }
+    const r = await call('POST', '/v1/sync', { token, body: { ...sp, since: 0 } });
+    expect(Object.keys(r.body.rows[0].fields)).toHaveLength(60);
+  });
+
+  it('big backups come in pages that stay small, and nothing is lost', async () => {
+    const { token } = await proDevice();
+    const sp = newSpace();
+    const big = 'e1.' + 'A'.repeat(16000);
+    for (let i = 0; i < 10; i++) {
+      const changes = Array.from({ length: 30 }, (_, k) => task(`task_${i}_${String(k).padStart(4, '0')}`, { steps: { v: big, h: hlc(T) } }));
+      expect((await call('POST', '/v1/sync', { token, body: { ...sp, create: true, since: 1e9, changes } })).status).toBe(200);
+    }
+    const seen = new Set<string>();
+    let since = 0;
+    let pages = 0;
+    for (;;) {
+      const r = await call('POST', '/v1/sync', { token, body: { ...sp, since } });
+      pages++;
+      for (const row of r.body.rows) seen.add(row.id);
+      since = r.body.seq;
+      if (!r.body.more) break;
+    }
+    expect(seen.size).toBe(300);
+    expect(pages).toBe(3);
+  });
+});
+
 describe('sync rules', () => {
   it('mergeFields keeps the higher clock and ignores ties', () => {
     const a = { x: { v: 1, h: hlc(1) } };
