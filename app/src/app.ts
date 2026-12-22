@@ -42,8 +42,11 @@ import {
   notificationStatus,
   quietNotifications,
   requestReview,
+  shareImage,
 } from './native';
 import { notify, type NotifyAction } from './notify';
+import { LOOKS, justGrew, lookById, mayWear, nextThing, pondSvg } from './pond';
+import { cardText, drawCard, type WinCard } from './share';
 import {
   SLOTS,
   commit,
@@ -63,7 +66,7 @@ import { StoreError, createStore, type Plan, type Store } from './purchases';
 import { secrets } from './secrets';
 import { SyncCodeError, Syncer } from './sync';
 import { buzz, hideNativeSplash, onAppState, onBackButton, onOpenUrl, platform, setStatusBar } from './platform';
-import { chime, fanfare, plip, setSoundEnabled, soundEnabled, squeak, tone, unlockAudio } from './sound';
+import { chime, fanfare, plip, setSoundEnabled, soundEnabled, squeak, tone, riverSound, unlockAudio } from './sound';
 import { REPEATS, isOpen, repeatValue, resting, spawnNext, toRepeat, unspawn, wakeLabel } from './routine';
 import * as store from './storage';
 import { blob, layout, pipPos, trailPath, type Layout, type Point } from './track';
@@ -523,6 +526,7 @@ function say(m: Say, o: { quiet?: boolean; ttl?: number } = {}): void {
   b.hidden = false;
   const msg = typeof m === 'string' ? { txt: m, act: null } : m;
   $('#bTxt').textContent = msg.txt;
+  if (sitting() && !o.quiet) $('#sitSay').textContent = msg.txt;
   const a = $<HTMLButtonElement>('#bAct');
   bubbleAct = msg.act ? msg.act[1] : null;
   a.hidden = !msg.act;
@@ -618,6 +622,7 @@ function updateSun(): void {
   $('#tTime').textContent = fmt(T.left);
   $('#rays').classList.toggle('spin', T.run);
   $('#tTime').classList.toggle('urgent', T.run && T.left <= 10);
+  if (sitting()) $('#sitTime').textContent = fmt(T.left);
 }
 
 function drawTimerBtns(): void {
@@ -637,6 +642,7 @@ function drawTimerBtns(): void {
           : n
             ? `Five minutes on “${n.t}”. Stopping after counts.`
             : 'Just five minutes. Stopping after counts.';
+  drawSit();
 }
 
 function tick(): void {
@@ -780,13 +786,18 @@ async function toggleStep(t: Task, i: number): Promise<void> {
   if (li && s.done) li.classList.add('popped');
   await hop(from, to);
   const left = t.steps.filter((x) => !x.done).length;
+  const grew = s.done && !S.sample ? justGrew(M.life) : null;
   if (s.done && !left) {
     fanfare();
     bigBurst();
-    say({ txt: 'We made it across! Tick the whole task when you’re ready.', act: ['Tick the task', () => finishTask(t)] }, { ttl: 12000 });
+    const txt = grew
+      ? `We made it across, and Pip’s pond has something new: ${grew.name}. Tick the whole task when you’re ready.`
+      : 'We made it across! Tick the whole task when you’re ready.';
+    say({ txt, act: ['Tick the task', () => finishTask(t)] }, { ttl: 12000 });
   } else if (s.done) {
     const n = t.steps.find((x) => !x.done);
-    say(CHEER[Math.floor(Math.random() * CHEER.length)]! + (n ? ` Next: ${n.t}` : ''), { ttl: 6000 });
+    if (grew) say({ txt: `Plip! Pip’s pond has something new: ${grew.name}.`, act: ['Have a look', () => openWins()] }, { ttl: 9000 });
+    else say(CHEER[Math.floor(Math.random() * CHEER.length)]! + (n ? ` Next: ${n.t}` : ''), { ttl: 6000 });
     if (today === 3) setTimeout(offerPro, 6500);
   } else renderTrack();
 }
@@ -856,12 +867,15 @@ function finishTask(t: Task): void {
   saveMoments();
   save(t);
   setTimeout(() => void maybeAskReview(), 4500);
+  // Sharing is offered after a proper river, and waits in the jar once it's been passed up twice.
+  const offerShare = !S.sample && t.steps.length >= 3 && M.shy < 2;
+  if (offerShare) M.shy++;
   say(
     {
       txt: next
         ? `“${t.title}” is done. It rests now and comes back ${wakeLabel(next.wake!, now())}.`
         : `“${t.title}” is done. That’s a big pebble for the jar.`,
-      act: ['See the jar', () => openWins()],
+      act: offerShare ? ['Show someone', () => openShare({ stones: t.steps.length, week: false, done: true }, t.title)] : ['See the jar', () => openWins()],
     },
     { ttl: 8000 },
   );
@@ -939,7 +953,7 @@ function checkIn(): void {
 function bdSchedule(): void {
   if (bdIv) clearInterval(bdIv);
   bdIv = 0;
-  if ($<HTMLInputElement>('#bdOn').checked) bdIv = setInterval(checkIn, Number($<HTMLSelectElement>('#bdEvery').value) * 6e4);
+  if ($<HTMLInputElement>('#bdOn').checked || sitting()) bdIv = setInterval(checkIn, Number($<HTMLSelectElement>('#bdEvery').value) * 6e4);
 }
 
 /* ---------------- resume ---------------- */
@@ -1121,9 +1135,124 @@ function openWins(days = 1): void {
     )
     .join('');
   $('#copyBox').hidden = true;
+  $('#winsShare').hidden = !w.steps;
+  drawPond();
   drawJar(w);
   openSheet($('#winsOv'), $('#winsClose'));
   if (w.items.length) setTimeout(() => tone(880, 1320, 0.1, 0.05), 300);
+}
+
+/* ---------------- Pip's pond and looks ---------------- */
+
+/** Pip without anything on, for previews. */
+let pipBase = '';
+
+function wear(id: string): void {
+  const l = lookById(id);
+  $('#lookS').innerHTML = l.svg;
+  $('#lookP').innerHTML = l.svg;
+}
+
+/** The look in use. A Pro look comes off if Pro ends, and goes back on if it returns. */
+function currentLook(): string {
+  const l = lookById(store.get<string>('look', 'none'));
+  return mayWear(l, M.life, isPro()) ? l.id : 'none';
+}
+
+function drawPond(): void {
+  const next = nextThing(M.life);
+  $('#pond').innerHTML = pondSvg(M.life);
+  $('#pondSub').textContent =
+    `${M.life} ${M.life === 1 ? 'stone' : 'stones'} crossed, ever. ` + (next ? `At ${next.at}, ${next.name} turns up.` : 'The pond has everything now.');
+  const on = currentLook();
+  $('#looks').innerHTML = LOOKS.map((l) => {
+    const ok = mayWear(l, M.life, isPro());
+    const note = ok ? '' : l.pro ? 'Pro' : `at ${l.at} stones`;
+    return `<button data-look="${l.id}" aria-pressed="${l.id === on}"${!ok && !l.pro ? ' disabled' : ''}><svg viewBox="-34 -74 68 78" aria-hidden="true"${ok ? '' : ' opacity=".55"'}>${pipBase}${l.svg}</svg>${esc(l.name)}${note ? `<small>${note}</small>` : ''}</button>`;
+  }).join('');
+}
+
+/* ---------------- share a win ---------------- */
+
+let card: { c: WinCard; title: string } | null = null;
+
+function openShare(c: Omit<WinCard, 'look'>, title = ''): void {
+  card = { c: { ...c, look: lookById(currentLook()).svg }, title };
+  $<HTMLInputElement>('#shareName').checked = false;
+  $('#shareNameRow').hidden = !title;
+  $('#shareMsg').textContent = '';
+  openSheet($('#shareOv'), $('#shareGo'));
+  void redrawCard();
+}
+
+async function redrawCard(): Promise<void> {
+  if (!card) return;
+  const named = $<HTMLInputElement>('#shareName').checked && card.title;
+  const { title: _drop, ...plain } = card.c;
+  card.c = named ? { ...plain, title: card.title } : plain;
+  try {
+    await drawCard($<HTMLCanvasElement>('#shareCv'), card.c);
+  } catch {
+    $('#shareMsg').textContent = 'The picture didn’t draw this time. Copy as text still works from the jar.';
+  }
+}
+
+async function sendCard(): Promise<void> {
+  if (!card) return;
+  const link = serverPage('get') ?? '';
+  const png = $<HTMLCanvasElement>('#shareCv').toDataURL('image/png');
+  const how = await shareImage(png, cardText(card.c, link));
+  if (how === 'failed') $('#shareMsg').textContent = 'That didn’t open. Try once more?';
+  else if (how !== 'canceled') {
+    M.shy = 0;
+    saveMoments();
+    closeSheets();
+    if (how === 'saved') toast('Saved the picture to your downloads.');
+  }
+}
+
+/* ---------------- sit with Pip ---------------- */
+
+let wake: { release: () => Promise<void> } | null = null;
+let riverOn = false;
+
+const sitting = (): boolean => !$('#sitOv').hidden;
+
+function drawSit(): void {
+  if (!sitting()) return;
+  const t = byId(S.focus);
+  const step = nextStepOf(t);
+  $('#sitTask').textContent = t ? t.title : 'Nothing picked, and that’s fine';
+  $('#sitStep').textContent = step || (t ? 'Just be here with it' : 'Just five minutes');
+  $('#sitTime').textContent = fmt(T.left);
+  $('#sitMain').textContent = $('#tMain').textContent;
+  $('#sitDone').hidden = !step;
+}
+
+async function keepAwake(on: boolean): Promise<void> {
+  try {
+    if (!on) {
+      await wake?.release();
+      wake = null;
+    } else if (!wake && 'wakeLock' in navigator) wake = await navigator.wakeLock.request('screen');
+  } catch {
+    wake = null;
+  }
+}
+
+function openSit(): void {
+  $('#sitSay').textContent = 'I’ll sit right here while you work.';
+  openSheet($('#sitOv'), $('#sitMain'));
+  drawSit();
+  bdSchedule();
+  void keepAwake(true);
+}
+
+function endSit(): void {
+  riverOn = riverSound(false);
+  $('#sitSound').setAttribute('aria-pressed', 'false');
+  bdSchedule();
+  void keepAwake(false);
 }
 
 /* ---------------- sheets (dialogs) ---------------- */
@@ -1151,6 +1280,7 @@ function closeSheets(): boolean {
   const top = sheetStack.pop();
   if (top) {
     top.ov.hidden = true;
+    if (top.ov.id === 'sitOv') endSit();
     top.back?.focus?.();
     return true;
   }
@@ -1257,6 +1387,7 @@ function bigBurst(): void {
 /* ---------------- render ---------------- */
 
 function renderAll(o: RenderOpts = {}): void {
+  drawSit();
   renderBoard();
   renderPlan();
   renderTrack(o);
@@ -1634,6 +1765,51 @@ function wire(): void {
   $('#winsSeg').addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('[data-d]');
     if (b) openWins(Number(b.dataset.d));
+  });
+  $('#winsShare').addEventListener('click', () => openShare({ stones: winsData(S.tasks, now(), winsDays).steps, week: winsDays > 1 }));
+  $('#looks').addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-look]');
+    if (!b) return;
+    const l = lookById(b.dataset.look!);
+    if (!mayWear(l, M.life, isPro())) {
+      if (l.pro) void openPaywall(`The ${l.name.toLowerCase()} is part of Pip’s Pro wardrobe.`);
+      return;
+    }
+    store.set('look', l.id);
+    wear(l.id);
+    drawPond();
+    document.querySelector<HTMLElement>(`#looks [data-look="${l.id}"]`)?.focus();
+  });
+  $('#shareName').addEventListener('change', () => void redrawCard());
+  $('#shareGo').addEventListener('click', () => void sendCard());
+  $('#shareClose').addEventListener('click', () => closeSheets());
+  $('#shareOv').addEventListener('click', (e) => {
+    if ((e.target as Element).id === 'shareOv') closeSheets();
+  });
+  $('#sitBtn').addEventListener('click', () => {
+    unlockAudio();
+    openSit();
+  });
+  $('#sitClose').addEventListener('click', () => closeSheets());
+  $('#sitMain').addEventListener('click', () => {
+    $<HTMLButtonElement>('#tMain').click();
+    drawSit();
+  });
+  $('#sitDone').addEventListener('click', () => {
+    const t = byId(S.focus);
+    const i = t ? t.steps.findIndex((x) => !x.done) : -1;
+    if (t && i >= 0) void toggleStep(t, i).then(drawSit);
+  });
+  $('#sitSound').addEventListener('click', () => {
+    riverOn = riverSound(!riverOn);
+    $('#sitSound').setAttribute('aria-pressed', String(riverOn));
+  });
+  document.addEventListener('visibilitychange', () => {
+    // The phone lets go of the screen lock when the app is hidden; take it back on return.
+    if (document.visibilityState === 'visible' && sitting()) {
+      wake = null;
+      void keepAwake(true);
+    }
   });
   $('#winsProBtn').addEventListener('click', () => void openPaywall('More help from Pip, every day of the week.'));
   $('#winsClose').addEventListener('click', () => closeSheets());
@@ -2601,6 +2777,7 @@ function setPro(from: 'store' | 'server', on: boolean): void {
   store.set('pro', { store: PRO.store, server: PRO.server });
   if (before !== isPro()) {
     drawPro();
+    wear(currentLook());
     renderPlan();
     if (isPro() && syncer?.status.problem === 'pro') void syncer.run();
   }
@@ -2681,8 +2858,13 @@ function drawPlans(): void {
 function legalUrl(which: 'privacy' | 'terms'): string | undefined {
   const own = (which === 'privacy' ? import.meta.env.VITE_PRIVACY_URL : import.meta.env.VITE_TERMS_URL)?.trim();
   if (own) return own;
-  const api = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
-  return api ? `${api}/${which}` : undefined;
+  return serverPage(which);
+}
+
+/** A public page on our server, if this build has one. */
+function serverPage(path: string): string | undefined {
+  const base = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
+  return base ? `${base}/${path}` : undefined;
 }
 
 /** The app's own page in this phone's store. On iPhone it needs the App Store id, set at build time. */
@@ -2871,6 +3053,8 @@ export async function start(apiBase: string): Promise<void> {
   setSoundEnabled(store.get('sound', true));
   dark = store.get('dark', false);
 
+  pipBase = $('#pipS').innerHTML.replace('<g id="lookS"></g>', '');
+  wear(currentLook());
   wire();
   wirePro();
   wireSettings();

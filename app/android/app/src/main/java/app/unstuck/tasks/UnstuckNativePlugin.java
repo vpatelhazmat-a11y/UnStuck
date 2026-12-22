@@ -10,9 +10,11 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.CancellationSignal;
+import android.util.Base64;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 import androidx.credentials.Credential;
 import androidx.credentials.CredentialManager;
 import androidx.credentials.CredentialManagerCallback;
@@ -35,6 +37,9 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import com.google.android.play.core.review.ReviewManager;
 import com.google.android.play.core.review.ReviewManagerFactory;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Locale;
@@ -121,6 +126,40 @@ public class UnstuckNativePlugin extends Plugin {
             // Permission withdrawn between the check and the call.
         }
         call.resolve();
+    }
+
+    /** Opens the share sheet with a picture the app drew. Nothing is uploaded by us. */
+    @PluginMethod
+    public void shareImage(PluginCall call) {
+        String data = call.getString("data");
+        if (data == null || data.length() > 8 * 1024 * 1024 || getActivity() == null) {
+            call.reject("Bad image");
+            return;
+        }
+        Context ctx = getContext();
+        try {
+            byte[] png = Base64.decode(data, Base64.DEFAULT);
+            // One file, overwritten each time, in the only folder the FileProvider may share.
+            File dir = new File(ctx.getCacheDir(), "share");
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("No share folder");
+            File file = new File(dir, "lilypip-win.png");
+            try (FileOutputStream out = new FileOutputStream(file)) {
+                out.write(png);
+            }
+            Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", file);
+            Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("image/png")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .putExtra(Intent.EXTRA_TEXT, clip(call.getString("text", ""), 300))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(android.content.ClipData.newRawUri(null, uri));
+            getActivity().startActivity(Intent.createChooser(send, null));
+            JSObject r = new JSObject();
+            r.put("done", true);
+            call.resolve(r);
+        } catch (IOException | IllegalArgumentException | android.content.ActivityNotFoundException e) {
+            call.reject("Couldn't share");
+        }
     }
 
     /** Google Play's own rating box. Play decides whether it appears. */

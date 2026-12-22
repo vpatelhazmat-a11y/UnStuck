@@ -43,6 +43,9 @@ Lilypip is an iPhone and Android app for people whose brain freezes when a task 
 - **Tonight**: a due-date nudge has a "Tonight" button that brings it back at 7 PM, unless a stone is crossed first.
 - **Pro mentions** (`app/src/moments.ts`): one quiet line after the third stone of a day, at most once a week, never during a timer or after an error. The other two places are running out of AI helps and tapping a Pro feature.
 - **Store rating box**: Apple's or Google's own box, after a finished task, once someone has crossed 10 stones on 3 different days, at most every four months, and never in a session with an error or the safety card. Settings has a "Rate Lilypip" link. No "are you enjoying the app?" question, because both stores forbid it.
+- **Sit with Pip** (`#sitOv`): a full-screen body double. The next step, the five-minute timer and Pip on her lily pad, with an optional river sound made on the phone. The screen stays awake while it's open. Pip checks in now and then.
+- **Pip's pond and looks** (`app/src/pond.ts`): the pond in the wins jar gains something at 1, 10, 25, 50, 100, 200, 400 and 800 stones, ever. It never shrinks or waits. Pip can wear a leaf, a scarf or a water lily earned with stones, or a sun hat, headphones, party hat or wizard hat with Pro.
+- **Share a win** (`app/src/share.ts`): a picture drawn on the phone with a count and Pip, sent through the phone's own share sheet. The task's name stays off unless switched on. Offered after finishing a task of three or more stones; after two passes it stays in the jar. The text carries the `/get` link.
 - **Delete my data**: tasks, backup (everywhere), server usage counts, settings. Keeps the purchase.
 - **Lock Screen timer and widgets**: iPhone Live Activity (Lock Screen and Dynamic Island), "Next step" and "Now" widgets; Android countdown notification and the same two widgets.
 
@@ -56,6 +59,7 @@ Lilypip is an iPhone and Android app for people whose brain freezes when a task 
 | AI helps per day | 5 | 60 |
 | Step size and "It's for" modes | Default only | All |
 | "Smaller" | No | Yes |
+| Pip's wardrobe | Three looks earned with stones | Four more |
 | Backup and sync | Restore only | Yes |
 
 **Prices**: Yearly **$34.99** with a **7-day free trial** (launch offer **$24.99** for the first year), Monthly **$4.99**, Lifetime **$79.99**. Prices on screen always come from the store. Entitlement name in RevenueCat: `pro`.
@@ -82,9 +86,9 @@ Lilypip is an iPhone and Android app for people whose brain freezes when a task 
 - Routes: `/v1/health`, `/v1/config`, `/v1/device/challenge|register|refresh`, `/v1/me` (GET, DELETE), `/v1/me/purchases`, `/v1/ai/sort|breakdown|split`, `/v1/sync`, `/v1/sync/delete`, `/v1/webhooks/revenuecat`.
 - Environments: `staging` (device checks optional) and production (required). See `worker/wrangler.jsonc`.
 
-**Testing**: `npm run check` runs typecheck, about 170 unit tests and a production build. `npm run e2e -w app` runs 22 Playwright browser tests (first run, brain dump, breakdown, due dates, routines, reload, timer, offline, paywall, axe-core accessibility in both themes) on desktop and phone sizes against the local backend with the mock AI. GitHub Actions (`.github/workflows/ci.yml`) runs all of these and builds the Android and iPhone apps.
+**Testing**: `npm run check` runs typecheck, about 260 unit tests and a production build. `npm run e2e -w app` runs about 45 Playwright browser tests (first run, brain dump, breakdown, due dates, routines, reload, timer, offline, paywall, axe-core accessibility in both themes) on desktop and phone sizes against the local backend with the mock AI. GitHub Actions (`.github/workflows/ci.yml`) runs all of these and builds the Android and iPhone apps.
 
-**Legal and stores**: privacy policy and terms at `/privacy` and `/terms` on the backend (`worker/src/legal.ts`, owner name and email from `LEGAL_NAME` / `CONTACT_EMAIL`). Store text and privacy-label answers in `docs/STORE.md`.
+**Legal and stores**: privacy policy and terms at `/privacy` and `/terms` on the backend (`worker/src/legal.ts`, owner name and email from `LEGAL_NAME` / `CONTACT_EMAIL`). Store text and privacy-label answers in `docs/STORE.md`. `/get` is the one link for posts and shares: it opens the App Store or Google Play depending on the phone (`APP_STORE_ID`), with `?c=tiktok` style campaign names passed to the store's own reports and never kept.
 
 **Docs**: `docs/SETUP.md` (accounts, keys, deploy), `docs/ARCHITECTURE.md`, `docs/RUNBOOK.md` (what to do when things break), `docs/SECURITY.md`, `docs/PIP.md`.
 

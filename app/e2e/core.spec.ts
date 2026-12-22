@@ -242,3 +242,64 @@ test('after three stones in a day, Pip mentions Pro quietly, once a week', async
   await page.locator('#bAct').click();
   await expect(page.locator('#proH')).toBeVisible();
 });
+
+test('sharing a win leaves the task name out unless it is switched on', async ({ page }) => {
+  const errors = await open(page);
+  await dump(page, ['Wash the car']);
+  await openTask(page, 'Wash the car');
+  for (const s of ['Find the bucket', 'Fill it', 'Rinse it off']) {
+    await page.locator('#fAddIn').fill(s);
+    await page.locator('#fAdd button').click();
+  }
+  await page.locator('#fDone').click();
+  await expect(page.locator('#bAct')).toHaveText('Show someone');
+  await expect(page.locator('#cele')).toBeHidden({ timeout: 5000 });
+  await page.locator('#bAct').click();
+  await expect(page.locator('#shareOv')).toBeVisible();
+  await expect(page.locator('#shareName')).not.toBeChecked();
+  const picture = () => page.locator('#shareCv').evaluate((c) => (c as HTMLCanvasElement).toDataURL());
+  await expect.poll(async () => (await picture()).length).toBeGreaterThan(20_000);
+  const plain = await picture();
+  await page.locator('label:has(#shareName)').click();
+  await expect.poll(picture).not.toBe(plain);
+  const saved = page.waitForEvent('download');
+  await page.locator('#shareGo').click();
+  expect((await saved).suggestedFilename()).toBe('lilypip-win.png');
+  await expect(page.locator('#shareOv')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('sitting with Pip shows the step, runs the timer and ticks it off', async ({ page }) => {
+  const errors = await open(page);
+  await page.locator('#sitBtn').click();
+  await expect(page.locator('#sitOv')).toBeVisible();
+  const step = await page.locator('#sitStep').textContent();
+  await page.locator('#sitMain').click();
+  await expect(page.locator('#sitTime')).toHaveText(/^4:5\d$/);
+  await page.locator('#sitSound').click();
+  await expect(page.locator('#sitSound')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#sitDone').click();
+  await expect(page.locator('#sitStep')).not.toHaveText(step!);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sitOv')).toBeHidden();
+  await expect(page.locator('#sitSound')).toHaveAttribute('aria-pressed', 'false');
+  expect(errors).toEqual([]);
+});
+
+test('Pip’s pond grows with stones, and a look she has earned stays on', async ({ page }) => {
+  await page.addInitScript(() => {
+    const key = 'CapacitorStorage.unstuck.v1.moments';
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ v: 1, life: 30, days: {} }));
+  });
+  await open(page);
+  await page.locator('#winsBtn').click();
+  await expect(page.locator('#pondSub')).toContainText('30 stones crossed, ever. At 50, a dragonfly turns up.');
+  await expect(page.locator('[data-look="scarf"]')).toBeDisabled();
+  await page.locator('[data-look="leaf"]').click();
+  await expect(page.locator('[data-look="leaf"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(page.locator('#lookP path')).toHaveCount(2);
+  await page.locator('#winsBtn').click();
+  await page.locator('[data-look="party"]').click();
+  await expect(page.locator('#proOv')).toBeVisible();
+});

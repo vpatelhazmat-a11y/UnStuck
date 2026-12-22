@@ -31,8 +31,10 @@ MADE FOR BRAINS THAT FREEZE
 • "It's for" modes: studying, cleaning, work, admin or creative projects.
 • Smaller: any step still too big? Split just that one.
 • Pick for me: tell Pip how much energy you have, and she chooses.
-• Keep me company: gentle check-ins while you work, like a body double.
-• Tiny wins jar: every finished task drops a pebble in.
+• Sit with Pip: a quiet full-screen timer with Pip beside you, like a body double.
+• Routines and due dates: daily, weekday or weekly tasks that rest until their day. A missed one just waits.
+• One small nudge a day from Pip, never at night, and never a guilt trip.
+• Tiny wins jar and a pond that grows with every stone, and never shrinks.
 • It remembers: open the app tomorrow and Pip tells you which stone you got to.
 
 ON YOUR LOCK SCREEN

@@ -40,6 +40,8 @@ export interface Env {
   LEGAL_NAME?: string;
   /** Support email shown on /privacy and /terms. */
   CONTACT_EMAIL?: string;
+  /** The app's numeric Apple ID in App Store Connect, for the /get link. Empty sends iPhones to the page instead. */
+  APP_STORE_ID?: string;
   /** Extra comma-separated audiences for Sign in with Apple tokens. The iOS bundle id is always accepted. */
   APPLE_SIGNIN_AUDIENCES?: string;
   /** Comma-separated Google OAuth client ids whose ID tokens we accept (the web client id the Android app asks for). Empty turns Google sign-in off. */

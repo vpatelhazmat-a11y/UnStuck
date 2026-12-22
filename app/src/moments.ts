@@ -21,6 +21,8 @@ export interface Moments {
   offerAt: number;
   /** Last time the rating box was asked for. */
   reviewAt: number;
+  /** Offers to share a win in a row that led to nothing. After two, it waits in the jar. */
+  shy: number;
   /** Monday of the last week that was looked back on, as YYYY-MM-DD. */
   recap: string;
 }
@@ -28,7 +30,7 @@ export interface Moments {
 export const OFFER_EVERY = 7 * DAY;
 export const REVIEW_EVERY = 122 * DAY;
 
-export const freshMoments = (): Moments => ({ v: 1, life: 0, days: {}, offerAt: 0, reviewAt: 0, recap: '' });
+export const freshMoments = (): Moments => ({ v: 1, life: 0, days: {}, offerAt: 0, reviewAt: 0, shy: 0, recap: '' });
 
 const num = (x: unknown): number => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0);
 
@@ -46,6 +48,7 @@ export function reviveMoments(x: unknown, seen = 0): Moments {
     days,
     offerAt: num(o.offerAt),
     reviewAt: num(o.reviewAt),
+    shy: num(o.shy),
     recap: typeof o.recap === 'string' ? o.recap : '',
   };
 }

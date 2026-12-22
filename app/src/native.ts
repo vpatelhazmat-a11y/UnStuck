@@ -26,6 +26,7 @@ interface UnstuckNativePlugin {
   quietNotifications(): Promise<{ ok: boolean }>;
   notificationStatus(): Promise<{ status: NotifyStatus }>;
   requestReview(): Promise<{ ok: boolean }>;
+  shareImage(o: { data: string; text: string }): Promise<{ done: boolean }>;
 }
 
 /** 'quiet' is Apple's provisional permission: delivered to Notification Center only. */
@@ -48,6 +49,27 @@ export async function notificationStatus(): Promise<NotifyStatus> {
 export async function requestReview(): Promise<boolean> {
   if (!isNative) return false;
   return (await Native.requestReview().catch(() => ({ ok: false }))).ok;
+}
+
+/** Hand a PNG (as a data URL) and a line of text to the phone's share sheet. In a browser, share or download it. */
+export async function shareImage(dataUrl: string, text: string): Promise<'shared' | 'saved' | 'canceled' | 'failed'> {
+  const data = dataUrl.slice(dataUrl.indexOf(',') + 1);
+  try {
+    if (isNative) return (await Native.shareImage({ data, text })).done ? 'shared' : 'canceled';
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const file = new File([bytes], 'lilypip-win.png', { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], text });
+      return 'shared';
+    }
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = file.name;
+    a.click();
+    return 'saved';
+  } catch (e) {
+    return (e as Error | null)?.name === 'AbortError' ? 'canceled' : 'failed';
+  }
 }
 
 /* ---------------- widget snapshot ---------------- */

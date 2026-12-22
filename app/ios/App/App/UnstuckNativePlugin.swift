@@ -33,6 +33,7 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "quietNotifications", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "notificationStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestReview", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareImage", returnType: CAPPluginReturnPromise),
     ]
 
     /// Must match the App Group in App.entitlements and UnstuckWidgets.entitlements.
@@ -96,6 +97,33 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
             }
             SKStoreReviewController.requestReview(in: scene)
             call.resolve(["ok": true])
+        }
+    }
+
+    /// Opens the share sheet with a picture the app drew. Nothing is uploaded by us.
+    @objc func shareImage(_ call: CAPPluginCall) {
+        guard let base64 = call.getString("data"), base64.utf8.count <= 8 * 1024 * 1024,
+            let data = Data(base64Encoded: base64), let image = UIImage(data: data)
+        else {
+            call.reject("Bad image")
+            return
+        }
+        let text = String((call.getString("text") ?? "").prefix(300))
+        DispatchQueue.main.async {
+            guard let host = self.bridge?.viewController else {
+                call.reject("No screen to share from")
+                return
+            }
+            let items: [Any] = text.isEmpty ? [image] : [image, text]
+            let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+            // iPad shows the sheet as a popover and needs something to point at.
+            if let pop = sheet.popoverPresentationController {
+                pop.sourceView = host.view
+                pop.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 1, height: 1)
+                pop.permittedArrowDirections = []
+            }
+            sheet.completionWithItemsHandler = { _, completed, _, _ in call.resolve(["done": completed]) }
+            host.present(sheet, animated: true)
         }
     }
 

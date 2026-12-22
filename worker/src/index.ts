@@ -1,4 +1,5 @@
 import { accountFor, deleteAccount, issueNonce, revokeApple, signIn, signOut } from './account';
+import { getApp } from './get';
 import { htmlResponse, privacyHtml, termsHtml } from './legal';
 import {
   validateBreakdownRequest,
@@ -371,6 +372,7 @@ const ROUTES: Record<string, Handler> = {
   'POST /v1/sync/delete': deleteSpace,
   'GET /privacy': (c) => htmlResponse(privacyHtml(c.env)),
   'GET /terms': (c) => htmlResponse(termsHtml(c.env)),
+  'GET /get': async (c) => getApp(c.req, c.url, c.env),
   'POST /v1/webhooks/revenuecat': (c) => handleRevenueCat(c.req, c.env, undefined, c.now),
 };
 
