@@ -1,4 +1,16 @@
-import { HLC_RE, ID_RE, SYNC_KINDS, SYNC_LIMITS, type Change, type FieldValue, type Fields, type SyncKind, type Valid } from '@unstuck/shared';
+import {
+  HLC_RE,
+  ID_RE,
+  SYNC_KINDS,
+  SYNC_LIMITS,
+  invalid,
+  isObject,
+  type Change,
+  type FieldValue,
+  type Fields,
+  type SyncKind,
+  type Valid,
+} from '@unstuck/shared';
 
 /**
  * Local-first sync rules, shared by the Durable Object and its tests.
@@ -11,10 +23,7 @@ import { HLC_RE, ID_RE, SYNC_KINDS, SYNC_LIMITS, type Change, type FieldValue, t
 
 const FIELD_NAME_RE = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isKind = (value: unknown): value is SyncKind => (SYNC_KINDS as readonly unknown[]).includes(value);
-
-const invalid = (message: string): { ok: false; message: string } => ({ ok: false, message });
 
 export interface SyncBody {
   create: boolean;

@@ -32,7 +32,7 @@ Open http://localhost:5173. The mock AI gives predictable answers, so you can tr
 ## Checks
 
 ```bash
-npm run check          # typecheck + all tests + production build
+npm run check          # linter + typecheck + all tests + production build
 npm run smoke -w worker -- http://localhost:8787    # end-to-end against a running backend
 npm run loadtest -w worker -- --users 1000          # a crowd against a running local backend
 ```

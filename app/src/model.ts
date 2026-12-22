@@ -1,4 +1,4 @@
-import { cut, isBucket, isEnergy, isMode, isSpice, type Bucket, type Energy, type Mode, type Spice } from '@unstuck/shared';
+import { cut, isBucket, isEnergy, isMode, isObject, isSpice, type Bucket, type Energy, type Mode, type Spice } from '@unstuck/shared';
 import { DAY, daysUntil, isDay } from './days';
 import { isOpen, toRepeat } from './routine';
 
@@ -127,18 +127,16 @@ export function sampleTasks(now: number = Date.now()): Task[] {
 
 /* ---------------- loading saved data safely ---------------- */
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
 /** Rebuild tasks from storage, dropping anything malformed instead of crashing. */
 export function reviveTasks(raw: unknown): Task[] {
   if (!Array.isArray(raw)) return [];
   const out: Task[] = [];
   for (const r of raw) {
-    if (!isObj(r) || typeof r.id !== 'string' || typeof r.title !== 'string' || !r.title) continue;
+    if (!isObject(r) || typeof r.id !== 'string' || typeof r.title !== 'string' || !r.title) continue;
     // Generous caps: they only stop runaway data (a damaged file or backup), never real use.
     const steps = Array.isArray(r.steps)
       ? r.steps
-          .filter(isObj)
+          .filter(isObject)
           .filter((s) => typeof s.t === 'string' && s.t)
           .slice(0, 80)
           .map((s) => ({ t: cut(String(s.t), 400), done: s.done === true, at: typeof s.at === 'number' ? s.at : 0 }))

@@ -17,7 +17,7 @@
  * Delete that file to start over.
  */
 import Anthropic from '@anthropic-ai/sdk';
-import { LIMITS, clean, cut, normalizeSteps } from '@unstuck/shared';
+import { LIMITS, clean, cut, normalizeSteps, wordsOf } from '@unstuck/shared';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { STEPS_SCHEMA, SYSTEM_PROMPT, breakdownMessage } from '../src/ai/prompts.ts';
@@ -106,24 +106,6 @@ const load = (): State => (existsSync(STATE) ? (JSON.parse(readFileSync(STATE, '
 const save = (s: State): void => writeFileSync(STATE, JSON.stringify(s, null, 2) + '\n');
 
 /** Words that say nothing about which task it is. Keep in sync with app/src/offline.ts. */
-export const STOP = new Set(
-  'a an and the to of for in on at my your our up out off with from into by or do get go make some all any new old one two it its this that these those me be is are was'.split(
-    ' ',
-  ),
-);
-
-export function wordsOf(title: string): string[] {
-  return [
-    ...new Set(
-      title
-        .toLowerCase()
-        .replace(/[’']/g, '')
-        .split(/[^a-z0-9]+/)
-        .filter((w) => w.length > 2 && !STOP.has(w)),
-    ),
-  ];
-}
-
 function titlesPrompt(area: string): string {
   return `List ${PER_AREA} distinct, everyday tasks that people often put off in this area: ${area}.
 

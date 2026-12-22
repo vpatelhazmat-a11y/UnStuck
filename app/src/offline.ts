@@ -1,12 +1,13 @@
-import { LIMITS, clean, cut, type Bucket, type SortItem, type Spice } from '@unstuck/shared';
+import { LIMITS, clean, cut, wordsOf, type Bucket, type SortItem, type Spice } from '@unstuck/shared';
 import { SPICE_COUNT } from './model';
 import { ANY_TASK, recipeFor } from './recipes';
 
 /**
  * Everything Pip can do without the internet or AI: sorting by simple rules,
  * ready-made breakdowns for common tasks (recipes.ts, then the generated
- * starters below), and a gentle generic breakdown for anything else. Used when offline, when the server is busy,
- * and when the day's AI allowance is used up, so the app never dead-ends.
+ * starters below), and a gentle generic breakdown for anything else. Used when
+ * offline, when the server is busy, and when the day's AI allowance is used up,
+ * so the app never dead-ends.
  */
 
 const NOW_RE =
@@ -34,25 +35,6 @@ export interface Starter {
   title: string;
   words: string[];
   steps: string[];
-}
-
-/** Words that say nothing about which task it is. Keep in sync with worker/scripts/starters.ts. */
-const STOP = new Set(
-  'a an and the to of for in on at my your our up out off with from into by or do get go make some all any new old one two it its this that these those me be is are was'.split(
-    ' ',
-  ),
-);
-
-export function wordsOf(title: string): string[] {
-  return [
-    ...new Set(
-      title
-        .toLowerCase()
-        .replace(/[’']/g, '')
-        .split(/[^a-z0-9]+/)
-        .filter((w) => w.length > 2 && !STOP.has(w)),
-    ),
-  ];
 }
 
 let generated: Starter[] = [];

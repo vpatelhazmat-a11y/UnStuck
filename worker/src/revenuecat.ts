@@ -1,4 +1,4 @@
-import { ID_RE } from '@unstuck/shared';
+import { ID_RE, isObject } from '@unstuck/shared';
 import type { Env } from './env';
 import { HttpError, json, readJson } from './http';
 import { sameSecret } from './lib/encoding';
@@ -45,7 +45,6 @@ const ACTIVE_TYPES = new Set([
   'BILLING_ISSUE',
 ]);
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []);
 const number = (value: unknown): number | null => (typeof value === 'number' ? value : null);
 

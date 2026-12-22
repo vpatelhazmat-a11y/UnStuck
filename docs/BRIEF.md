@@ -89,7 +89,7 @@ Lilypip is an iPhone and Android app for people whose brain freezes when a task 
 - Routes: `/v1/health`, `/v1/config`, `/v1/device/challenge|register|refresh`, `/v1/me` (GET, DELETE), `/v1/me/purchases`, `/v1/ai/sort|breakdown|split`, `/v1/sync`, `/v1/sync/delete`, `/v1/webhooks/revenuecat`.
 - Environments: `staging` (device checks optional) and production (required). See `worker/wrangler.jsonc`.
 
-**Testing**: `npm run check` runs typecheck, about 260 unit tests and a production build. `npm run e2e -w app` runs about 45 Playwright browser tests (first run, brain dump, breakdown, due dates, routines, reload, timer, offline, paywall, axe-core accessibility in both themes) on desktop and phone sizes against the local backend with the mock AI. GitHub Actions (`.github/workflows/ci.yml`) runs all of these and builds the Android and iPhone apps.
+**Testing**: `npm run check` runs the linter, typecheck, about 340 unit tests and a production build. `npm run e2e -w app` runs 40 Playwright browser tests at two screen sizes (first run, brain dump, breakdown, due dates, routines, reload, timer, offline, paywall, axe-core accessibility in both themes) on desktop and phone sizes against the local backend with the mock AI. GitHub Actions (`.github/workflows/ci.yml`) runs all of these and builds the Android and iPhone apps.
 
 **Legal and stores**: privacy policy and terms at `/privacy` and `/terms` on the backend (`worker/src/legal.ts`, owner name and email from `LEGAL_NAME` / `CONTACT_EMAIL`). Store text and privacy-label answers in `docs/STORE.md`. `/get` is the one link for posts and shares: it opens the App Store or Google Play depending on the phone (`APP_STORE_ID`), with `?c=tiktok` style campaign names passed to the store's own reports and never kept.
 

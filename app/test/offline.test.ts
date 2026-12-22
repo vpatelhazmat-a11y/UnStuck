@@ -1,5 +1,6 @@
+import { wordsOf } from '@unstuck/shared';
 import { describe, expect, it } from 'vitest';
-import { findStarter, offlineSort, offlineSplit, starterSteps, useStarters, wordsOf } from '../src/offline';
+import { findStarter, offlineSort, offlineSplit, starterSteps, useStarters } from '../src/offline';
 import { recipeFor } from '../src/recipes';
 
 describe('offline sorting', () => {
