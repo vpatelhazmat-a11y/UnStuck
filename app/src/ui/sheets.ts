@@ -84,6 +84,11 @@ export function ask(title: string, bodyHtml: string, choices: AskButton[], expla
   openSheet($('#askOv'), $(`[data-ask="${choices.length - 1}"]`));
 }
 
+/** Close the question once its button's work is done, unless the person closed it themselves meanwhile. */
+export function closeQuestion(): void {
+  if (stack.at(-1)?.el.id === 'askOv') closeSheet();
+}
+
 async function choose(el: HTMLButtonElement): Promise<void> {
   const button = buttons[Number(el.dataset.ask)];
   if (!button || el.disabled) return;

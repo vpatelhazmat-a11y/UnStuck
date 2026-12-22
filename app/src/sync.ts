@@ -6,6 +6,7 @@ import {
   codeToSecret,
   deriveKeys,
   emptyState,
+  forAnotherBackup,
   fromB64url,
   markSent,
   materialize,
@@ -62,6 +63,9 @@ export interface SyncStatus {
 
 export class SyncCodeError extends Error {}
 
+/** A name for this phone in its clocks, so two phones never stamp the same one. */
+const newNode = (): string => b64url(crypto.getRandomValues(new Uint8Array(6)));
+
 const SECRET = 'backup';
 const BATCH_BYTES = 300 * 1024;
 /** More open tasks than this vanishing at once looks like lost data, not deliberate deletes. */
@@ -104,7 +108,9 @@ export class Syncer {
       return this.emit();
     }
     this.keys = await deriveKeys(fromB64url(s));
-    this.state = reviveState(this.d.loadState(), b64url(crypto.getRandomValues(new Uint8Array(6))));
+    this.state = reviveState(this.d.loadState(), newNode());
+    // The app was closed halfway through opening another backup. Start from what this one holds.
+    if (this.state.space && this.state.space !== this.keys.space) this.state = emptyState(newNode());
     this.clock = new Clock(this.state.node, this.state.last, this.state.count);
     this.status.on = true;
     this.emit();
@@ -123,34 +129,21 @@ export class Syncer {
   /** Turn backup on with a brand-new backup. Returns the recovery code to show the user. */
   async enable(): Promise<string> {
     const secret = newSecret();
-    await this.start(secret);
-    try {
-      await this.cycle(true);
-    } catch (e) {
-      this.reset();
-      throw e;
-    }
-    await this.d.secrets.set(SECRET, b64url(secret));
-    this.status.problem = null;
-    this.emit();
+    await this.switchTo(secret, true);
     return secretToCode(secret);
   }
 
-  /** Join an existing backup on this phone. Its tasks are merged with any already here. */
+  /**
+   * Open an existing backup on this phone. Returns how many tasks it added to
+   * those already here. If this phone has another backup, all of that one's
+   * tasks go along, and it stays on the server as it was.
+   */
   async join(code: string): Promise<number> {
     const secret = await codeToSecret(code);
     if (!secret) throw new SyncCodeError('That code doesn’t look right. Check each group of four and try again.');
-    await this.start(secret);
+    await this.catchUp();
     const before = new Set(this.d.tasks().map((t) => t.id));
-    try {
-      await this.cycle(false);
-    } catch (e) {
-      this.reset();
-      throw e;
-    }
-    await this.d.secrets.set(SECRET, b64url(secret));
-    this.status.problem = null;
-    this.emit();
+    await this.switchTo(secret, false);
     return this.d.tasks().filter((t) => !before.has(t.id)).length;
   }
 
@@ -203,12 +196,41 @@ export class Syncer {
 
   /* ---------------- internals ---------------- */
 
-  private async start(secret: Uint8Array): Promise<void> {
+  /** Fetch what other phones added to the backup this phone is about to leave. */
+  private async catchUp(): Promise<void> {
+    await this.running;
+    if (!this.on) return;
+    try {
+      await this.cycle(false);
+    } catch (e) {
+      // A deleted backup has nothing more to give. For anything else, leaving now could miss something.
+      if (problemFor(e) !== 'gone') throw e;
+    }
+  }
+
+  /** Make the backup that `secret` opens this phone's own. If that fails, the one it had takes over again. */
+  private async switchTo(secret: Uint8Array, create: boolean): Promise<void> {
+    const had = { keys: this.keys, state: this.state, clock: this.clock };
+    const { problem } = this.status;
     this.keys = await deriveKeys(secret);
-    this.state = emptyState(b64url(crypto.getRandomValues(new Uint8Array(6))));
-    this.clock = new Clock(this.state.node);
-    this.status.on = true;
-    this.status.problem = null;
+    this.state = had.state ? forAnotherBackup(had.state) : emptyState(newNode());
+    this.clock = new Clock(this.state.node, this.state.last, this.state.count);
+    Object.assign(this.status, { on: true, problem: null });
+    try {
+      await this.cycle(create);
+      // Turned off again while it was opening.
+      if (!this.on) return;
+      await this.d.secrets.set(SECRET, b64url(secret));
+    } catch (e) {
+      if (had.state && this.on) {
+        Object.assign(this, had);
+        this.status.problem = problem;
+        this.persist();
+      } else this.reset();
+      throw e;
+    } finally {
+      this.emit();
+    }
   }
 
   private reset(): void {
@@ -227,7 +249,8 @@ export class Syncer {
   }
 
   private persist(): void {
-    if (!this.state || !this.clock) return;
+    if (!this.keys || !this.state || !this.clock) return;
+    this.state.space = this.keys.space;
     this.state.last = this.clock.last;
     this.state.count = this.clock.count;
     this.d.saveState(this.state);

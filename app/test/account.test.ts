@@ -5,11 +5,11 @@ import { SyncCodeError } from '../src/sync';
 
 class Canceled extends Error {}
 
-function setup(opts: { backupOn?: boolean; synced?: string | null; joinFails?: unknown; provider?: 'apple' | 'google' | null } = {}) {
+function setup(opts: { backupOn?: boolean; synced?: string | null; unreadable?: boolean; joinFails?: unknown; provider?: 'apple' | 'google' | null } = {}) {
   const calls: string[] = [];
   let saved: AccountResponse | null = null;
   let synced: string | null = opts.synced ?? null;
-  let backupOn = opts.backupOn ?? false;
+  let own = opts.backupOn ? 'CODE-ON-THIS-PHONE' : null;
   let cancel = false;
   const deps: AccountDeps = {
     provider: opts.provider === undefined ? 'apple' : opts.provider,
@@ -28,26 +28,29 @@ function setup(opts: { backupOn?: boolean; synced?: string | null; joinFails?: u
       return { idToken: `tok-${p}-${n}`, code: 'apple-code' };
     },
     synced: {
-      get: async () => synced,
+      get: async () => {
+        if (opts.unreadable) throw new Error('keychain');
+        return synced;
+      },
       set: async (c) => void (synced = c),
       remove: async () => void (synced = null),
     },
     backup: {
       get on() {
-        return backupOn;
+        return own !== null;
       },
-      code: async () => (backupOn ? 'CODE-ON-THIS-PHONE' : null),
+      code: async () => own,
       join: async (c) => {
         if (opts.joinFails) throw opts.joinFails;
         calls.push(`join:${c}`);
-        backupOn = true;
+        own = c;
         return 3;
       },
     },
     load: () => saved,
     save: (a) => void (saved = a),
   };
-  return { acc: new Account(deps), calls, synced: () => synced, cancelNext: () => (cancel = true) };
+  return { acc: new Account(deps), calls, own: () => own, turnOn: (code: string) => (own = code), synced: () => synced, cancelNext: () => (cancel = true) };
 }
 
 describe('optional sign-in', () => {
@@ -131,9 +134,76 @@ describe('optional sign-in', () => {
     const t = setup();
     await t.acc.signIn();
     expect(t.synced()).toBeNull();
-    // Backup is turned on: the fake's join flips it on.
-    await (t.acc as unknown as { d: AccountDeps }).d.backup.join('X');
-    await t.acc.keepCode();
+    t.turnOn('NEW-CODE');
+    expect(await t.acc.keepCode()).toBe('saved');
+    expect(t.synced()).toBe('NEW-CODE');
+  });
+});
+
+describe('a phone with its own backup, and another one saved', () => {
+  it('changes neither when signing in, and says there are two', async () => {
+    const t = setup({ backupOn: true, synced: 'OTHER-CODE' });
+    expect(await t.acc.signIn()).toEqual({ found: 'another' });
+    expect(t.synced()).toBe('OTHER-CODE');
+    expect(t.own()).toBe('CODE-ON-THIS-PHONE');
+    expect(await t.acc.keepCode()).toBe('another');
+    expect(t.synced()).toBe('OTHER-CODE');
+  });
+
+  it('has nothing to ask when both are the same backup', async () => {
+    const t = setup({ backupOn: true, synced: 'CODE-ON-THIS-PHONE' });
+    expect(await t.acc.signIn()).toEqual({ found: 'none' });
+    expect(await t.acc.keepCode()).toBe('saved');
+  });
+
+  it('put together, both use the saved code', async () => {
+    const t = setup({ backupOn: true, synced: 'OTHER-CODE' });
+    await t.acc.signIn();
+    expect(await t.acc.openSaved()).toEqual({ found: 'opened', tasks: 3 });
+    expect(t.own()).toBe('OTHER-CODE');
+    expect(await t.acc.keepCode()).toBe('saved');
+  });
+
+  it('keeps both codes when the saved backup is out of reach', async () => {
+    const t = setup({ backupOn: true, synced: 'OTHER-CODE', joinFails: { kind: 'offline' } });
+    await t.acc.signIn();
+    expect(await t.acc.openSaved()).toMatchObject({ found: 'unreachable' });
+    expect(await t.acc.keepCode()).toBe('another');
+    expect(t.synced()).toBe('OTHER-CODE');
+  });
+
+  it('takes the place of a saved code only once that code opens nothing', async () => {
+    const t = setup({ backupOn: true, synced: 'OTHER-CODE', joinFails: { code: 'not_found' } });
+    await t.acc.signIn();
+    expect(t.synced()).toBe('OTHER-CODE');
+    expect(await t.acc.openSaved()).toEqual({ found: 'gone' });
+    expect(await t.acc.keepCode()).toBe('saved');
     expect(t.synced()).toBe('CODE-ON-THIS-PHONE');
+  });
+
+  it('never saves over a keychain it can’t read', async () => {
+    const opts = { backupOn: true, synced: 'OTHER-CODE', unreadable: true };
+    const t = setup(opts);
+    expect(await t.acc.signIn()).toEqual({ found: 'none' });
+    expect(await t.acc.keepCode()).toBe('unsaved');
+    expect(await t.acc.openSaved()).toEqual({ found: 'unknown' });
+    expect(t.synced()).toBe('OTHER-CODE');
+    opts.unreadable = false;
+    expect(await t.acc.keepCode()).toBe('another');
+  });
+
+  it('forgets the code of a deleted backup, not of the other one', async () => {
+    const t = setup({ backupOn: true, synced: 'OTHER-CODE' });
+    await t.acc.forgetCode('CODE-ON-THIS-PHONE');
+    expect(t.synced()).toBe('OTHER-CODE');
+    await t.acc.forgetCode('OTHER-CODE');
+    expect(t.synced()).toBeNull();
+  });
+
+  it('knows when removing the saved code could lose a backup', async () => {
+    expect(await setup({ backupOn: true, synced: 'OTHER-CODE' }).acc.savedElsewhere()).toBe(true);
+    expect(await setup({ synced: 'OTHER-CODE' }).acc.savedElsewhere()).toBe(true);
+    expect(await setup({ backupOn: true, synced: 'CODE-ON-THIS-PHONE' }).acc.savedElsewhere()).toBe(false);
+    expect(await setup({ backupOn: true }).acc.savedElsewhere()).toBe(false);
   });
 });

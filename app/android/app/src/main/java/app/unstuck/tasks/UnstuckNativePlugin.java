@@ -219,8 +219,8 @@ public class UnstuckNativePlugin extends Plugin {
                 if (data != null) out.put("value", new String(data.getBytes(), StandardCharsets.UTF_8));
                 call.resolve(out);
             })
-            // No saved code (or Block Store isn't available): the app treats a missing value as "none".
-            .addOnFailureListener(e -> call.resolve(new JSObject()));
+            // Not the same as "no code": the app must not save another one over it.
+            .addOnFailureListener(e -> call.reject("Couldn't read the code"));
     }
 
     @PluginMethod

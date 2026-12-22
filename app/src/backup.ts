@@ -225,6 +225,8 @@ export interface Slot {
 
 export interface SyncState {
   v: 1;
+  /** The backup this belongs to. Missing in states saved by older versions. */
+  space?: string;
   /** Server sequence number this phone has pulled up to. */
   seq: number;
   node: string;
@@ -242,12 +244,28 @@ export function reviveState(raw: unknown, node: string): SyncState {
   if (!o || o.v !== 1 || typeof o.rows !== 'object' || o.rows === null) return emptyState(node);
   return {
     v: 1,
+    ...(typeof o.space === 'string' ? { space: o.space } : {}),
     seq: Number.isSafeInteger(o.seq) && o.seq! >= 0 ? o.seq! : 0,
     node: typeof o.node === 'string' && o.node ? o.node : node,
     last: Number(o.last) || 0,
     count: Number(o.count) || 0,
     rows: o.rows,
   };
+}
+
+/**
+ * What this phone knows, ready to go into another backup that may hold tasks
+ * of its own. Edits keep their clocks, so if both have the same task, the newer
+ * edit of each field wins. Deletes stay behind, and every task here counts as
+ * wanted: putting two backups together never takes a task out of either.
+ */
+export function forAnotherBackup(state: SyncState): SyncState {
+  const rows: SyncState['rows'] = {};
+  for (const [id, { deleted, ...fields }] of Object.entries(state.rows)) {
+    if (deleted?.j === 'true') continue;
+    rows[id] = Object.fromEntries(Object.entries(fields).map(([f, slot]) => [f, { ...slot, sent: false }]));
+  }
+  return { ...state, seq: 0, rows };
 }
 
 const fieldJson = (t: Task, f: (typeof TASK_FIELDS)[number]): string => JSON.stringify(t[f] ?? null);

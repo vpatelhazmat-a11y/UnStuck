@@ -1,17 +1,21 @@
 import type { SignInProvider } from '@unstuck/shared';
-import type { SavedBackup } from '../account';
+import type { KeptCode, SavedBackup } from '../account';
 import { ApiError } from '../api';
 import { $, clicked } from '../dom';
 import { SignInCanceled, signInProvider } from '../native';
+import { isPro } from '../pro';
 import { account, api, syncer } from '../services';
 import { plural } from '../text';
-import { refreshBackupPanel } from './backupPanel';
-import { ask, closeSheet } from './sheets';
+import { backupError, codeChanged, refreshBackupPanel } from './backupPanel';
+import { openPaywall } from './paywall';
+import { ask, closeQuestion } from './sheets';
 import { toast } from './toast';
 
 /** Optional sign-in, in Settings. */
 
 let busy = false;
+/** Whose recovery code is in the keychain. Null until it has been looked up. */
+let kept: KeptCode | null = null;
 
 const providerName = (p: SignInProvider | undefined): string => (p === 'google' ? 'Google' : 'Apple');
 export const keychainName = (p: SignInProvider | null | undefined): string => (p === 'google' ? 'your Google account' : 'your iCloud Keychain');
@@ -47,16 +51,38 @@ function signInView(): string {
 ${MESSAGE}`;
 }
 
+/** False too when the backup was deleted from another phone. */
+const hasBackup = (): boolean => syncer.on && syncer.status.problem !== 'gone';
+
 function signedInView(): string {
   const { provider } = account.state;
-  const kept = syncer.on
-    ? `Your recovery code is saved in ${keychainName(provider)}, so a new phone signed in the same way can open your backup.`
-    : `When you turn on backup, its recovery code is saved in ${keychainName(provider)} too.`;
+  const together = hasBackup() && kept === 'another' ? '<button class="btn tom" id="acBoth">Put them together</button>' : '';
   return `<p class="bkst"><i class="dot ok" aria-hidden="true"></i><span>Signed in with ${providerName(provider)}.</span></p>
-<p class="fine">${kept}</p>
-<div class="sheetbtns"><button class="btn line" id="acOut">Sign out</button></div>
+<p class="fine">${codeLine(keychainName(provider))}</p>
+<div class="sheetbtns">${together}<button class="btn line" id="acOut">Sign out</button></div>
 ${MESSAGE}
 <button class="linkbtn" id="acDel">Delete my account</button>`;
+}
+
+function codeLine(keychain: string): string {
+  if (!hasBackup()) return `When you turn on backup, its recovery code is saved in ${keychain} too.`;
+  switch (kept) {
+    case 'saved':
+      return `Your recovery code is saved in ${keychain}, so a new phone signed in the same way can open your backup.`;
+    case 'another':
+      return `You have two backups: one from this phone, and one saved in ${keychain}. Both are safe.`;
+    case 'unsaved':
+      return `Your recovery code couldn’t be saved in ${keychain} just now, so keep a copy of it yourself.`;
+    case null:
+      return '';
+  }
+}
+
+/** Save this phone's recovery code with the account if there's room for it, and show how that went. */
+async function keepCode(): Promise<void> {
+  if (!account.signedIn) return;
+  kept = await account.keepCode();
+  if (!$('#setOv').hidden && !busy) drawAccount();
 }
 
 /** Empty when the person closed Apple's or Google's sheet themselves. */
@@ -73,7 +99,10 @@ function accountError(e: unknown): string {
 function signedInMessage(backup: SavedBackup): string {
   switch (backup.found) {
     case 'none':
+    case 'another':
       return 'Signed in.';
+    case 'unknown':
+      return 'Signed in. Couldn’t look for a saved backup just now. Tap “Find my backup” in a bit.';
     case 'opened':
       return backup.tasks ? `Signed in. Restored ${plural(backup.tasks, 'task')} from your backup.` : 'Signed in. Your backup is on.';
     case 'gone':
@@ -85,10 +114,12 @@ function signedInMessage(backup: SavedBackup): string {
 
 async function signIn(): Promise<void> {
   const backup = await account.signIn();
+  kept = await account.keepCode();
   drawAccount();
   refreshBackupPanel();
   toast(signedInMessage(backup));
   $('#acOut').focus();
+  if (backup.found === 'another') askPutTogether();
 }
 
 async function signOut(): Promise<void> {
@@ -113,12 +144,52 @@ async function work(button: HTMLButtonElement, run: () => Promise<void>): Promis
   }
 }
 
-function askDeleteAccount(): void {
+/* ---------------- two backups ---------------- */
+
+function askPutTogether(): void {
+  ask(
+    'You have two backups',
+    `<p class="sub">One is from this phone, and the other is saved in ${keychainName(account.state.provider)}. Pip can put them together, so all your tasks are in one place.</p>
+<p class="fine">This phone then uses the saved backup and its recovery code. Its old backup isn’t deleted: other phones can still use it, and its own code still opens it.</p>`,
+    [
+      { label: 'Put them together', kind: 'tom', busy: 'Putting them together…', run: putTogether },
+      { label: 'Keep them apart', kind: 'line', run: closeQuestion },
+    ],
+    backupError,
+  );
+}
+
+async function putTogether(): Promise<void> {
+  if (!isPro()) {
+    closeQuestion();
+    return openPaywall('Putting two backups together is part of Lilypip Pro.');
+  }
+  const backup = await account.openSaved();
+  if (backup.found === 'unreachable') throw backup.error;
+  if (backup.found === 'unknown') throw new Error('The keychain could not be read.');
+  closeQuestion();
+  await keepCode();
+  refreshBackupPanel();
+  $('#acOut').focus();
+  if (backup.found === 'opened') toast(`Your backups are together now.${backup.tasks ? ` That brought in ${plural(backup.tasks, 'task')}.` : ''}`);
+  else toast('The other backup was deleted, so this phone’s is the one that’s saved now.');
+}
+
+/** For anyone about to remove the saved code: what that means for a backup this phone doesn't have open. */
+export async function lostBackupNote(): Promise<string> {
+  if (!account.signedIn || !(await account.savedElsewhere())) return '';
+  return `<p class="fine">There’s also a backup saved in ${keychainName(account.state.provider)} that isn’t open on this phone. Once its code is removed, only a copy of that code can open it.</p>`;
+}
+
+/* ---------------- deleting the account ---------------- */
+
+async function askDeleteAccount(): Promise<void> {
   const { provider } = account.state;
+  const lost = await lostBackupNote();
   ask(
     'Delete your account?',
     `<p class="sub">This deletes your Lilypip account and signs out every phone. The recovery code saved in ${keychainName(provider)} is removed too.</p>
-<p class="fine">Your tasks and your backup stay. To delete those, use “Delete my data”.${provider === 'apple' ? ' Apple will ask you to confirm.' : ''}</p>`,
+${lost}<p class="fine">Your tasks and your backup stay. To delete those, use “Delete my data”.${provider === 'apple' ? ' Apple will ask you to confirm.' : ''}</p>`,
     [
       {
         label: 'Delete my account',
@@ -126,29 +197,33 @@ function askDeleteAccount(): void {
         busy: 'Deleting…',
         run: async () => {
           await account.deleteAccount();
-          closeSheet();
+          closeQuestion();
           drawAccount();
+          $('#acIn').focus();
           toast('Your account is deleted.');
         },
       },
-      { label: 'Keep my account', kind: 'line', run: () => void closeSheet() },
+      { label: 'Keep my account', kind: 'line', run: closeQuestion },
     ],
     accountError,
   );
 }
 
-/** Ask the server whether this phone was signed out from another one. */
+/** Look up whose recovery code is saved, and ask the server whether this phone was signed out from another one. */
 export async function checkAccount(): Promise<void> {
   if (!api.enabled || !account.signedIn) return;
+  await keepCode();
   await account.refresh();
   if (!$('#setOv').hidden && !busy) drawAccount();
 }
 
 export function wireAccountPanel(): void {
+  codeChanged.on(() => void keepCode());
   $('#acBody').addEventListener('click', (e) => {
     const button = clicked<HTMLButtonElement>(e, 'button[id]');
     if (button?.id === 'acIn') void work(button, signIn);
     else if (button?.id === 'acOut') void work(button, signOut);
-    else if (button?.id === 'acDel') askDeleteAccount();
+    else if (button?.id === 'acBoth') askPutTogether();
+    else if (button?.id === 'acDel') void askDeleteAccount();
   });
 }

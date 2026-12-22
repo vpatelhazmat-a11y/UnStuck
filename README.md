@@ -41,7 +41,7 @@ npm run loadtest -w worker -- --users 1000          # a crowd against a running 
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `shared`       | Every AI answer is cleaned, capped and typed before anyone sees it; requests are validated.                       |
 | `worker`      | Tokens, quotas, refunds, fallbacks, kill switches, the daily AI ceiling, backup size limits, RevenueCat, sync, sign-in, App Attest on genuine Apple data, Play Integrity. |
-| `app`         | API client retries, errors and device checks, offline sorting, starter steps, routines, nudges, Pro offers, the inbox from widgets and Siri, data recovery, encrypted backup and two-phone sync. |
+| `app`         | API client retries, errors and device checks, offline sorting, starter steps, routines, nudges, Pro offers, the inbox from widgets and Siri, data recovery, encrypted backup, two-phone sync and putting two backups together. |
 
 ## Running on a phone
 
@@ -81,7 +81,7 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 - The device sign-in token lives in the Keychain/Keystore.
 - Browser end-to-end tests (Playwright, on desktop and phone sizes, including accessibility checks) run in CI.
 - A generator for an offline library of about 1,000 starter breakdowns (`npm run starters -w worker`); the app uses it once it has been run.
-- Optional sign-in with Apple (iPhone) or Google (Android) in Settings. A new phone signed in the same way restores the backup from the recovery code kept in iCloud Keychain or the Google account. In-app account deletion, as both stores require.
+- Optional sign-in with Apple (iPhone) or Google (Android) in Settings. A new phone signed in the same way restores the backup from the recovery code kept in iCloud Keychain or the Google account. A phone that already has a backup of its own asks before the two are put together, so neither is lost. In-app account deletion, as both stores require.
 - Pip's daily nudge: one smart notification a day, learned on the phone (best time, message kind and tone), with action buttons, quiet hours, back-off and a gentle permission ask after the first crossed stone.
 - Routines: tasks that come back every day, every weekday or on a chosen day, resting in between.
 - Things you can do without opening the app: tick a step on a widget, Siri and Shortcuts on iPhone, long-press shortcuts and sharing text into the notepad on Android, and notification buttons that work quietly.
