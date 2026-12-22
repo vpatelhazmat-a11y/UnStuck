@@ -2866,10 +2866,7 @@ export async function start(apiBase: string): Promise<void> {
   syncer = makeSyncer();
   account = makeAccount();
   N = reviveState(store.get<unknown>('nudge', null));
-  M = reviveMoments(
-    store.get<unknown>('moments', null),
-    S.sample ? 0 : S.tasks.reduce((n, t) => n + t.steps.filter((x) => x.done).length, 0),
-  );
+  M = reviveMoments(store.get<unknown>('moments', null), S.sample ? 0 : S.tasks.reduce((n, t) => n + t.steps.filter((x) => x.done).length, 0));
   if (!S.sample) noteActivity(N, now(), 'open');
   setSoundEnabled(store.get('sound', true));
   dark = store.get('dark', false);

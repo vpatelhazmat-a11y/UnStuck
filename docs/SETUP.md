@@ -129,9 +129,9 @@ Staging runs device checks in `optional` mode: a phone that passes is bound to i
 3. Copy the two **public** SDK keys into `app/.env.local`: `VITE_RC_IOS_KEY=appl_…` and `VITE_RC_ANDROID_KEY=goog_…`. These are meant to ship inside the app.
 4. Once the app exists in App Store Connect, put its numeric Apple ID (App Information) in `VITE_APP_STORE_ID`. It turns on "Rate Lilypip" in Settings on iPhone; Android needs nothing.
 5. Terms and privacy: the backend serves both at `/terms` and `/privacy`, and the app links to them automatically. Put your name or company in `LEGAL_NAME` and a support email in `CONTACT_EMAIL` in `worker/wrangler.jsonc` (top level and `env.staging`), then redeploy. To host your own pages instead, set `VITE_TERMS_URL` and `VITE_PRIVACY_URL`. Apple rejects subscription apps without both links on the paywall. Have a lawyer read both pages before launch.
-5. Webhooks → add `https://<api>/v1/webhooks/revenuecat` with a long random Authorization value. Save the same value with `wrangler secret put REVENUECAT_WEBHOOK_AUTH`.
-6. **Required:** save a RevenueCat secret API key with `wrangler secret put REVENUECAT_API_KEY`. Without it, a buyer who reinstalls the app and taps Restore would not get Pro back on the new install. `npm run smoke` shows `purchasesLookup: true` once it is set.
-7. Test with sandbox accounts: an Apple sandbox tester (Settings → Developer on the phone) and a Play licence tester. Sandbox trials last minutes, not days, so you can watch a renewal and a cancellation.
+6. Webhooks → add `https://<api>/v1/webhooks/revenuecat` with a long random Authorization value. Save the same value with `wrangler secret put REVENUECAT_WEBHOOK_AUTH`.
+7. **Required:** save a RevenueCat secret API key with `wrangler secret put REVENUECAT_API_KEY`. Without it, a buyer who reinstalls the app and taps Restore would not get Pro back on the new install. `npm run smoke` shows `purchasesLookup: true` once it is set.
+8. Test with sandbox accounts: an Apple sandbox tester (Settings → Developer on the phone) and a Play licence tester. Sandbox trials last minutes, not days, so you can watch a renewal and a cancellation.
 
 To try the paywall in a browser without any store, build with `VITE_FAKE_STORE=1 npx vite build --mode test`. A normal production build refuses that setting, so the fake store can never ship.
 
