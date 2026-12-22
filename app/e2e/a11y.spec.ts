@@ -38,3 +38,17 @@ test('no WCAG 2.2 AA problems in Settings', async ({ page }) => {
   await expect(page.locator('#setOv')).toBeVisible();
   expect(summary((await audit(page, '#setOv')).violations)).toEqual([]);
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`no WCAG 2.2 AA problems in the jar, the pond, sharing and sitting with Pip, ${theme} theme`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('CapacitorStorage.unstuck.v1.moments', JSON.stringify({ v: 1, life: 30, days: {} })));
+    await open(page);
+    if (theme === 'dark') await goDark(page);
+    await page.locator('#sitBtn').click();
+    expect(summary((await audit(page, '#sitOv')).violations)).toEqual([]);
+    await page.locator('#sitDone').click();
+    await page.keyboard.press('Escape');
+    await page.locator('#winsBtn').click();
+    expect(summary((await audit(page, '#winsOv')).violations)).toEqual([]);
+  });
+}

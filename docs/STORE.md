@@ -31,12 +31,14 @@ MADE FOR BRAINS THAT FREEZE
 • "It's for" modes: studying, cleaning, work, admin or creative projects.
 • Smaller: any step still too big? Split just that one.
 • Pick for me: tell Pip how much energy you have, and she chooses.
-• Keep me company: gentle check-ins while you work, like a body double.
-• Tiny wins jar: every finished task drops a pebble in.
+• Sit with Pip: a quiet full-screen timer with Pip beside you, like a body double.
+• Routines and due dates: daily, weekday or weekly tasks that rest until their day. A missed one just waits.
+• One small nudge a day from Pip, never at night, and never a guilt trip.
+• Tiny wins jar and a pond that grows with every stone, and never shrinks.
 • It remembers: open the app tomorrow and Pip tells you which stone you got to.
 
 ON YOUR LOCK SCREEN
-The timer shows on your Lock Screen and in the Dynamic Island on iPhone, and as a live notification on Android. Home Screen widgets show your next step and your Now pile.
+The timer shows on your Lock Screen and in the Dynamic Island on iPhone, and as a live notification on Android. Home Screen widgets show your next step and your Now pile, and you can tick a step right there. Ask Siri for your next step, or tell it a thought and stop holding it.
 
 KIND BY DESIGN
 No streaks to break, no guilt, no scores. Light and dark themes, large readable type, and sounds and vibration you can switch off.
@@ -97,6 +99,10 @@ Answer **Yes, we collect data** and declare exactly these. For each: **not linke
 | Identifiers → User ID | App Functionality | Optional Sign in with Apple: a hash of the Apple user id, joined to a random account id. Mark this one **linked to the user's identity**. |
 
 Do **not** declare: contact info, location, health, contacts, browsing, search, usage data for analytics, or advertising data. Tracking: **No**. This matches `app/ios/App/App/PrivacyInfo.xcprivacy`; if you add a data type there, add it here.
+
+### If you turn on anonymous totals
+
+They're off by default (docs/RUNBOOK.md). Before turning them on, add **Usage Data → Product Interaction**, purpose Analytics, not linked, not tracking, to the App Store label, and the same in `PrivacyInfo.xcprivacy` (`NSPrivacyCollectedDataTypeProductInteraction`, `NSPrivacyCollectedDataTypePurposeAnalytics`), which needs an app update. On Google Play add **App activity → App interactions**, collected, optional, Analytics. Change "no tracking" in the description only if you also stop asking first.
 
 ## Google Play data safety form
 

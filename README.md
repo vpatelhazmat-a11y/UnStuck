@@ -83,6 +83,8 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 - Optional sign-in with Apple (iPhone) or Google (Android) in Settings. A new phone signed in the same way restores the backup from the recovery code kept in iCloud Keychain or the Google account. In-app account deletion, as both stores require.
 - Pip's daily nudge: one smart notification a day, learned on the phone (best time, message kind and tone), with action buttons, quiet hours, back-off and a gentle permission ask after the first crossed stone.
 - Routines: tasks that come back every day, every weekday or on a chosen day, resting in between.
+- Things you can do without opening the app: tick a step on a widget, Siri and Shortcuts on iPhone, long-press shortcuts and sharing text into the notepad on Android, and notification buttons that work quietly.
+- Routines, start cues, a weekly look back, Sit with Pip, Pip's pond and looks, and a win picture to share.
 - Optional due dates on tasks, shown on cards, favoured by Pip's pick, and nudged the day before.
 
 **Next**
@@ -91,7 +93,8 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 2. The Lock Screen and widget screenshot from a real phone (the other store screenshots and the feature graphic are done).
 3. A lawyer's look at the privacy policy and terms.
 4. Turn on sign-in: the Sign in with Apple capability and key, and a Google OAuth web client id (docs/SETUP.md, step 5b).
-5. Phase 2 of the nudges plan: interactive widget, Siri and Shortcuts, routines, anonymous counts, Pro offer moments.
+5. Anonymous daily totals are built but switched off: turn them on after the lawyer's look (docs/RUNBOOK.md).
+6. The doom-scroll rescue.
 
 **Waiting on the owner:** the accounts and keys in [docs/SETUP.md](docs/SETUP.md), and a real-phone test of sign-in, the widgets, the Lock Screen timer, App Attest, Play Integrity, purchases and the Claude call.
 

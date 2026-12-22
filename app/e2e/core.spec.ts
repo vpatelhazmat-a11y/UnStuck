@@ -121,7 +121,7 @@ test('dumping a task that is already in the piles does not add it twice', async 
 test('settings shows no stray dots when the legal pages are not set up', async ({ page }) => {
   await open(page);
   await page.locator('#setBtn').click();
-  const row = page.locator('#setOv .prolinks');
+  const row = page.locator('#setOv .prolinks', { hasText: 'Version' });
   await expect(row).toContainText('Version');
   await expect(row).not.toContainText('·', { useInnerText: true });
 });
@@ -185,4 +185,121 @@ test('a routine rests after it is done, and undo brings it back', async ({ page 
   await page.locator('#winsClose').click();
   await expect(card).toHaveCount(1);
   await expect(page.locator('#restSec')).toBeHidden();
+});
+
+test('a start cue is kept, and the jar can show the last seven days', async ({ page }) => {
+  const errors = await open(page);
+  await dump(page, ['water the plants']);
+  await openTask(page, 'water the plants');
+  await page.locator('#fAddIn').fill('fill the can');
+  await page.locator('#fAdd button').click();
+  await page.locator('#fCue').fill('After coffee');
+  await page.locator('#fCue').press('Enter');
+  await expect(page.locator('#bTxt')).toHaveText('Okay. After coffee: fill the can');
+  await page.locator('#fSteps .chk').first().click();
+  await page.reload();
+  await expect(page.locator('#fCue')).toHaveValue('After coffee');
+  await page.locator('#winsBtn').click();
+  await expect(page.locator('#winsH')).toHaveText('Today’s jar');
+  await page.locator('#winsSeg [data-d="7"]').click();
+  await expect(page.locator('#winsH')).toHaveText('This week’s jar');
+  await expect(page.locator('#winsSum')).toContainText('1 stone crossed');
+  expect(errors).toEqual([]);
+});
+
+test('Pip looks back on the week on a Monday, once', async ({ page }) => {
+  await page.clock.setSystemTime(new Date('2026-06-13T12:00:00'));
+  await open(page);
+  await dump(page, ['water the plants']);
+  await openTask(page, 'water the plants');
+  await page.locator('#fAddIn').fill('fill the can');
+  await page.locator('#fAdd button').click();
+  await page.locator('#fSteps .chk').first().click();
+  await expect(page.locator('#planSub')).toHaveText('1 of 1 stones');
+  await page.waitForTimeout(600);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.clock.setSystemTime(new Date('2026-06-15T09:00:00'));
+  await page.reload();
+  await expect(page.locator('#bTxt')).toHaveText('1 stone crossed this week. Every one counts.', { timeout: 8000 });
+  await page.locator('#bAct').click();
+  await expect(page.locator('#winsH')).toHaveText('This week’s jar');
+});
+
+test('after three stones in a day, Pip mentions Pro quietly, once a week', async ({ page }) => {
+  await open(page);
+  await dump(page, ['water the plants']);
+  await openTask(page, 'water the plants');
+  for (const s of ['one', 'two', 'three', 'four']) {
+    await page.locator('#fAddIn').fill(s);
+    await page.locator('#fAdd button').click();
+  }
+  for (let i = 0; i < 3; i++) {
+    await page.locator('#fSteps li:not(.done) .chk').first().click();
+    await expect(page.locator('#planSub')).toHaveText(`${i + 1} of 4 stones`);
+    await page.waitForTimeout(900);
+  }
+  await expect(page.locator('#bTxt')).toContainText('Pro has 60 AI helps a day', { timeout: 12000 });
+  await page.locator('#bAct').click();
+  await expect(page.locator('#proH')).toBeVisible();
+});
+
+test('sharing a win leaves the task name out unless it is switched on', async ({ page }) => {
+  const errors = await open(page);
+  await dump(page, ['Wash the car']);
+  await openTask(page, 'Wash the car');
+  for (const s of ['Find the bucket', 'Fill it', 'Rinse it off']) {
+    await page.locator('#fAddIn').fill(s);
+    await page.locator('#fAdd button').click();
+  }
+  await page.locator('#fDone').click();
+  await expect(page.locator('#bAct')).toHaveText('Show someone');
+  await expect(page.locator('#cele')).toBeHidden({ timeout: 5000 });
+  await page.locator('#bAct').click();
+  await expect(page.locator('#shareOv')).toBeVisible();
+  await expect(page.locator('#shareName')).not.toBeChecked();
+  const picture = () => page.locator('#shareCv').evaluate((c) => (c as HTMLCanvasElement).toDataURL());
+  await expect.poll(async () => (await picture()).length).toBeGreaterThan(20_000);
+  const plain = await picture();
+  await page.locator('label:has(#shareName)').click();
+  await expect.poll(picture).not.toBe(plain);
+  const saved = page.waitForEvent('download');
+  await page.locator('#shareGo').click();
+  expect((await saved).suggestedFilename()).toBe('lilypip-win.png');
+  await expect(page.locator('#shareOv')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('sitting with Pip shows the step, runs the timer and ticks it off', async ({ page }) => {
+  const errors = await open(page);
+  await page.locator('#sitBtn').click();
+  await expect(page.locator('#sitOv')).toBeVisible();
+  const step = await page.locator('#sitStep').textContent();
+  await page.locator('#sitMain').click();
+  await expect(page.locator('#sitTime')).toHaveText(/^4:5\d$/);
+  await page.locator('#sitSound').click();
+  await expect(page.locator('#sitSound')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#sitDone').click();
+  await expect(page.locator('#sitStep')).not.toHaveText(step!);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sitOv')).toBeHidden();
+  await expect(page.locator('#sitSound')).toHaveAttribute('aria-pressed', 'false');
+  expect(errors).toEqual([]);
+});
+
+test('Pip’s pond grows with stones, and a look she has earned stays on', async ({ page }) => {
+  await page.addInitScript(() => {
+    const key = 'CapacitorStorage.unstuck.v1.moments';
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ v: 1, life: 30, days: {} }));
+  });
+  await open(page);
+  await page.locator('#winsBtn').click();
+  await expect(page.locator('#pondSub')).toContainText('30 stones crossed, ever. At 50, a dragonfly turns up.');
+  await expect(page.locator('[data-look="scarf"]')).toBeDisabled();
+  await page.locator('[data-look="leaf"]').click();
+  await expect(page.locator('[data-look="leaf"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(page.locator('#lookP path')).toHaveCount(2);
+  await page.locator('#winsBtn').click();
+  await page.locator('[data-look="party"]').click();
+  await expect(page.locator('#proOv')).toBeVisible();
 });

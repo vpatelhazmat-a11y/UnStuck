@@ -7,14 +7,18 @@ import {
   commit,
   freshState,
   noteActivity,
+  momentOf,
   noteOpened,
+  noteVisit,
   plan,
   reviveState,
   sampleBeta,
   settle,
+  tonight,
   type NudgeContext,
   type NudgeState,
 } from '../src/nudge';
+import { actionsFor } from '../src/notify';
 import { rng } from '../src/track';
 
 const ctx: NudgeContext = { focus: { title: 'Do my taxes', step: 'open the tax folder' }, half: null, open: 4, yesterday: 0 };
@@ -183,8 +187,64 @@ describe('Pip’s nudge engine', () => {
     const s = active(freshState(), at(7));
     const n = plan(s, { ...ctx, due: { title: 'Rent form', step: 'find the form', when: 'tomorrow' } }, at(7), rng(1), 'rent')[0]!;
     expect(n.fam).toBe('due');
-    expect(n.kind).toBe('step');
+    expect(n.kind).toBe('due');
     expect(n.task).toBe('rent');
     expect(n.body).toContain('Rent form');
+  });
+
+  it('looks back on Sunday evening when the week had stones, and learns nothing from it', () => {
+    // Sunday is 21 June. Last here on Saturday.
+    const s = active(freshState(), at(12, 0, 20));
+    noteActivity(s, at(12, 0, 20), 'stone');
+    const p = plan(s, { ...ctx, week: 9 }, at(12, 5, 20), rng(1));
+    expect(p[0]!.kind).toBe('recap');
+    expect(new Date(p[0]!.at).getDay()).toBe(0);
+    expect(hourOf(p[0]!.at)).toBe(18);
+    expect(p[0]!.body).toContain('9 stones');
+    expect(p.filter((n) => n.kind === 'recap')).toHaveLength(1);
+
+    commit(s, p, at(12, 5, 20));
+    settle(s, at(23, 0, 21));
+    expect(s.msgs[`recap.${p[0]!.tone}`]).toBeUndefined();
+    expect(s.ignored).toBe(0);
+  });
+
+  it('keeps the recap to the time of day the person picked, and skips it in an empty week or when something is due', () => {
+    const s = active({ ...freshState(), slot: 0 }, at(12, 0, 20));
+    noteActivity(s, at(12, 0, 20), 'stone');
+    expect(hourOf(plan(s, { ...ctx, week: 2 }, at(12, 5, 20), rng(1))[0]!.at)).toBeLessThan(11);
+    expect(plan(s, { ...ctx, week: 0 }, at(12, 5, 20), rng(1))[0]!.kind).not.toBe('recap');
+    const due = { title: 'Rent form', step: null, when: 'tomorrow' as const };
+    expect(plan(s, { ...ctx, week: 2, due }, at(12, 5, 20), rng(1))[0]!.kind).toBe('due');
+  });
+
+  it('learns weekends apart from weekdays', () => {
+    const s = freshState();
+    for (let i = 0; i < 20; i++) noteActivity(s, at(19, 0, 20), 'stone');
+    for (let i = 0; i < 20; i++) noteActivity(s, at(9, 0, 16), 'stone');
+    expect(s.weHours[19]).toBeGreaterThan(5);
+    expect(s.hours[19]).toBe(0);
+    expect(s.hours[9]).toBeGreaterThan(5);
+  });
+
+  it('gives people with short visits asks that fit a short visit', () => {
+    const s = active(freshState(), at(7));
+    noteVisit(s, 1.5);
+    noteVisit(s, 0.01);
+    expect(s.visit).toBeCloseTo(1.5);
+    const r = rng(5);
+    for (let i = 0; i < 40; i++) for (const n of plan(s, ctx, at(7), r)) expect(n.body).not.toMatch(/five minutes/i);
+  });
+
+  it('offers Tonight only while tonight is still ahead', () => {
+    expect(tonight(at(10))).toBe(at(19));
+    expect(tonight(at(18, 45))).toBeNull();
+    expect(actionsFor({ kind: 'due', at: at(10) }, false)).toBe('nudge-due');
+    expect(actionsFor({ kind: 'due', at: at(19, 30) }, true)).toBe('nudge-step-pro');
+    expect(actionsFor({ kind: 'recap', at: at(18) }, true)).toBe('nudge-recap');
+  });
+
+  it('knows which part of the day it is', () => {
+    expect([at(9), at(12), at(15), at(18), at(9, 0, 20)].map(momentOf)).toEqual(['morning', 'midday', 'afternoon', 'evening', 'weekend']);
   });
 });

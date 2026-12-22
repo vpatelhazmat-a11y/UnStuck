@@ -42,8 +42,12 @@ public class UnstuckWidgetProvider extends AppWidgetProvider {
             v.setOnClickPendingIntent(R.id.w_root, UnstuckNativePlugin.openIntent(ctx, "unstuck://add"));
         } else {
             v.setTextViewText(R.id.w_task, task.title);
-            String next = task.next != null ? task.next : ctx.getString(task.total == 0 ? R.string.widget_break : R.string.widget_all_done);
-            v.setTextViewText(R.id.w_next, next);
+            int none = task.total == 0 ? R.string.widget_break : task.hasMore() ? R.string.widget_more : R.string.widget_all_done;
+            v.setTextViewText(R.id.w_next, task.next != null ? task.next : ctx.getString(none));
+            if (task.next != null) {
+                v.setContentDescription(R.id.w_tick, ctx.getString(R.string.widget_tick, task.next));
+                v.setOnClickPendingIntent(R.id.w_tick, QuietActionReceiver.tickIntent(ctx, 0, task));
+            }
             if (task.total > 0) {
                 v.setViewVisibility(R.id.w_progress, View.VISIBLE);
                 v.setTextViewText(R.id.w_progress, ctx.getString(R.string.widget_stones, task.done, task.total));
@@ -52,6 +56,8 @@ public class UnstuckWidgetProvider extends AppWidgetProvider {
             }
             v.setOnClickPendingIntent(R.id.w_root, UnstuckNativePlugin.openIntent(ctx, "unstuck://task/" + Uri.encode(task.id)));
         }
+
+        v.setViewVisibility(R.id.w_tick, task != null && task.next != null ? View.VISIBLE : View.GONE);
 
         WidgetStore.Timer t = w == null ? null : w.timer;
         if (t != null && t.runningAt(nowMs)) {

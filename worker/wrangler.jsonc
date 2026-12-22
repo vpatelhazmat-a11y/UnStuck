@@ -59,6 +59,8 @@
     // Shown on /privacy and /terms. Set both before launch.
     "LEGAL_NAME": "",
     "CONTACT_EMAIL": "",
+    // Numeric Apple ID from App Store Connect. Used by the /get link that opens the right store.
+    "APP_STORE_ID": "",
     // Optional sign-in. Google: the OAuth web client id the Android app asks for (docs/SETUP.md). Empty turns Google sign-in off.
     "APPLE_SIGNIN_AUDIENCES": "",
     "GOOGLE_CLIENT_IDS": "",
@@ -110,6 +112,8 @@
         "RC_ENTITLEMENT": "pro",
         "LEGAL_NAME": "",
         "CONTACT_EMAIL": "",
+        // Numeric Apple ID from App Store Connect. Used by the /get link that opens the right store.
+        "APP_STORE_ID": "",
         "APPLE_SIGNIN_AUDIENCES": "",
         "GOOGLE_CLIENT_IDS": "",
         "APPLE_SIGNIN_KEY_ID": "",

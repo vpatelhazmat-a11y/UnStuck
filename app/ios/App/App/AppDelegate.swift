@@ -3,6 +3,8 @@ import Capacitor
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // Before launch finishes: a notification button may be what started the app.
+        NotificationActions.shared.install()
         return true
     }
 

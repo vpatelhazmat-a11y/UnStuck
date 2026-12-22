@@ -60,13 +60,20 @@ ${body}
 </html>`;
 }
 
-export function privacyHtml(env: Env): string {
+const COUNTS_HTML = `<h2>Anonymous daily totals (only if you say yes)</h2>
+<p>Lilypip may ask if it can count you in. If you say yes, your phone sends a few numbers now and then, such as “4 stones, 1 timer”, along with the day, whether it’s an iPhone or Android phone, and whether you’ve had the app a week, a month or longer. Our server adds them to everyone’s total for that day and keeps only the total. It doesn’t store which phone they came from, and the numbers never include what you type. We use them to see which parts of the app help.</p>
+<p>It’s off unless you turn it on, and you can turn it off again in Settings. Totals can’t be deleted for one person, because we can’t tell whose they were.</p>
+
+`;
+
+/** `counts`: whether anonymous daily totals are switched on, so the page always says what is true today. */
+export function privacyHtml(env: Env, counts = false): string {
   const { name, contact } = who(env);
   return page(
     'Privacy policy',
     `<h1>Privacy policy</h1>
 <p class="upd">Last updated ${LEGAL_UPDATED}</p>
-<p class="lede">Lilypip is built to know as little about you as it can. Your tasks live on your phone. You don’t need an account. There are no ads, no tracking and no analytics.</p>
+<p class="lede">Lilypip is built to know as little about you as it can. Your tasks live on your phone. You don’t need an account. There are no ads and no tracking${counts ? '' : ', and no analytics'}.</p>
 <p>This policy explains what Lilypip, the app made by ${name} (“we”), does with information. Questions: ${contact}.</p>
 
 <h2>What stays on your phone</h2>
@@ -85,7 +92,7 @@ export function privacyHtml(env: Env): string {
 <li><strong>Short technical logs</strong>: which feature was called, whether it worked, how long it took and a short prefix of the device ID. Never what you typed.</li>
 </ul>
 
-<h2>Signing in (optional)</h2>
+${counts ? COUNTS_HTML : ''}<h2>Signing in (optional)</h2>
 <p>You can sign in with Apple on iPhone or with Google on Android. You never have to. When you do, Apple or Google tells our server a user ID for you. We keep only a one-way hash of it, joined to a random account ID and the devices you signed in on. We don’t ask for or keep your name or email.</p>
 <p>If backup is on, the app saves your recovery code in your iCloud Keychain or your Google account, so a new phone signed in the same way can open your backup. That code goes to Apple or Google, not to us, and we still can’t read your backup.</p>
 <p>To sign out or delete your account, open Settings in the app. Deleting your account removes it, its sign-ins and the saved recovery code, and signs out every phone. On iPhone we also ask Apple to end Lilypip’s access to your Apple ID.</p>

@@ -1,6 +1,7 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
 import type { Plan } from './nudge';
-import { nudgeIds } from './nudge';
+import { nudgeIds, SNOOZE_ID, tonight } from './nudge';
+import { cancelNativeSnooze } from './native';
 import { isNative, platform } from './platform';
 
 /**
@@ -15,6 +16,8 @@ const TRIAL_ID = 2001;
 const DAY = 864e5;
 
 export type Permission = 'granted' | 'denied' | 'prompt';
+
+const KINDS: readonly Plan['kind'][] = ['step', 'due', 'pick', 'dump', 'recap'];
 
 let channelsMade = false;
 
@@ -46,11 +49,17 @@ async function channels(): Promise<void> {
 
 let actionsMade = false;
 
-/** Buttons under notifications. Each one opens the app straight into that action. */
+/**
+ * Buttons under notifications. `foreground: true` opens the app straight into
+ * the action. `foreground: false` is done by the native side without opening
+ * it (NotificationActions.swift, QuietActionReceiver.java), which leaves a note
+ * for the app in the inbox. On Android that needs the small change to the
+ * notifications plugin in patches/.
+ */
 async function actions(): Promise<void> {
   if (actionsMade) return;
   actionsMade = true;
-  const later = { id: 'later', title: 'Not now' };
+  const later = { id: 'later', title: 'Not now', foreground: false };
   await LocalNotifications.registerActionTypes({
     types: [
       { id: 'nudge-step', actions: [{ id: 'start', title: 'Start 5 min', foreground: true }, { id: 'open', title: 'Open', foreground: true }, later] },
@@ -58,17 +67,33 @@ async function actions(): Promise<void> {
         id: 'nudge-step-pro',
         actions: [{ id: 'start', title: 'Start 5 min', foreground: true }, { id: 'smaller', title: 'Make it smaller', foreground: true }, later],
       },
+      { id: 'nudge-due', actions: [{ id: 'start', title: 'Start 5 min', foreground: true }, { id: 'tonight', title: 'Tonight', foreground: false }, later] },
+      { id: 'nudge-recap', actions: [{ id: 'jar', title: 'Open the jar', foreground: true }, later] },
+      {
+        id: 'trial',
+        actions: [
+          { id: 'manage', title: 'Manage my plan', foreground: true },
+          { id: 'later', title: 'Keep Pro', foreground: false },
+        ],
+      },
       { id: 'nudge-pick', actions: [{ id: 'pick', title: 'Pick for me', foreground: true }, later] },
       { id: 'nudge-dump', actions: [{ id: 'add', title: 'Open notepad', foreground: true }, later] },
       {
         id: 'timer-end',
         actions: [
-          { id: 'done', title: 'Tick it off', foreground: true },
+          { id: 'done', title: 'Tick it off', foreground: false },
           { id: 'more', title: '5 more minutes', foreground: true },
         ],
       },
+      { id: 'timer-more', actions: [{ id: 'more', title: '5 more minutes', foreground: true }] },
     ],
   }).catch(() => {});
+}
+
+/** Which set of buttons a nudge gets. "Tonight" only shows while tonight is still ahead. */
+export function actionsFor(p: Pick<Plan, 'kind' | 'at'>, pro: boolean): string {
+  const kind = p.kind === 'due' && tonight(p.at) === null ? 'step' : p.kind;
+  return kind === 'step' && pro ? 'nudge-step-pro' : `nudge-${kind}`;
 }
 
 /** What a tap on a notification (or one of its buttons) asks for. */
@@ -81,6 +106,9 @@ export interface NotifyAction {
   nid?: number;
   task?: string;
   kind?: Plan['kind'];
+  /** The notification's own words, so a snoozed one can say them again. */
+  title?: string;
+  body?: string;
 }
 
 export const notify = {
@@ -131,7 +159,7 @@ export const notify = {
   },
 
   /** Alert at `endsAt`. Silent while the app is open: Pip chimes in the app instead. */
-  async timerAt(endsAt: number, body: string): Promise<void> {
+  async timerAt(endsAt: number, body: string, step: { task: string; step: string } | null): Promise<void> {
     if (!isNative || endsAt <= Date.now()) return;
     if ((await this.permission()) !== 'granted') return;
     await channels();
@@ -147,8 +175,10 @@ export const notify = {
           channelId: 'timer',
           foreground: false,
           isExactNotification: await this.exactAllowed(),
-          actionTypeId: 'timer-end',
-          extra: { open: 'timer' },
+          actionTypeId: step ? 'timer-end' : 'timer-more',
+          // The person set this timer and is waiting for it, so it may break through a Focus.
+          interruptionLevel: 'timeSensitive',
+          extra: { open: 'timer', task: step?.task ?? '', step: step?.step ?? '' },
         },
       ],
     }).catch(() => {});
@@ -183,6 +213,7 @@ export const notify = {
           schedule: { at: new Date(at), allowWhileIdle: true },
           channelId: 'account',
           isExactNotification: false,
+          actionTypeId: 'trial',
           extra: { open: 'pro' },
         },
       ],
@@ -208,11 +239,39 @@ export const notify = {
         schedule: { at: new Date(p.at), allowWhileIdle: true },
         channelId: 'nudge',
         isExactNotification: false,
-        actionTypeId: p.kind === 'step' ? (pro ? 'nudge-step-pro' : 'nudge-step') : `nudge-${p.kind}`,
+        actionTypeId: actionsFor(p, pro),
         extra: { open: 'nudge', nid: p.id, task: p.task ?? '', kind: p.kind },
       })),
     }).catch(() => {});
     return true;
+  },
+
+  /** "Tonight" on a due nudge: the same words again this evening. False when it's evening already. */
+  async snooze(s: { at: number; title: string; body: string; task?: string }): Promise<boolean> {
+    if (!isNative || (await this.permission()) !== 'granted') return false;
+    await channels();
+    await actions();
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: SNOOZE_ID,
+          title: s.title,
+          body: s.body,
+          schedule: { at: new Date(s.at), allowWhileIdle: true },
+          channelId: 'nudge',
+          isExactNotification: false,
+          actionTypeId: 'nudge-step',
+          extra: { open: 'nudge', task: s.task ?? '', kind: 'step' },
+        },
+      ],
+    }).catch(() => {});
+    return true;
+  },
+
+  async cancelSnooze(): Promise<void> {
+    if (!isNative) return;
+    await LocalNotifications.cancel({ notifications: [{ id: SNOOZE_ID }] }).catch(() => {});
+    await cancelNativeSnooze();
   },
 
   async cancelNudges(): Promise<void> {
@@ -231,7 +290,9 @@ export const notify = {
         action: e.actionId || 'tap',
         nid: typeof x.nid === 'number' ? x.nid : undefined,
         task: typeof x.task === 'string' && x.task ? x.task : undefined,
-        kind: x.kind === 'step' || x.kind === 'pick' || x.kind === 'dump' ? x.kind : undefined,
+        kind: KINDS.find((k) => k === x.kind),
+        title: e.notification.title,
+        body: e.notification.body,
       });
     });
   },

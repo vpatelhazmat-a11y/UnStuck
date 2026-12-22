@@ -1,0 +1,76 @@
+diff --git a/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/LocalNotificationManager.kt b/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/LocalNotificationManager.kt
+index a8fc0f7..9688aca 100644
+--- a/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/LocalNotificationManager.kt
++++ b/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/LocalNotificationManager.kt
+@@ -249,12 +249,19 @@ class LocalNotificationManager(
+             val actionGroup = storage.getActionGroup(actionTypeId)
+             for (notificationAction in actionGroup) {
+                 val actionIntent = buildIntent(localNotification, notificationAction.id)
+-                val actionPendingIntent = PendingIntent.getActivity(
+-                    context,
+-                    id + (notificationAction.id?.hashCode() ?: 0),
+-                    actionIntent,
+-                    flags
+-                )
++                val requestCode = id + (notificationAction.id?.hashCode() ?: 0)
++                val actionPendingIntent = if (notificationAction.background && !notificationAction.isInput()) {
++                    val quiet = Intent(context.packageName + ".NOTICE_ACTION").setPackage(context.packageName)
++                    quiet.putExtras(actionIntent)
++                    PendingIntent.getBroadcast(
++                        context,
++                        requestCode,
++                        quiet,
++                        PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE
++                    )
++                } else {
++                    PendingIntent.getActivity(context, requestCode, actionIntent, flags)
++                }
+                 val actionBuilder = NotificationCompat.Action.Builder(
+                     R.drawable.ic_transparent,
+                     notificationAction.title,
+diff --git a/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/NotificationAction.kt b/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/NotificationAction.kt
+index 40ad1e0..25842ad 100644
+--- a/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/NotificationAction.kt
++++ b/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/NotificationAction.kt
+@@ -14,6 +14,9 @@ class NotificationAction {
+     var title: String? = null
+     private var input: Boolean? = null
+ 
++    /** `foreground: false` in JS: the button is sent to the app as a broadcast and doesn't open it. */
++    var background: Boolean = false
++
+     constructor()
+ 
+     constructor(id: String?, title: String?, input: Boolean?) {
+@@ -40,7 +43,9 @@ class NotificationAction {
+                     if (actions != null) {
+                         val typesArray = Array(actions.length()) { i ->
+                             val action = JSObject.fromJSONObject(actions.getJSONObject(i))
+-                            NotificationAction(action.getString("id"), action.getString("title"), action.getBool("input"))
++                            NotificationAction(action.getString("id"), action.getString("title"), action.getBool("input")).apply {
++                                background = action.getBool("foreground") == false
++                            }
+                         }
+                         actionTypeMap[actionGroupId] = typesArray
+                     }
+diff --git a/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/NotificationStorage.kt b/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/NotificationStorage.kt
+index b7ff07b..812ab8b 100644
+--- a/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/NotificationStorage.kt
++++ b/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/NotificationStorage.kt
+@@ -112,6 +112,7 @@ class NotificationStorage(private val context: Context) {
+                 editor.putString("id$i", notificationActions[i].id)
+                 editor.putString("title$i", notificationActions[i].title)
+                 editor.putBoolean("input$i", notificationActions[i].isInput())
++                editor.putBoolean("background$i", notificationActions[i].background)
+             }
+             editor.apply()
+         }
+@@ -127,7 +128,7 @@ class NotificationStorage(private val context: Context) {
+             val id = storage.getString("id$i", "")
+             val title = storage.getString("title$i", "")
+             val input = storage.getBoolean("input$i", false)
+-            NotificationAction(id, title, input)
++            NotificationAction(id, title, input).apply { background = storage.getBoolean("background$i", false) }
+         }
+     }
+ 

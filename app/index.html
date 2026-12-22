@@ -13,7 +13,7 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="pipS" viewBox="-30 -50 60 54" overflow="visible"><ellipse cx="-10" cy="-3" rx="8" ry="4.2" fill="#1e9e57"/><ellipse cx="10" cy="-3" rx="8" ry="4.2" fill="#1e9e57"/><path d="M-23 -17C-23 -35 23 -35 23 -17C23 -6 13 -2 0 -2C-13 -2 -23 -6 -23 -17Z" fill="#2fc46a"/><ellipse cx="0" cy="-10" rx="13" ry="6.5" fill="#a9f0bd"/><circle cx="-10.5" cy="-33" r="9.5" fill="#2fc46a"/><circle cx="10.5" cy="-33" r="9.5" fill="#2fc46a"/><circle cx="-10.5" cy="-33" r="6.3" fill="#fff"/><circle cx="10.5" cy="-33" r="6.3" fill="#fff"/><circle cx="-9.4" cy="-32.4" r="3.4" fill="#14110f"/><circle cx="11.6" cy="-32.4" r="3.4" fill="#14110f"/><circle cx="-8.3" cy="-34" r="1.1" fill="#fff"/><circle cx="12.7" cy="-34" r="1.1" fill="#fff"/><circle cx="-15" cy="-19" r="3.2" fill="#ff8a7a" opacity=".85"/><circle cx="15" cy="-19" r="3.2" fill="#ff8a7a" opacity=".85"/><path d="M-8 -22Q0 -13 8 -22" fill="#14110f"/></symbol></defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="pipS" viewBox="-30 -50 60 54" overflow="visible"><ellipse cx="-10" cy="-3" rx="8" ry="4.2" fill="#1e9e57"/><ellipse cx="10" cy="-3" rx="8" ry="4.2" fill="#1e9e57"/><path d="M-23 -17C-23 -35 23 -35 23 -17C23 -6 13 -2 0 -2C-13 -2 -23 -6 -23 -17Z" fill="#2fc46a"/><ellipse cx="0" cy="-10" rx="13" ry="6.5" fill="#a9f0bd"/><circle cx="-10.5" cy="-33" r="9.5" fill="#2fc46a"/><circle cx="10.5" cy="-33" r="9.5" fill="#2fc46a"/><circle cx="-10.5" cy="-33" r="6.3" fill="#fff"/><circle cx="10.5" cy="-33" r="6.3" fill="#fff"/><circle cx="-9.4" cy="-32.4" r="3.4" fill="#14110f"/><circle cx="11.6" cy="-32.4" r="3.4" fill="#14110f"/><circle cx="-8.3" cy="-34" r="1.1" fill="#fff"/><circle cx="12.7" cy="-34" r="1.1" fill="#fff"/><circle cx="-15" cy="-19" r="3.2" fill="#ff8a7a" opacity=".85"/><circle cx="15" cy="-19" r="3.2" fill="#ff8a7a" opacity=".85"/><path d="M-8 -22Q0 -13 8 -22" fill="#14110f"/><g id="lookS"></g></symbol></defs></svg>
 <div id="splash" hidden aria-hidden="true"><div class="sp"><svg viewBox="0 0 260 110"><ellipse class="st1" cx="20" cy="88" rx="24" ry="10" fill="#ffd84d"/><ellipse class="st1" cx="130" cy="88" rx="24" ry="10" fill="#fff" style="animation-delay:.1s"/><ellipse class="st1" cx="240" cy="88" rx="24" ry="10" fill="#fff" style="animation-delay:.2s"/><g class="spip"><use href="#pipS" x="-30" y="-50" width="60" height="54"/></g></svg><b>lilypip</b></div></div>
 <div id="cele" hidden role="status" aria-live="polite"><div><svg viewBox="-60 -110 120 120"><g class="cpip"><use href="#pipS" x="-60" y="-100" width="120" height="108"/></g></svg><h2>Crossed!</h2><p id="celeT"></p><small>Tap anywhere to keep going</small></div></div>
 
@@ -53,6 +53,7 @@
      <g class="lids"><ellipse cx="-10.5" cy="-33" rx="7" ry="7" fill="#2fc46a"/><ellipse cx="10.5" cy="-33" rx="7" ry="7" fill="#2fc46a"/></g>
      <circle cx="-15" cy="-19" r="3.2" fill="#ff8a7a" opacity=".85"/><circle cx="15" cy="-19" r="3.2" fill="#ff8a7a" opacity=".85"/>
      <path d="M-7.5 -21Q0 -15 7.5 -21" fill="none" stroke="#14110f" stroke-width="2.6" stroke-linecap="round"/>
+     <g id="lookP"></g>
     </g></g>
    </svg>
    <div id="bubble" role="status"><b>Pip</b><span id="bTxt"></span><button class="btn tom" id="bAct" hidden></button></div>
@@ -65,6 +66,7 @@
   <p id="tMsg">Just five minutes. Stopping after counts.</p>
   <div class="tbtns"><button class="btn" id="tMain">Start 5 minutes</button><button class="btn line" id="tPlus" hidden>+5</button><button class="btn line" id="tReset" hidden>Reset</button></div>
   <div class="buddy"><label class="switch"><input type="checkbox" id="bdOn"> Pip keeps me company</label><select id="bdEvery" aria-label="Check-in interval"><option value="5">every 5 min</option><option value="10" selected>every 10 min</option><option value="15">every 15 min</option><option value="25">every 25 min</option></select></div>
+  <button class="btn line wide" id="sitBtn">Sit with Pip</button>
  </aside>
 </div>
 
@@ -81,6 +83,8 @@
     <select class="sel" id="fRepeat" aria-label="Repeats"></select>
     <button class="del" id="fDel">Delete task</button>
    </div>
+   <label class="cuebox"><span>I’ll start</span><input id="fCue" list="cueList" maxlength="40" autocomplete="off" placeholder="after coffee, when I get home…" aria-label="When you’ll start (optional)"></label>
+   <datalist id="cueList"><option value="After coffee"></option><option value="After breakfast"></option><option value="When I sit down at my desk"></option><option value="After lunch"></option><option value="When I get home"></option><option value="After dinner"></option></datalist>
    <ol id="fSteps"></ol>
    <form id="fAdd"><input id="fAddIn" placeholder="Add a stone yourself" aria-label="Add a step" maxlength="120"><button class="btn" type="submit">Add</button></form>
    <div class="breaker" id="breaker">
@@ -119,11 +123,41 @@
 <div class="ovl" id="winsOv" hidden role="dialog" aria-modal="true" aria-labelledby="winsH">
  <div class="sheet">
   <h2 id="winsH">Today’s jar</h2>
+  <div class="seg2" id="winsSeg" role="group" aria-label="Which days"><button data-d="1" aria-pressed="true">Today</button><button data-d="7" aria-pressed="false">Last 7 days</button></div>
   <p class="sub" id="winsSub"></p>
   <div class="jarwrap"><svg id="jar" viewBox="0 0 170 190" aria-hidden="true"></svg><p id="winsSum"></p></div>
   <ul class="wins" id="winsList"></ul>
-  <div class="sheetbtns"><button class="btn tom" id="winsCopy">Copy to share</button><button class="btn line" id="winsClose">Close</button></div>
+  <section class="pondsec" aria-labelledby="pondH">
+   <h3 id="pondH">Pip’s pond</h3>
+   <svg id="pond" viewBox="0 0 340 150" aria-hidden="true"></svg>
+   <p class="sub" id="pondSub"></p>
+   <div class="looks" id="looks" role="group" aria-label="What Pip wears"></div>
+  </section>
+  <div class="sheetbtns"><button class="btn tom" id="winsShare">Share a picture</button><button class="btn line" id="winsCopy">Copy as text</button><button class="btn line" id="winsClose">Close</button></div>
   <textarea id="copyBox" hidden readonly aria-label="Text to copy"></textarea>
+  <p class="fine" id="winsPro" hidden>Want more help next week? <button class="linkbtn" id="winsProBtn">See Pro</button></p>
+ </div>
+</div>
+<div class="ovl" id="shareOv" hidden role="dialog" aria-modal="true" aria-labelledby="shareH">
+ <div class="sheet share">
+  <h2 id="shareH">Show someone</h2>
+  <p class="sub">A picture made on your phone. It goes only where you send it.</p>
+  <canvas id="shareCv" role="img" aria-label="Your win as a picture"></canvas>
+  <label class="swrow" id="shareNameRow"><span><b>Show what it was</b><small>Off, the picture only says how many stones.</small></span><input type="checkbox" role="switch" id="shareName"></label>
+  <p class="pmsg" id="shareMsg" role="status"></p>
+  <div class="sheetbtns"><button class="btn tom" id="shareGo">Share</button><button class="btn line" id="shareClose">Not now</button></div>
+ </div>
+</div>
+<div class="ovl sit" id="sitOv" hidden role="dialog" aria-modal="true" aria-labelledby="sitH">
+ <div class="sitin">
+  <h2 id="sitH" class="sr">Sitting with Pip</h2>
+  <div class="sittop"><button class="ico" id="sitSound" aria-pressed="false" aria-label="River sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 8c3-3 6 3 9 0s6-3 9 0M3 13c3-3 6 3 9 0s6-3 9 0M3 18c3-3 6 3 9 0s6-3 9 0"/></svg></button><button class="ico" id="sitClose" aria-label="Close">✕</button></div>
+  <p id="sitTask"></p>
+  <p id="sitStep"></p>
+  <b id="sitTime">5:00</b>
+  <p id="sitSay" role="status">I’ll sit right here.</p>
+  <svg class="sitpip" viewBox="-90 -76 180 100" aria-hidden="true"><path d="M-90 4Q-68 -3 -45 4T0 4T45 4T90 4V24H-90Z" fill="#6f8cff"/><ellipse cx="0" cy="3" rx="40" ry="10" fill="#1e9e57"/><g class="sitbob"><use href="#pipS" x="-30" y="-50" width="60" height="54"/></g></svg>
+  <div class="sitbtns"><button class="btn" id="sitMain">Start 5 minutes</button><button class="btn line" id="sitDone">Tick it off</button></div>
  </div>
 </div>
 <div class="ovl" id="proOv" hidden role="dialog" aria-modal="true" aria-labelledby="proH">
@@ -135,6 +169,7 @@
    <li><b>All five step sizes</b>, from big chunks to tiny crumbs</li>
    <li><b>“It’s for” modes</b> that shape steps for studying, cleaning, work, admin or creative projects</li>
    <li><b>“Smaller”</b> on any stone, to split it into tinier ones</li>
+   <li><b>Pip’s wardrobe</b>: a sun hat, headphones, a party hat and a wizard hat</li>
    <li><b>Every Pro feature we add</b>, included</li>
   </ul>
   <div class="plans" id="plans" role="radiogroup" aria-label="Choose a plan"></div>
@@ -188,8 +223,10 @@
   <section class="setsec" aria-labelledby="dataH">
    <h3 id="dataH">Your data</h3>
    <p class="sub" id="dataSub">Your tasks live on this phone. What you type is sent to Pip’s AI only when you ask for help, and is not kept.</p>
+   <label class="swrow" id="ctRow" hidden><span><b>Count me in</b><small>Adds your stones to everyone’s total. Just numbers, never what you type or who you are.</small></span><input type="checkbox" role="switch" id="ctOn"></label>
    <button class="btn line" id="delBtn">Delete my data</button>
   </section>
+  <p class="prolinks" id="rateRow" hidden><a id="setRate" target="_blank" rel="noopener noreferrer">Rate Lilypip in the store</a></p>
   <p class="prolinks"><a id="setPrivacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a><span aria-hidden="true">·</span><a id="setTerms" target="_blank" rel="noopener noreferrer">Terms of Use</a><span aria-hidden="true">·</span><span class="ver" id="setVer"></span></p>
   <button class="btn line wide" id="setClose">Done</button>
  </div>

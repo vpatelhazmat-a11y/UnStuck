@@ -1,4 +1,4 @@
-import { LIMITS, clean, compareVersions, cut, type Energy, type Mode, type Spice, type SortItem } from '@unstuck/shared';
+import { LIMITS, clean, compareVersions, cut, type Energy, type Mode, type Spice, type SortItem, type CountMetric } from '@unstuck/shared';
 import { Account } from './account';
 import { Api, ApiError } from './api';
 import { deviceCheck } from './devicecheck';
@@ -41,14 +41,36 @@ import {
   type WidgetTask,
   notificationStatus,
   quietNotifications,
+  onInbox,
+  requestReview,
+  shareImage,
+  takeInbox,
 } from './native';
+import { answer, bump, freshCounts, mayAskCounts, report, reviveCounts, settleReport, type Counts } from './counts';
+import { readInbox, stepsAfterNext, tickFromOutside } from './inbox';
 import { notify, type NotifyAction } from './notify';
-import { SLOTS, commit, noteActivity, noteOpened, plan as planNudges, reviveState, settle, shouldAsk, type NudgeContext, type NudgeState } from './nudge';
+import { LOOKS, justGrew, lookById, mayWear, nextThing, pondSvg } from './pond';
+import { cardText, drawCard, type WinCard } from './share';
+import {
+  SLOTS,
+  commit,
+  noteActivity,
+  noteOpened,
+  noteVisit,
+  plan as planNudges,
+  reviveState,
+  settle,
+  shouldAsk,
+  tonight,
+  type NudgeContext,
+  type NudgeState,
+} from './nudge';
+import { countStone, mayAskReview, mayOffer, recapWeek, reviveMoments, weekStart, type Moments } from './moments';
 import { StoreError, createStore, type Plan, type Store } from './purchases';
 import { secrets } from './secrets';
 import { SyncCodeError, Syncer } from './sync';
 import { buzz, hideNativeSplash, onAppState, onBackButton, onOpenUrl, platform, setStatusBar } from './platform';
-import { chime, fanfare, plip, setSoundEnabled, soundEnabled, squeak, tone, unlockAudio } from './sound';
+import { chime, fanfare, plip, setSoundEnabled, soundEnabled, squeak, tone, riverSound, unlockAudio } from './sound';
 import { REPEATS, isOpen, repeatValue, resting, spawnNext, toRepeat, unspawn, wakeLabel } from './routine';
 import * as store from './storage';
 import { blob, layout, pipPos, trailPath, type Layout, type Point } from './track';
@@ -142,6 +164,7 @@ function drawQuota(): void {
 
 /** Explain a failed AI call in one gentle line, and say what happens instead. */
 function explainFallback(e: unknown, instead: string): void {
+  rough = true;
   const kind = e instanceof ApiError ? e.kind : 'error';
   const lead =
     kind === 'quota'
@@ -161,6 +184,7 @@ let careShown = false;
 function maybeCare(concern: boolean): void {
   if (!concern || careShown) return;
   careShown = true;
+  rough = true;
   openSheet($('#careOv'), $('#careClose'));
 }
 
@@ -205,6 +229,30 @@ async function sortDump(ev: Event): Promise<void> {
   }
   if (!items || !items.length) items = offlineSort(text);
   const from = box.getBoundingClientRect();
+  const fresh = addItems(items);
+  tally('dump');
+  persist();
+  box.value = '';
+  btn.disabled = false;
+  btn.textContent = 'Sort it into piles';
+  btn.classList.remove('busy');
+  sorting = false;
+  renderAll();
+  drawQuota();
+  void flyIn(fresh, from);
+  if (!fresh.length) {
+    say('All of that is already in your piles. Tap one and we’ll cross it together.');
+    maybeCare(concern);
+    return;
+  }
+  say(
+    `Sorted ${fresh.length} ${fresh.length === 1 ? 'thing' : 'things'} into piles. ${usedAi ? 'Tap one and we’ll cross it together.' : 'Move any of them to the pile that fits.'}`,
+  );
+  maybeCare(concern);
+}
+
+/** Put sorted items in the piles, skipping any already there. Gives back the new tasks' ids. */
+function addItems(items: readonly SortItem[]): string[] {
   dropSample();
   const have = new Set(S.tasks.filter((t) => !t.done).map((t) => sameTitle(t.title)));
   const fresh: string[] = [];
@@ -228,24 +276,7 @@ async function sortDump(ev: Event): Promise<void> {
     S.tasks.push(t);
     fresh.push(t.id);
   }
-  persist();
-  box.value = '';
-  btn.disabled = false;
-  btn.textContent = 'Sort it into piles';
-  btn.classList.remove('busy');
-  sorting = false;
-  renderAll();
-  drawQuota();
-  void flyIn(fresh, from);
-  if (!fresh.length) {
-    say('All of that is already in your piles. Tap one and we’ll cross it together.');
-    maybeCare(concern);
-    return;
-  }
-  say(
-    `Sorted ${fresh.length} ${fresh.length === 1 ? 'thing' : 'things'} into piles. ${usedAi ? 'Tap one and we’ll cross it together.' : 'Move any of them to the pile that fits.'}`,
-  );
-  maybeCare(concern);
+  return fresh;
 }
 
 /** Titles that differ only in case, spacing or end punctuation are the same task. */
@@ -298,12 +329,13 @@ async function breakDown(t: Task, idx: number | null = null): Promise<void> {
     fs.insertAdjacentHTML('beforeend', '<li class="skelrow"></li><li class="skelrow"></li><li class="skelrow"></li>');
   }
   const done = t.steps.filter((s) => s.done).map((s) => s.t);
+  const target = whole ? '' : t.steps[idx]!.t;
   let steps: string[] | null = null;
   let concern = false;
   let viaAi = false;
   if (aiAvailable()) {
     try {
-      const r = whole ? await api.breakdown({ task: t.title, spice: t.spice, mode: t.mode, done }) : await api.split({ task: t.title, step: t.steps[idx]!.t });
+      const r = whole ? await api.breakdown({ task: t.title, spice: t.spice, mode: t.mode, done }) : await api.split({ task: t.title, step: target });
       steps = r.steps;
       concern = r.concern;
       viaAi = true;
@@ -311,15 +343,20 @@ async function breakDown(t: Task, idx: number | null = null): Promise<void> {
       explainFallback(e, whole ? 'Here’s a starter set you can edit.' : 'Here’s a simple split.');
     }
   }
-  if (!steps) steps = whole ? starterSteps(t.title, t.spice, done) : offlineSplit(t.steps[idx]!.t);
+  if (!steps) steps = whole ? starterSteps(t.title, t.spice, done) : offlineSplit(target);
 
   // The task may have been deleted or changed while we waited.
   const live = byId(t.id);
   if (live && steps.length) {
     const fresh = steps.map((x) => ({ t: cut(x, LIMITS.STEP_MAX), done: false, at: 0 }));
     if (whole) live.steps = [...live.steps.filter((s) => s.done), ...fresh];
-    else if (live.steps[idx!] && !live.steps[idx!]!.done) live.steps.splice(idx!, 1, ...fresh);
+    else {
+      // Steps may have moved meanwhile (a tick on a widget, a sync), so find it again by its words.
+      const i = live.steps.findIndex((s) => !s.done && s.t === target);
+      if (i >= 0) live.steps.splice(i, 1, ...fresh);
+    }
     crackBoulder(false);
+    tally('breakdown');
     save(live, { pop: true });
     const n = live.steps.findIndex((s) => !s.done);
     if (whole && n >= 0)
@@ -506,6 +543,7 @@ function say(m: Say, o: { quiet?: boolean; ttl?: number } = {}): void {
   b.hidden = false;
   const msg = typeof m === 'string' ? { txt: m, act: null } : m;
   $('#bTxt').textContent = msg.txt;
+  if (sitting() && !o.quiet) $('#sitSay').textContent = msg.txt;
   const a = $<HTMLButtonElement>('#bAct');
   bubbleAct = msg.act ? msg.act[1] : null;
   a.hidden = !msg.act;
@@ -601,6 +639,7 @@ function updateSun(): void {
   $('#tTime').textContent = fmt(T.left);
   $('#rays').classList.toggle('spin', T.run);
   $('#tTime').classList.toggle('urgent', T.run && T.left <= 10);
+  if (sitting()) $('#sitTime').textContent = fmt(T.left);
 }
 
 function drawTimerBtns(): void {
@@ -620,6 +659,7 @@ function drawTimerBtns(): void {
           : n
             ? `Five minutes on “${n.t}”. Stopping after counts.`
             : 'Just five minutes. Stopping after counts.';
+  drawSit();
 }
 
 function tick(): void {
@@ -754,6 +794,8 @@ async function toggleStep(t: Task, i: number): Promise<void> {
     buzz('tick');
     stoneCrossed();
   }
+  const today = countStone(M, now(), s.done ? 1 : -1);
+  saveMoments();
   hopping = true;
   save(t, s.done ? { just: i } : {});
   hopping = false;
@@ -761,13 +803,19 @@ async function toggleStep(t: Task, i: number): Promise<void> {
   if (li && s.done) li.classList.add('popped');
   await hop(from, to);
   const left = t.steps.filter((x) => !x.done).length;
+  const grew = s.done && !S.sample ? justGrew(M.life) : null;
   if (s.done && !left) {
     fanfare();
     bigBurst();
-    say({ txt: 'We made it across! Tick the whole task when you’re ready.', act: ['Tick the task', () => finishTask(t)] }, { ttl: 12000 });
+    const txt = grew
+      ? `We made it across, and Pip’s pond has something new: ${grew.name}. Tick the whole task when you’re ready.`
+      : 'We made it across! Tick the whole task when you’re ready.';
+    say({ txt, act: ['Tick the task', () => finishTask(t)] }, { ttl: 12000 });
   } else if (s.done) {
     const n = t.steps.find((x) => !x.done);
-    say(CHEER[Math.floor(Math.random() * CHEER.length)]! + (n ? ` Next: ${n.t}` : ''), { ttl: 6000 });
+    if (grew) say({ txt: `Plip! Pip’s pond has something new: ${grew.name}.`, act: ['Have a look', () => openWins()] }, { ttl: 9000 });
+    else say(CHEER[Math.floor(Math.random() * CHEER.length)]! + (n ? ` Next: ${n.t}` : ''), { ttl: 6000 });
+    if (today === 3) setTimeout(offerPro, 6500);
   } else renderTrack();
 }
 
@@ -803,6 +851,8 @@ function renderPlan(): void {
   $<HTMLSelectElement>('#fEnergy').value = t.energy;
   $<HTMLInputElement>('#fDue').value = t.due ?? '';
   $<HTMLSelectElement>('#fRepeat').value = repeatValue(t.repeat);
+  const cue = $<HTMLInputElement>('#fCue');
+  if (document.activeElement !== cue) cue.value = t.cue ?? '';
   $<HTMLInputElement>('#fSpice').value = String(t.spice);
   $<HTMLSelectElement>('#fMode').value = t.mode;
   drawSpice();
@@ -827,22 +877,31 @@ function finishTask(t: Task): void {
   celebrate(t);
   t.done = true;
   t.doneAt = now();
+  tally('task');
   stoneCrossed();
   setFocus(null);
   const next = S.sample ? null : spawnNext(S.tasks, t, now());
+  if (!t.steps.length) countStone(M, now());
+  saveMoments();
   save(t);
+  setTimeout(() => void maybeAskReview(), 4500);
+  // Sharing is offered after a proper river, and waits in the jar once it's been passed up twice.
+  const offerShare = !S.sample && t.steps.length >= 3 && M.shy < 2;
+  if (offerShare) M.shy++;
   say(
     {
       txt: next
         ? `“${t.title}” is done. It rests now and comes back ${wakeLabel(next.wake!, now())}.`
         : `“${t.title}” is done. That’s a big pebble for the jar.`,
-      act: ['See the jar', () => openWins()],
+      act: offerShare ? ['Show someone', () => openShare({ stones: t.steps.length, week: false, done: true }, t.title)] : ['See the jar', () => openWins()],
     },
     { ttl: 8000 },
   );
   toast(`Done: ${t.title}`, () => {
     t.done = false;
     delete t.doneAt;
+    if (!t.steps.length) countStone(M, now(), -1);
+    saveMoments();
     unspawn(S.tasks, t, now());
     setFocus(t.id);
     save(t);
@@ -912,12 +971,13 @@ function checkIn(): void {
 function bdSchedule(): void {
   if (bdIv) clearInterval(bdIv);
   bdIv = 0;
-  if ($<HTMLInputElement>('#bdOn').checked) bdIv = setInterval(checkIn, Number($<HTMLSelectElement>('#bdEvery').value) * 6e4);
+  if ($<HTMLInputElement>('#bdOn').checked || sitting()) bdIv = setInterval(checkIn, Number($<HTMLSelectElement>('#bdEvery').value) * 6e4);
 }
 
 /* ---------------- resume ---------------- */
 
 function resumePip(): void {
+  if (weekRecap()) return;
   let seen = false;
   try {
     seen = sessionStorage.getItem('unstuck.resumed') === '1';
@@ -1063,11 +1123,20 @@ function drawJar(w: ReturnType<typeof winsData>): void {
     `<rect x="32" y="14" width="106" height="28" rx="11" style="fill:var(--cobalt)"/><path d="M40 72v84" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".55"/>`;
 }
 
-function openWins(): void {
-  const w = winsData(S.tasks);
+let winsDays = 1;
+
+function openWins(days = 1): void {
+  winsDays = days;
+  const week = days > 1;
+  const w = winsData(S.tasks, now(), days);
+  $('#winsH').textContent = week ? 'This week’s jar' : 'Today’s jar';
+  $$('#winsSeg button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.d) === days)));
+  $('#winsPro').hidden = !week || isPro() || !shop.available;
   $('#winsSub').textContent =
     w.items.length || w.starts
-      ? 'Small things moved today. That’s how big things move.'
+      ? week
+        ? 'All of this moved in seven days. Every stone is still crossed.'
+        : 'Small things moved today. That’s how big things move.'
       : 'An empty jar is just a jar waiting. Opening this page counts as showing up.';
   const pl = (n: number, a: string, b: string): string => `<b>${n}</b> ${n === 1 ? a : b}`;
   const parts: string[] = [];
@@ -1084,9 +1153,126 @@ function openWins(): void {
     )
     .join('');
   $('#copyBox').hidden = true;
+  $('#winsShare').hidden = !w.steps;
+  drawPond();
   drawJar(w);
   openSheet($('#winsOv'), $('#winsClose'));
   if (w.items.length) setTimeout(() => tone(880, 1320, 0.1, 0.05), 300);
+}
+
+/* ---------------- Pip's pond and looks ---------------- */
+
+/** Pip without anything on, for previews. */
+let pipBase = '';
+
+function wear(id: string): void {
+  const l = lookById(id);
+  $('#lookS').innerHTML = l.svg;
+  $('#lookP').innerHTML = l.svg;
+}
+
+/** The look in use. A Pro look comes off if Pro ends, and goes back on if it returns. */
+function currentLook(): string {
+  const l = lookById(store.get<string>('look', 'none'));
+  return mayWear(l, M.life, isPro()) ? l.id : 'none';
+}
+
+function drawPond(): void {
+  const next = nextThing(M.life);
+  $('#pond').innerHTML = pondSvg(M.life);
+  $('#pondSub').textContent =
+    `${M.life} ${M.life === 1 ? 'stone' : 'stones'} crossed, ever. ` + (next ? `At ${next.at}, ${next.name} turns up.` : 'The pond has everything now.');
+  const on = currentLook();
+  $('#looks').innerHTML = LOOKS.map((l) => {
+    const ok = mayWear(l, M.life, isPro());
+    const note = ok ? '' : l.pro ? 'Pro' : `at ${l.at} stones`;
+    return `<button data-look="${l.id}" aria-pressed="${l.id === on}"${!ok && !l.pro ? ' disabled' : ''}><svg viewBox="-34 -74 68 78" aria-hidden="true"${ok ? '' : ' opacity=".55"'}>${pipBase}${l.svg}</svg>${esc(l.name)}${note ? `<small>${note}</small>` : ''}</button>`;
+  }).join('');
+}
+
+/* ---------------- share a win ---------------- */
+
+let card: { c: WinCard; title: string } | null = null;
+
+function openShare(c: Omit<WinCard, 'look'>, title = ''): void {
+  card = { c: { ...c, look: lookById(currentLook()).svg }, title };
+  $<HTMLInputElement>('#shareName').checked = false;
+  $('#shareNameRow').hidden = !title;
+  $('#shareMsg').textContent = '';
+  openSheet($('#shareOv'), $('#shareGo'));
+  void redrawCard();
+}
+
+async function redrawCard(): Promise<void> {
+  if (!card) return;
+  const named = $<HTMLInputElement>('#shareName').checked && card.title;
+  const { title: _drop, ...plain } = card.c;
+  card.c = named ? { ...plain, title: card.title } : plain;
+  try {
+    await drawCard($<HTMLCanvasElement>('#shareCv'), card.c);
+  } catch {
+    $('#shareMsg').textContent = 'The picture didn’t draw this time. Copy as text still works from the jar.';
+  }
+}
+
+async function sendCard(): Promise<void> {
+  if (!card) return;
+  const link = serverPage('get') ?? '';
+  const png = $<HTMLCanvasElement>('#shareCv').toDataURL('image/png');
+  const how = await shareImage(png, cardText(card.c, link));
+  if (how === 'failed') $('#shareMsg').textContent = 'That didn’t open. Try once more?';
+  else if (how !== 'canceled') {
+    tally('share');
+    M.shy = 0;
+    saveMoments();
+    closeSheets();
+    if (how === 'saved') toast('Saved the picture to your downloads.');
+  }
+}
+
+/* ---------------- sit with Pip ---------------- */
+
+let wake: { release: () => Promise<void> } | null = null;
+let riverOn = false;
+
+const sitting = (): boolean => !$('#sitOv').hidden;
+
+function drawSit(): void {
+  if (!sitting()) return;
+  const t = byId(S.focus);
+  const step = nextStepOf(t);
+  $('#sitTask').textContent = t ? t.title : 'Nothing picked, and that’s fine';
+  $('#sitStep').textContent = step || (t ? 'Just be here with it' : 'Just five minutes');
+  $('#sitTime').textContent = fmt(T.left);
+  $('#sitMain').textContent = $('#tMain').textContent;
+  $('#sitDone').hidden = !step;
+}
+
+async function keepAwake(on: boolean): Promise<void> {
+  try {
+    if (!on) {
+      await wake?.release();
+      wake = null;
+    } else if (!wake && 'wakeLock' in navigator) wake = await navigator.wakeLock.request('screen');
+  } catch {
+    wake = null;
+  }
+}
+
+function openSit(): void {
+  tally('sit');
+  $('#sitSay').textContent = 'I’ll sit right here while you work.';
+  openSheet($('#sitOv'), $('#sitMain'));
+  drawSit();
+  bdSchedule();
+  void keepAwake(true);
+}
+
+function endSit(): void {
+  riverOn = riverSound(false);
+  $('#sitSound').setAttribute('aria-pressed', 'false');
+  bdSchedule();
+  void keepAwake(false);
 }
 
 /* ---------------- sheets (dialogs) ---------------- */
@@ -1114,6 +1300,7 @@ function closeSheets(): boolean {
   const top = sheetStack.pop();
   if (top) {
     top.ov.hidden = true;
+    if (top.ov.id === 'sitOv') endSit();
     top.back?.focus?.();
     return true;
   }
@@ -1220,6 +1407,7 @@ function bigBurst(): void {
 /* ---------------- render ---------------- */
 
 function renderAll(o: RenderOpts = {}): void {
+  drawSit();
   renderBoard();
   renderPlan();
   renderTrack(o);
@@ -1364,6 +1552,21 @@ function wire(): void {
       delete t.wake;
     }
     save(t);
+  });
+  $('#fCue').addEventListener('change', (e) => {
+    const t = byId(S.focus);
+    if (!t) return;
+    const v = (e.target as HTMLInputElement).value.replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (v === (t.cue ?? '')) return;
+    if (v) {
+      t.cue = v;
+      const step = nextStepOf(t);
+      say(step ? `Okay. ${v}: ${step}` : `Okay. ${v}, we start.`, { ttl: 6000 });
+    } else delete t.cue;
+    save(t);
+  });
+  $('#fCue').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
   });
   $('#restList').addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('[data-id]');
@@ -1513,6 +1716,7 @@ function wire(): void {
     }
     T.end = now() + T.left * 1000;
     T.run = true;
+    tally('timer');
     const n = t?.steps.find((s) => !s.done);
     say(n ? `Go. Only this stone: ${n.t}` : 'Go. Only the next tiny thing. Nothing else exists.', { ttl: 8000 });
     if (T.iv) clearInterval(T.iv);
@@ -1578,7 +1782,57 @@ function wire(): void {
   });
 
   /* wins jar */
-  $('#winsBtn').addEventListener('click', openWins);
+  $('#winsBtn').addEventListener('click', () => openWins());
+  $('#winsSeg').addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-d]');
+    if (b) openWins(Number(b.dataset.d));
+  });
+  $('#winsShare').addEventListener('click', () => openShare({ stones: winsData(S.tasks, now(), winsDays).steps, week: winsDays > 1 }));
+  $('#looks').addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-look]');
+    if (!b) return;
+    const l = lookById(b.dataset.look!);
+    if (!mayWear(l, M.life, isPro())) {
+      if (l.pro) void openPaywall(`The ${l.name.toLowerCase()} is part of Pip’s Pro wardrobe.`);
+      return;
+    }
+    store.set('look', l.id);
+    wear(l.id);
+    drawPond();
+    document.querySelector<HTMLElement>(`#looks [data-look="${l.id}"]`)?.focus();
+  });
+  $('#shareName').addEventListener('change', () => void redrawCard());
+  $('#shareGo').addEventListener('click', () => void sendCard());
+  $('#shareClose').addEventListener('click', () => closeSheets());
+  $('#shareOv').addEventListener('click', (e) => {
+    if ((e.target as Element).id === 'shareOv') closeSheets();
+  });
+  $('#sitBtn').addEventListener('click', () => {
+    unlockAudio();
+    openSit();
+  });
+  $('#sitClose').addEventListener('click', () => closeSheets());
+  $('#sitMain').addEventListener('click', () => {
+    $<HTMLButtonElement>('#tMain').click();
+    drawSit();
+  });
+  $('#sitDone').addEventListener('click', () => {
+    const t = byId(S.focus);
+    const i = t ? t.steps.findIndex((x) => !x.done) : -1;
+    if (t && i >= 0) void toggleStep(t, i).then(drawSit);
+  });
+  $('#sitSound').addEventListener('click', () => {
+    riverOn = riverSound(!riverOn);
+    $('#sitSound').setAttribute('aria-pressed', String(riverOn));
+  });
+  document.addEventListener('visibilitychange', () => {
+    // The phone lets go of the screen lock when the app is hidden; take it back on return.
+    if (document.visibilityState === 'visible' && sitting()) {
+      wake = null;
+      void keepAwake(true);
+    }
+  });
+  $('#winsProBtn').addEventListener('click', () => void openPaywall('More help from Pip, every day of the week.'));
   $('#winsClose').addEventListener('click', () => closeSheets());
   $('#winsOv').addEventListener('click', (e) => {
     if ((e.target as Element).id === 'winsOv') {
@@ -1592,13 +1846,15 @@ function wire(): void {
         t.done = false;
         delete t.doneAt;
         unspawn(S.tasks, t, now());
+        if (!t.steps.length) countStone(M, now(), -1);
+        saveMoments();
         save(t);
-        openWins();
+        openWins(winsDays);
       }
     }
   });
   $('#winsCopy').addEventListener('click', async () => {
-    const txt = winsText(winsData(S.tasks));
+    const txt = winsText(winsData(S.tasks, now(), winsDays), winsDays);
     try {
       await navigator.clipboard.writeText(txt);
       toast('Copied. Go share a tiny win.');
@@ -1722,7 +1978,11 @@ function timerSide(): void {
   const step = nextStepOf(t);
   const live = { endsAt: T.end, leftSec: T.left, totalSec: T.total, task: t?.title ?? 'Five minutes', step };
   if (T.run && alertsOn()) {
-    void notify.timerAt(T.end, step ? `Tick off “${step}” if it’s done. Keep going or stop: both count.` : 'Keep going or stop here. Both count.');
+    void notify.timerAt(
+      T.end,
+      step ? `Tick off “${step}” if it’s done. Keep going or stop: both count.` : 'Keep going or stop here. Both count.',
+      t && step && !S.sample ? { task: t.id, step } : null,
+    );
     void showLiveTimer({ ...live, state: 'running' });
   } else {
     void notify.cancelTimer();
@@ -1748,10 +2008,114 @@ let N: NudgeState = reviveState(null);
 let nudgeT: ReturnType<typeof setTimeout> | 0 = 0;
 const saveNudge = (): void => store.set('nudge', N);
 
+/* ---------------- anonymous daily totals, only after a yes ---------------- */
+
+let C: Counts = freshCounts(Date.now());
+/** The server's switch. While it's off, nothing is asked, counted or sent. */
+let countsOpen = false;
+let countsBusy = false;
+
+function tally(m: CountMetric): void {
+  if (countsOpen && !S.sample && bump(C, m, now())) store.set('counts', C);
+}
+
+async function sendCounts(): Promise<void> {
+  if (!countsOpen || countsBusy || !api.enabled) return;
+  const r = report(C, now());
+  if (!r) return;
+  countsBusy = true;
+  try {
+    if (await api.counts(r)) settleReport(C, r, now());
+    store.set('counts', C);
+  } catch {
+    /* The tally waits for next time. */
+  } finally {
+    countsBusy = false;
+  }
+}
+
+function setCounts(yes: boolean): void {
+  answer(C, yes);
+  store.set('counts', C);
+}
+
+/** Asked once, as one of Pip's lines. No answer means no. */
+function askCounts(): void {
+  if (!countsOpen || T.run || sheetStack.length || !mayAskCounts(C, M.life, now())) return;
+  setCounts(false);
+  say(
+    {
+      txt: 'Can I add your stones to everyone’s total? Just numbers, never what they say.',
+      act: [
+        'Count me in',
+        () => {
+          setCounts(true);
+          say('Counted. You can change it in Settings.', { ttl: 5000 });
+        },
+      ],
+    },
+    { ttl: 15000 },
+  );
+}
+
+/* ---------------- extras: the look back, Pro offers, the rating box ---------------- */
+
+let M: Moments = reviveMoments(null);
+const saveMoments = (): void => {
+  if (!S.sample) store.set('moments', M);
+};
+/** Something went wrong in this session, so it isn't the time to ask for anything. */
+let rough = false;
+
+/** A quiet mention of Pro after a good moment. Once a week at most, and never while the timer runs. */
+function offerPro(): void {
+  if (isPro() || !shop.available || S.sample || rough || T.run || sheetStack.length || !mayOffer(M, now())) return;
+  M.offerAt = now();
+  saveMoments();
+  say({ txt: 'Three stones today. If bigger days come, Pro has 60 AI helps a day.', act: ['See Pro', () => void openPaywall()] }, { ttl: 10000 });
+}
+
+/** After a finished task, let the store show its own rating box. The store decides if it appears. */
+async function maybeAskReview(): Promise<void> {
+  if (rough || S.sample || T.run || sheetStack.length || !mayAskReview(M, now())) return;
+  if (!(await requestReview())) return;
+  M.reviewAt = now();
+  saveMoments();
+}
+
+/** Sunday evening or Monday: one line about the week, if anything was crossed. */
+function weekRecap(): boolean {
+  if (S.sample) return false;
+  const wk = recapWeek(M, now());
+  if (!wk) return false;
+  const until = wk.from + 7 * DAY;
+  const n = S.tasks.reduce((a, t) => a + t.steps.filter((x) => x.done && x.at >= wk.from && x.at < until).length, 0);
+  if (!n) return false;
+  M.recap = wk.key;
+  saveMoments();
+  say({ txt: `${n} ${n === 1 ? 'stone' : 'stones'} crossed this week. Every one counts.`, act: ['Open the jar', () => openWins(7)] }, { ttl: 14000 });
+  return true;
+}
+
+/** "Tonight" on a due nudge. Dropped if a stone gets crossed first, or the task goes away. */
+let snoozed: string | null = null;
+
+function snoozeTonight(a: NotifyAction): void {
+  const at = tonight(now());
+  if (at === null || !a.title || !a.body) return;
+  snoozed = a.task ?? '';
+  void notify.snooze({ at, title: a.title, body: a.body.replace(/\btoday\b/, 'tonight'), task: a.task });
+  say('Okay. I’ll bring it back at 7 tonight.', { ttl: 5000 });
+}
+
 function stoneCrossed(): void {
+  void notify.cancelSnooze();
+  snoozed = null;
   noteActivity(N, now(), 'stone');
   saveNudge();
+  tally('stone');
   if (shouldAsk(N) && notify.available && !S.sample) setTimeout(() => void askToNudge(), 2600);
+  else if (!S.sample) setTimeout(askCounts, 6500);
 }
 
 /** What Pip can point at right now. */
@@ -1764,8 +2128,14 @@ function nudgeContext(): { ctx: NudgeContext; task?: string } {
   y.setHours(0, 0, 0, 0);
   const to = y.getTime();
   const from = to - DAY;
+  const monday = weekStart(now());
   let yesterday = 0;
-  for (const t of S.tasks) for (const x of t.steps) if (x.done && x.at >= from && x.at < to) yesterday++;
+  let week = 0;
+  for (const t of S.tasks)
+    for (const x of t.steps) {
+      if (x.done && x.at >= from && x.at < to) yesterday++;
+      if (x.done && x.at >= monday) week++;
+    }
   const fStep = f && !f.done ? nextStepOf(f) : '';
   // A task due today or tomorrow comes first; the soonest wins.
   const d = open
@@ -1773,10 +2143,11 @@ function nudgeContext(): { ctx: NudgeContext; task?: string } {
     .sort((a, b) => daysUntil(a.due!, now()) - daysUntil(b.due!, now()))[0];
   return {
     ctx: {
-      focus: f && !f.done ? { title: f.title, step: fStep || null } : null,
+      focus: f && !f.done ? { title: f.title, step: fStep || null, ...(f.cue ? { cue: f.cue } : {}) } : null,
       half: h ? { title: h.title, step: nextStepOf(h), left: h.steps.filter((x) => !x.done).length } : null,
       open: open.length,
       yesterday,
+      week,
       due: d ? { title: d.title, step: nextStepOf(d) || null, when: daysUntil(d.due!, now()) === 0 ? 'today' : 'tomorrow' } : null,
     },
     task: d?.id ?? h?.id ?? (fStep ? f!.id : undefined),
@@ -1794,6 +2165,13 @@ async function planNudgesNow(): Promise<void> {
   nudgeT = 0;
   if (S.sample) return void notify.cancelNudges();
   settle(N, now());
+  if (snoozed) {
+    const t = byId(snoozed);
+    if (!t || t.done) {
+      snoozed = null;
+      void notify.cancelSnooze();
+    }
+  }
   const { ctx, task } = nudgeContext();
   const plans = planNudges(N, ctx, now(), Math.random, task);
   commit(N, (await notify.nudges(plans, isPro())) ? plans : [], now());
@@ -1825,12 +2203,22 @@ async function askToNudge(): Promise<void> {
 
 /** A tap on a notification, or one of its buttons. */
 function onNotify(a: NotifyAction): void {
+  if (a.open === 'nudge' && a.action !== 'later') tally('nudge_tap');
   if (a.open === 'nudge') {
     if (a.nid) {
       noteOpened(N, a.nid);
       saveNudge();
     }
     if (a.action === 'later') return;
+    if (a.action === 'tonight') {
+      snoozeTonight(a);
+      return;
+    }
+    if (a.action === 'jar' || (a.action === 'tap' && a.kind === 'recap')) {
+      openLink('home');
+      openWins(7);
+      return;
+    }
     const t = a.task ? byId(a.task) : null;
     if (a.action === 'pick' || (a.action === 'tap' && a.kind === 'pick')) {
       openLink('home');
@@ -1859,11 +2247,19 @@ function onNotify(a: NotifyAction): void {
     if (!T.run) $<HTMLButtonElement>('#tMain').click();
     return;
   }
+  if (a.open === 'pro' && a.action === 'later') return;
   openLink(a.open);
 }
 
 function widgetTask(t: Task): WidgetTask {
-  return { id: t.id, title: t.title, next: t.steps.find((x) => !x.done)?.t ?? null, done: t.steps.filter((x) => x.done).length, total: t.steps.length };
+  return {
+    id: t.id,
+    title: t.title,
+    next: t.steps.find((x) => !x.done)?.t ?? null,
+    done: t.steps.filter((x) => x.done).length,
+    total: t.steps.length,
+    rest: stepsAfterNext(t),
+  };
 }
 
 function publishWidgetsNow(): void {
@@ -1889,11 +2285,72 @@ async function syncTrialReminder(): Promise<void> {
 }
 
 /** Links from widgets, the Lock Screen timer and notifications. */
+/** Read what was done outside the app (widgets, Siri, notification buttons, a share) and catch up. */
+async function readOutside(): Promise<void> {
+  const ops = readInbox(await takeInbox(), now());
+  if (!ops.length) return;
+  let ticked: Task | null = null;
+  let stones = 0;
+  let added = 0;
+  let draft = '';
+  let start = false;
+  for (const op of ops) {
+    if (op.op === 'tick') {
+      const t = S.sample ? null : tickFromOutside(S.tasks, op);
+      if (!t) continue;
+      t.touched = now();
+      ticked = t;
+      stones++;
+      countStone(M, op.at);
+      noteActivity(N, op.at, 'stone');
+      tally('stone');
+      tally('outside');
+    } else if (op.op === 'add') added += addItems(offlineSort(op.text)).length;
+    else if (op.op === 'draft') draft = draft ? `${draft}\n${op.text}` : op.text;
+    else if (op.op === 'start') start = true;
+    else {
+      if (op.nid) noteOpened(N, op.nid);
+      if (op.op === 'tonight') snoozed = op.task;
+    }
+  }
+  if (stones) {
+    snoozed = null;
+    void notify.cancelSnooze();
+  }
+  saveNudge();
+  saveMoments();
+  if (stones || added) {
+    persist();
+    renderAll();
+    if (stones) timerSide();
+  }
+  if (ticked) {
+    const t = ticked;
+    const next = nextStepOf(t);
+    const n = `${stones === 1 ? 'That stone is' : `Those ${stones} stones are`} in.`;
+    say(next ? `${n} Next: ${next}` : { txt: `${n} “${t.title}” is all crossed.`, act: ['Tick the task', () => finishTask(t)] }, { ttl: 10000 });
+  } else if (added)
+    say(
+      `${added === 1 ? 'Your thought is' : `Your ${added} thoughts are`} in the piles. Move ${added === 1 ? 'it' : 'any of them'} where ${added === 1 ? 'it fits' : 'they fit'}.`,
+    );
+  if (draft) {
+    openLink('add');
+    const box = $<HTMLTextAreaElement>('#dumpText');
+    box.value = box.value.trim() ? `${box.value.trim()}\n${draft}` : draft;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  if (start) openLink('start');
+}
+
 function openLink(kind: string, id = ''): void {
   while (closeSheets()) {
     /* close everything */
   }
   if (kind === 'task' && byId(id)) openFocus(id);
+  else if (kind === 'start') {
+    openLink('timer');
+    setTimeout(() => !T.run && $<HTMLButtonElement>('#tMain').click(), 500);
+  } else if (kind === 'pick') openPick();
   else if (kind === 'timer') $('#sun').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
   else if (kind === 'add') {
     $('#dumpP').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
@@ -2346,11 +2803,16 @@ function openSettings(): void {
   if (api.enabled && account.signedIn) void account.refresh().then(() => !$('#setOv').hidden && !acBusy && drawAccount());
   setLink('#setPrivacy', legalUrl('privacy'));
   setLink('#setTerms', legalUrl('terms'));
+  const rate = storePage();
+  $('#rateRow').hidden = !rate;
+  setLink('#setRate', rate);
   $('#setVer').textContent = `Version ${__APP_VERSION__}`;
   tidySeparators($('#setVer').parentElement);
   openSheet($('#setOv'), $('#setClose'));
   void drawAlerts();
   drawNudges();
+  $('#ctRow').hidden = !countsOpen || S.sample;
+  $<HTMLInputElement>('#ctOn').checked = C.yes === true;
   if (syncer.on) void syncer.run();
 }
 
@@ -2386,6 +2848,7 @@ function askDelete(): void {
         }
         if (T.iv) clearInterval(T.iv);
         await notify.clearAll();
+        await takeInbox();
         await hideLiveTimer();
         clearWidgets();
         await sleep(500);
@@ -2426,6 +2889,7 @@ function wireSettings(): void {
     timerSide();
     await drawAlerts();
   });
+  $('#ctOn').addEventListener('change', (e) => setCounts((e.target as HTMLInputElement).checked));
   $('#ndOn').addEventListener('change', async (e) => {
     N.on = (e.target as HTMLInputElement).checked;
     N.asked ||= now();
@@ -2463,6 +2927,7 @@ function setPro(from: 'store' | 'server', on: boolean): void {
   store.set('pro', { store: PRO.store, server: PRO.server });
   if (before !== isPro()) {
     drawPro();
+    wear(currentLook());
     renderPlan();
     if (isPro() && syncer?.status.problem === 'pro') void syncer.run();
   }
@@ -2543,8 +3008,20 @@ function drawPlans(): void {
 function legalUrl(which: 'privacy' | 'terms'): string | undefined {
   const own = (which === 'privacy' ? import.meta.env.VITE_PRIVACY_URL : import.meta.env.VITE_TERMS_URL)?.trim();
   if (own) return own;
-  const api = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
-  return api ? `${api}/${which}` : undefined;
+  return serverPage(which);
+}
+
+/** A public page on our server, if this build has one. */
+function serverPage(path: string): string | undefined {
+  const base = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
+  return base ? `${base}/${path}` : undefined;
+}
+
+/** The app's own page in this phone's store. On iPhone it needs the App Store id, set at build time. */
+function storePage(): string | undefined {
+  if (platform === 'android') return 'https://play.google.com/store/apps/details?id=app.unstuck.tasks';
+  const id = (import.meta.env.VITE_APP_STORE_ID ?? '').trim();
+  return platform === 'ios' && /^\d+$/.test(id) ? `https://apps.apple.com/app/id${id}?action=write-review` : undefined;
 }
 
 function setLink(id: string, url: string | undefined): void {
@@ -2581,6 +3058,7 @@ async function openPaywall(why?: string): Promise<void> {
     void openManage();
     return;
   }
+  tally('paywall');
   $('#proWhy').textContent = why ?? 'More help from Pip on the hard days.';
   proMsg('');
   setLink('#proTerms', legalUrl('terms'));
@@ -2608,6 +3086,7 @@ async function buySelected(): Promise<void> {
   try {
     const r = await shop.buy(chosen);
     if (r === 'purchased') {
+      tally('buy');
       setPro('store', true);
       closeSheets();
       fanfare();
@@ -2686,6 +3165,10 @@ async function loadRemoteConfig(): Promise<void> {
   if (!cfg) return;
   const wasPaused = aiPaused;
   aiPaused = !cfg.aiEnabled;
+  const first = !countsOpen;
+  countsOpen = cfg.countsEnabled === true;
+  if (countsOpen && first) tally('open');
+  void sendCounts();
   if (compareVersions(__APP_VERSION__, cfg.minAppVersion) < 0) banner('A newer version of Lilypip is ready. Update from the store to keep everything working.');
   else banner(cfg.banner);
   if (wasPaused !== aiPaused) {
@@ -2721,10 +3204,15 @@ export async function start(apiBase: string): Promise<void> {
   syncer = makeSyncer();
   account = makeAccount();
   N = reviveState(store.get<unknown>('nudge', null));
+  C = reviveCounts(store.get<unknown>('counts', null), now());
+  if (!store.get<unknown>('counts', null)) store.set('counts', C);
+  M = reviveMoments(store.get<unknown>('moments', null), S.sample ? 0 : S.tasks.reduce((n, t) => n + t.steps.filter((x) => x.done).length, 0));
   if (!S.sample) noteActivity(N, now(), 'open');
   setSoundEnabled(store.get('sound', true));
   dark = store.get('dark', false);
 
+  pipBase = $('#pipS').innerHTML.replace('<g id="lookS"></g>', '');
+  wear(currentLook());
   wire();
   wirePro();
   wireSettings();
@@ -2739,15 +3227,26 @@ export async function start(apiBase: string): Promise<void> {
   drawQuota();
   hideNativeSplash();
   splash();
-  requestAnimationFrame(() => setTimeout(resumePip, 900));
+  // Pip greets after the notes from outside are in, so she names the right stone.
+  void readOutside().finally(() => setTimeout(resumePip, 900));
+  onInbox(() => void readOutside());
   void loadRemoteConfig();
   onOpenUrl((u) => openLink(u.host, u.pathname.replace(/^\//, '')));
   notify.onAction(onNotify);
+  let opened = now();
   onAppState((active) => {
+    if (active) {
+      void readOutside();
+      tally('open');
+    } else void sendCounts();
     // A new day may have started while the app was away: routines wake, due labels move on.
     if (active && shownDay !== dayString(now())) renderAll();
-    if (!active) void planNudgesNow();
-    else if (!S.sample) {
+    if (!active) {
+      if (opened) noteVisit(N, (now() - opened) / 6e4);
+      opened = 0;
+      void planNudgesNow();
+    } else if (!S.sample) {
+      opened = now();
       noteActivity(N, now(), 'open');
       scheduleNudges();
     }

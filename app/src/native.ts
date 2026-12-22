@@ -16,6 +16,9 @@ import { isNative, platform } from './platform';
 
 interface UnstuckNativePlugin {
   setWidgetData(o: { json: string }): Promise<void>;
+  takeInbox(): Promise<{ ops: unknown }>;
+  cancelSnooze(): Promise<void>;
+  addListener(name: 'inbox', fn: () => void): Promise<unknown>;
   showTimer(o: { endsAt: number; title: string; text: string; paused: boolean; leftSec: number }): Promise<void>;
   hideTimer(): Promise<void>;
   signInWithApple(o: { nonce: string }): Promise<{ idToken: string; authorizationCode?: string }>;
@@ -25,6 +28,8 @@ interface UnstuckNativePlugin {
   removeSyncedSecret(): Promise<void>;
   quietNotifications(): Promise<{ ok: boolean }>;
   notificationStatus(): Promise<{ status: NotifyStatus }>;
+  requestReview(): Promise<{ ok: boolean }>;
+  shareImage(o: { data: string; text: string }): Promise<{ done: boolean }>;
 }
 
 /** 'quiet' is Apple's provisional permission: delivered to Notification Center only. */
@@ -43,6 +48,33 @@ export async function notificationStatus(): Promise<NotifyStatus> {
   return (await Native.notificationStatus().catch(() => ({ status: 'prompt' as const }))).status;
 }
 
+/** Ask the store for its own rating box. It may choose not to show it. */
+export async function requestReview(): Promise<boolean> {
+  if (!isNative) return false;
+  return (await Native.requestReview().catch(() => ({ ok: false }))).ok;
+}
+
+/** Hand a PNG (as a data URL) and a line of text to the phone's share sheet. In a browser, share or download it. */
+export async function shareImage(dataUrl: string, text: string): Promise<'shared' | 'saved' | 'canceled' | 'failed'> {
+  const data = dataUrl.slice(dataUrl.indexOf(',') + 1);
+  try {
+    if (isNative) return (await Native.shareImage({ data, text })).done ? 'shared' : 'canceled';
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const file = new File([bytes], 'lilypip-win.png', { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], text });
+      return 'shared';
+    }
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = file.name;
+    a.click();
+    return 'saved';
+  } catch (e) {
+    return (e as Error | null)?.name === 'AbortError' ? 'canceled' : 'failed';
+  }
+}
+
 /* ---------------- widget snapshot ---------------- */
 
 export interface WidgetTask {
@@ -52,6 +84,8 @@ export interface WidgetTask {
   next: string | null;
   done: number;
   total: number;
+  /** The few steps after `next`, so the widget can move on when a step is ticked on it. */
+  rest: string[];
 }
 
 export interface WidgetTimer {
@@ -93,6 +127,28 @@ export function publishWidgets(data: Omit<WidgetData, 'v' | 'updated'>): void {
 
 export function clearWidgets(): void {
   publishWidgets({ focus: null, now: [], nowCount: 0, timer: null });
+}
+
+/* ---------------- things done outside the app ---------------- */
+
+/** Notes left by widgets, Siri and notification buttons since the last look. Reading them empties the queue. */
+export async function takeInbox(): Promise<unknown> {
+  if (!isNative) return [];
+  try {
+    return (await Native.takeInbox()).ops;
+  } catch {
+    return [];
+  }
+}
+
+/** Called when something lands in the queue while the app is running. */
+export function onInbox(fn: () => void): void {
+  if (isNative) void Native.addListener('inbox', fn).catch(() => {});
+}
+
+/** Android keeps a snooze set from a notification button itself; iPhone's is an ordinary notification. */
+export async function cancelNativeSnooze(): Promise<void> {
+  if (platform === 'android') await Native.cancelSnooze().catch(() => {});
 }
 
 /* ---------------- Lock Screen timer ---------------- */

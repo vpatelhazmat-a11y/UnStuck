@@ -82,6 +82,34 @@ private struct StonesBar: View {
     }
 }
 
+/// What to say when there's no next step to show.
+private func nextLine(_ task: WidgetData.Task) -> String {
+    if let next = task.next { return next }
+    if task.total == 0 { return "Break it down" }
+    return task.hasMore ? "Open for the next stone" : "All stones crossed"
+}
+
+/// Ticks the step right on the widget. iOS 17 and later; before that the widget only opens the app.
+private struct TickButton: View {
+    let task: WidgetData.Task
+    var body: some View {
+        if #available(iOSApplicationExtension 17.0, *), let step = task.next {
+            Button(intent: TickStepIntent(task: task.id, step: step)) {
+                Image(systemName: "checkmark")
+                    .font(.subheadline.weight(.heavy))
+                    .foregroundStyle(Brand.ink)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Brand.lemon))
+                    // A 44-point target around the 34-point dot.
+                    .padding(5)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Tick off \(step)")
+        }
+    }
+}
+
 private struct EmptyNow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -124,15 +152,20 @@ struct NextStepView: View {
                         .font(.caption.weight(.heavy))
                         .lineLimit(1)
                         .opacity(0.85)
-                    Text(task.next ?? (task.total == 0 ? "Break it down" : "All stones crossed"))
+                    Text(nextLine(task))
                         .font(.headline.weight(.heavy))
                         .lineLimit(3)
                         .minimumScaleFactor(0.8)
                     Spacer(minLength: 0)
-                    if let t = entry.data?.timer {
-                        TimerLine(timer: t, over: entry.timerOver)
-                    } else if task.total > 0 {
-                        StonesBar(done: task.done, total: task.total)
+                    HStack(spacing: 8) {
+                        if let t = entry.data?.timer {
+                            TimerLine(timer: t, over: entry.timerOver)
+                            Spacer(minLength: 0)
+                        } else if task.total > 0 {
+                            StonesBar(done: task.done, total: task.total)
+                        }
+                        TickButton(task: task)
+                            .padding(-5)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -149,7 +182,7 @@ struct NextStepView: View {
         VStack(alignment: .leading, spacing: 1) {
             if let task {
                 Text(task.title).font(.caption2.weight(.bold)).lineLimit(1)
-                Text(task.next ?? (task.total == 0 ? "Break it down" : "All stones crossed"))
+                Text(nextLine(task))
                     .font(.headline)
                     .lineLimit(2)
                 if let t = entry.data?.timer, !entry.timerOver, t.state == "running" {
@@ -248,24 +281,28 @@ struct NowListView: View {
                 }
             }
             if let list = data?.now, !list.isEmpty {
-                ForEach(list, id: \.self) { task in
-                    Link(destination: Brand.taskURL(task.id)) {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Circle().fill(Brand.lemon).frame(width: 8, height: 8)
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text(task.title).font(.subheadline.weight(.bold)).lineLimit(1)
-                                if let next = task.next {
-                                    Text(next).font(.caption).lineLimit(1).opacity(0.85)
+                ForEach(list, id: \.id) { task in
+                    HStack(spacing: 4) {
+                        Link(destination: Brand.taskURL(task.id)) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Circle().fill(Brand.lemon).frame(width: 8, height: 8)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(task.title).font(.subheadline.weight(.bold)).lineLimit(1)
+                                    if let next = task.next {
+                                        Text(next).font(.caption).lineLimit(1).opacity(0.85)
+                                    }
+                                }
+                                Spacer(minLength: 4)
+                                if task.total > 0 {
+                                    Text("\(task.done)/\(task.total)")
+                                        .font(.caption.weight(.bold))
+                                        .monospacedDigit()
+                                        .opacity(0.85)
                                 }
                             }
-                            Spacer(minLength: 4)
-                            if task.total > 0 {
-                                Text("\(task.done)/\(task.total)")
-                                    .font(.caption.weight(.bold))
-                                    .monospacedDigit()
-                                    .opacity(0.85)
-                            }
                         }
+                        TickButton(task: task)
+                            .padding(.vertical, -6)
                     }
                 }
                 Spacer(minLength: 0)

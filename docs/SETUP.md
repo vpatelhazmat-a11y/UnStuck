@@ -93,7 +93,7 @@ Sign-in is optional for users, and the app hides the button until it's set up. T
 
 **iPhone (Sign in with Apple)**
 
-1. developer.apple.com → Identifiers → your app → tick **Sign in with Apple**. The app already asks for it in `App.entitlements`.
+1. developer.apple.com → Identifiers → your app → tick **Sign in with Apple** and **Time Sensitive Notifications** (so the "five minutes are up" alert can get through a Focus). The app already asks for both in `App.entitlements`.
 2. For deleting accounts (Apple asks apps to revoke the sign-in): Keys → **+** → tick Sign in with Apple → Configure → pick your app → Continue → Register. Download the `.p8` file (only once) and note the **Key ID**.
 3. Put the Key ID in `APPLE_SIGNIN_KEY_ID` in `worker/wrangler.jsonc` (top level and `env.staging`), save the key as a secret, then delete the file:
 
@@ -127,10 +127,11 @@ Staging runs device checks in `optional` mode: a phone that passes is bound to i
 1. Create the products in App Store Connect (a subscription group with monthly $4.99 and yearly $34.99 with a 7-day free trial, plus a non-consumable lifetime $79.99) and the same three in Play Console. For the launch offer, add a $24.99 first-year introductory price to the yearly product.
 2. In RevenueCat: create a project, add both apps, import the products, create an entitlement called exactly `pro` and attach all three products, then create the **current offering** with the Monthly, Annual and Lifetime packages.
 3. Copy the two **public** SDK keys into `app/.env.local`: `VITE_RC_IOS_KEY=appl_…` and `VITE_RC_ANDROID_KEY=goog_…`. These are meant to ship inside the app.
-4. Terms and privacy: the backend serves both at `/terms` and `/privacy`, and the app links to them automatically. Put your name or company in `LEGAL_NAME` and a support email in `CONTACT_EMAIL` in `worker/wrangler.jsonc` (top level and `env.staging`), then redeploy. To host your own pages instead, set `VITE_TERMS_URL` and `VITE_PRIVACY_URL`. Apple rejects subscription apps without both links on the paywall. Have a lawyer read both pages before launch.
-5. Webhooks → add `https://<api>/v1/webhooks/revenuecat` with a long random Authorization value. Save the same value with `wrangler secret put REVENUECAT_WEBHOOK_AUTH`.
-6. **Required:** save a RevenueCat secret API key with `wrangler secret put REVENUECAT_API_KEY`. Without it, a buyer who reinstalls the app and taps Restore would not get Pro back on the new install. `npm run smoke` shows `purchasesLookup: true` once it is set.
-7. Test with sandbox accounts: an Apple sandbox tester (Settings → Developer on the phone) and a Play licence tester. Sandbox trials last minutes, not days, so you can watch a renewal and a cancellation.
+4. Once the app exists in App Store Connect, put its numeric Apple ID (App Information) in `VITE_APP_STORE_ID`. It turns on "Rate Lilypip" in Settings on iPhone; Android needs nothing. Put the same number in `APP_STORE_ID` in `worker/wrangler.jsonc` so `https://<your server>/get` opens the App Store on iPhones. Use that link in posts, with a name for each place: `/get?c=tiktok`.
+5. Terms and privacy: the backend serves both at `/terms` and `/privacy`, and the app links to them automatically. Put your name or company in `LEGAL_NAME` and a support email in `CONTACT_EMAIL` in `worker/wrangler.jsonc` (top level and `env.staging`), then redeploy. To host your own pages instead, set `VITE_TERMS_URL` and `VITE_PRIVACY_URL`. Apple rejects subscription apps without both links on the paywall. Have a lawyer read both pages before launch.
+6. Webhooks → add `https://<api>/v1/webhooks/revenuecat` with a long random Authorization value. Save the same value with `wrangler secret put REVENUECAT_WEBHOOK_AUTH`.
+7. **Required:** save a RevenueCat secret API key with `wrangler secret put REVENUECAT_API_KEY`. Without it, a buyer who reinstalls the app and taps Restore would not get Pro back on the new install. `npm run smoke` shows `purchasesLookup: true` once it is set.
+8. Test with sandbox accounts: an Apple sandbox tester (Settings → Developer on the phone) and a Play licence tester. Sandbox trials last minutes, not days, so you can watch a renewal and a cancellation.
 
 To try the paywall in a browser without any store, build with `VITE_FAKE_STORE=1 npx vite build --mode test`. A normal production build refuses that setting, so the fake store can never ship.
 

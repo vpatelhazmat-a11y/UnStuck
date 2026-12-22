@@ -16,6 +16,7 @@ public class NowListWidgetProvider extends AppWidgetProvider {
     private static final int[] TITLES = { R.id.n_title1, R.id.n_title2, R.id.n_title3 };
     private static final int[] NEXTS = { R.id.n_next1, R.id.n_next2, R.id.n_next3 };
     private static final int[] COUNTS = { R.id.n_count1, R.id.n_count2, R.id.n_count3 };
+    private static final int[] TICKS = { R.id.n_tick1, R.id.n_tick2, R.id.n_tick3 };
 
     static void refreshAll(Context ctx) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
@@ -54,8 +55,12 @@ public class NowListWidgetProvider extends AppWidgetProvider {
             if (t.next != null) {
                 v.setViewVisibility(NEXTS[i], View.VISIBLE);
                 v.setTextViewText(NEXTS[i], t.next);
+                v.setViewVisibility(TICKS[i], View.VISIBLE);
+                v.setContentDescription(TICKS[i], ctx.getString(R.string.widget_tick, t.next));
+                v.setOnClickPendingIntent(TICKS[i], QuietActionReceiver.tickIntent(ctx, 1 + i, t));
             } else {
                 v.setViewVisibility(NEXTS[i], View.GONE);
+                v.setViewVisibility(TICKS[i], View.GONE);
             }
             v.setTextViewText(COUNTS[i], t.total > 0 ? t.done + "/" + t.total : "");
             v.setContentDescription(ROWS[i], t.total > 0 ? ctx.getString(R.string.widget_row_desc, t.title, t.done, t.total) : t.title);

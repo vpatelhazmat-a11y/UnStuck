@@ -13,5 +13,6 @@ public struct CapacitorView: UIViewControllerRepresentable {
 final class UnstuckBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(UnstuckNativePlugin())
+        NotificationActions.shared.wrapCapacitor()
     }
 }

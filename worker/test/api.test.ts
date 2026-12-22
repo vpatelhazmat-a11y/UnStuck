@@ -20,7 +20,7 @@ describe('basics', () => {
   it('serves config with safe defaults', async () => {
     const r = await call('GET', '/v1/config');
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ aiEnabled: true, syncEnabled: true, banner: null, minAppVersion: '0.1.0' });
+    expect(r.body).toEqual({ aiEnabled: true, syncEnabled: true, banner: null, minAppVersion: '0.1.0', countsEnabled: false });
   });
 
   it('returns a JSON 404 for unknown routes and wrong methods', async () => {

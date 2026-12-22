@@ -8,6 +8,18 @@ struct WidgetData: Codable {
         let next: String?
         let done: Int
         let total: Int
+        /// The few steps after `next`. Missing in snapshots from older versions.
+        var rest: [String]? = nil
+
+        /// The task with `next` ticked, or nil when `step` is no longer the next one.
+        func ticking(_ step: String) -> Task? {
+            guard let next, next == step else { return nil }
+            let after = rest ?? []
+            return Task(id: id, title: title, next: after.first, done: min(done + 1, total), total: total, rest: Array(after.dropFirst()))
+        }
+
+        /// Steps are left, but the snapshot ran out of their names. The app knows them.
+        var hasMore: Bool { next == nil && done < total }
     }
 
     struct Timer: Codable, Hashable {
@@ -41,6 +53,25 @@ struct WidgetData: Codable {
               decoded.v == 1
         else { return nil }
         return decoded
+    }
+
+    /// The snapshot with one step ticked wherever that task appears, or nil when nothing matched.
+    func ticking(task id: String, step: String) -> WidgetData? {
+        var hit = false
+        func move(_ t: Task) -> Task {
+            guard t.id == id, let ticked = t.ticking(step) else { return t }
+            hit = true
+            return ticked
+        }
+        let newFocus = focus.map(move)
+        let newNow = now.map(move)
+        guard hit else { return nil }
+        return WidgetData(v: v, updated: updated, focus: newFocus, now: newNow, nowCount: nowCount, timer: timer)
+    }
+
+    func save() {
+        guard let data = try? JSONEncoder().encode(self), let json = String(data: data, encoding: .utf8) else { return }
+        UserDefaults(suiteName: Self.appGroup)?.set(json, forKey: Self.key)
     }
 
     /// What the widget gallery shows before the app has run.

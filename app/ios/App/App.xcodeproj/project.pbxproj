@@ -7,6 +7,13 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C0DE00000000000000000B01 /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000A01 /* Inbox.swift */; };
+		C0DE00000000000000000B02 /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000A01 /* Inbox.swift */; };
+		C0DE00000000000000000B03 /* TickStepIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000A02 /* TickStepIntent.swift */; };
+		C0DE00000000000000000B04 /* TickStepIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000A02 /* TickStepIntent.swift */; };
+		C0DE00000000000000000B05 /* LilypipShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000A03 /* LilypipShortcuts.swift */; };
+		C0DE00000000000000000B06 /* NotificationActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000A04 /* NotificationActions.swift */; };
+		C0DE00000000000000000B07 /* WidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEF5B94F62A148F6AAD97A /* WidgetData.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		A1B2C3D4E5F60718293A4B5D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5C /* PrivacyInfo.xcprivacy */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
@@ -53,6 +60,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		C0DE00000000000000000A01 /* Inbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Inbox.swift; sourceTree = "<group>"; };
+		C0DE00000000000000000A02 /* TickStepIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TickStepIntent.swift; sourceTree = "<group>"; };
+		C0DE00000000000000000A03 /* LilypipShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LilypipShortcuts.swift; sourceTree = "<group>"; };
+		C0DE00000000000000000A04 /* NotificationActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationActions.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B5E /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B5C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -120,6 +131,8 @@
 			children = (
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				C0DEB0783C67B6DC400042A2 /* UnstuckNativePlugin.swift */,
+				C0DE00000000000000000A03 /* LilypipShortcuts.swift */,
+				C0DE00000000000000000A04 /* NotificationActions.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -142,6 +155,8 @@
 				C0DEB0F7E2230D579B3E643E /* TasksWidget.swift */,
 				C0DEFC817E4A96183F1BF3E0 /* TimerLiveActivity.swift */,
 				C0DEF5B94F62A148F6AAD97A /* WidgetData.swift */,
+				C0DE00000000000000000A01 /* Inbox.swift */,
+				C0DE00000000000000000A02 /* TickStepIntent.swift */,
 				C0DEB92DC54D83BAD13E82EF /* Brand.swift */,
 				C0DECB72FED9F3E00E1216EA /* GenericAttributes.swift */,
 				C0DED2D7FEA71AEDB232B36D /* Info.plist */,
@@ -267,6 +282,11 @@
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 				C0DE1D4FDB76D5D4E9487566 /* UnstuckNativePlugin.swift in Sources */,
+				C0DE00000000000000000B02 /* Inbox.swift in Sources */,
+				C0DE00000000000000000B04 /* TickStepIntent.swift in Sources */,
+				C0DE00000000000000000B05 /* LilypipShortcuts.swift in Sources */,
+				C0DE00000000000000000B06 /* NotificationActions.swift in Sources */,
+				C0DE00000000000000000B07 /* WidgetData.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -278,6 +298,8 @@
 				C0DEE90EFD73D259348E1076 /* TasksWidget.swift in Sources */,
 				C0DE3B1A61776BFBC3CC5E0A /* TimerLiveActivity.swift in Sources */,
 				C0DE96147279164EC6ECA6FB /* WidgetData.swift in Sources */,
+				C0DE00000000000000000B01 /* Inbox.swift in Sources */,
+				C0DE00000000000000000B03 /* TickStepIntent.swift in Sources */,
 				C0DE2DEB592C0CDA85BA3017 /* Brand.swift in Sources */,
 				C0DEB3554A3322A6888859A2 /* GenericAttributes.swift in Sources */,
 			);

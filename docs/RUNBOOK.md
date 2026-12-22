@@ -21,6 +21,18 @@ npx wrangler d1 execute unstuck --remote --command "INSERT INTO flags (key,value
 npx wrangler d1 execute unstuck --remote --command "INSERT INTO flags (key,value) VALUES ('min_app_version','1.2.0') ON CONFLICT(key) DO UPDATE SET value=excluded.value"
 ```
 
+## Anonymous daily totals
+
+Off until you turn it on. While it's off, the app doesn't ask, count or send anything. Before turning it on: have the privacy page's "Anonymous daily totals" section reviewed, and change the store answers in `docs/STORE.md` ("If you turn on anonymous totals"). The privacy page adds its section by itself when the switch is on.
+
+```bash
+npx wrangler d1 execute unstuck --remote --command "UPDATE flags SET value='true' WHERE key='counts_enabled'"
+# The last two weeks: how many people did each thing, and how often
+npx wrangler d1 execute unstuck --remote --command "SELECT day, metric, SUM(phones) AS people, SUM(total) AS times FROM daily_counts WHERE day >= date('now','-14 days') GROUP BY day, metric ORDER BY day DESC, people DESC"
+```
+
+Only people who said yes are in it, so read it as shares ("of those who opened the app, how many crossed a stone"), not as your number of users. App Store Connect and Play Console show installs and retention.
+
 Add `--env staging` and use `unstuck-staging` for the staging database.
 
 If D1 itself is unreachable, the Worker keeps the last known switches. The hard kill switch is the `AI_ENABLED` variable in `wrangler.jsonc` (set to `"false"`, then `npm run deploy`).

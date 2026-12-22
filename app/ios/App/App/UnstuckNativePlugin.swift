@@ -2,6 +2,7 @@ import AuthenticationServices
 import Capacitor
 import Foundation
 import Security
+import StoreKit
 import UIKit
 import UserNotifications
 import WidgetKit
@@ -22,6 +23,8 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "UnstuckNative"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "setWidgetData", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "takeInbox", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cancelSnooze", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showTimer", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "hideTimer", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "signInWithApple", returnType: CAPPluginReturnPromise),
@@ -31,6 +34,8 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "removeSyncedSecret", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "quietNotifications", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "notificationStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestReview", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareImage", returnType: CAPPluginReturnPromise),
     ]
 
     /// Must match the App Group in App.entitlements and UnstuckWidgets.entitlements.
@@ -53,6 +58,28 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
     }
+
+    // MARK: Things done outside the app
+
+    private var inboxWatch: NSObjectProtocol?
+
+    override public func load() {
+        inboxWatch = NotificationCenter.default.addObserver(forName: Inbox.changed, object: nil, queue: .main) { [weak self] _ in
+            self?.notifyListeners("inbox", data: [:])
+        }
+    }
+
+    deinit {
+        if let inboxWatch { NotificationCenter.default.removeObserver(inboxWatch) }
+    }
+
+    /// Notes from widgets, Siri and notification buttons. Reading them empties the queue.
+    @objc func takeInbox(_ call: CAPPluginCall) {
+        call.resolve(["ops": Inbox.take()])
+    }
+
+    /// Only Android keeps its own snooze; here it's an ordinary pending notification.
+    @objc func cancelSnooze(_ call: CAPPluginCall) { call.resolve() }
 
     // MARK: Notifications
 
@@ -82,6 +109,45 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
             default: s = "prompt"
             }
             call.resolve(["status": s])
+        }
+    }
+
+    /// Apple's own rating box. iOS decides whether it appears, three times a year at most.
+    @objc func requestReview(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let scene = self.bridge?.webView?.window?.windowScene else {
+                call.resolve(["ok": false])
+                return
+            }
+            SKStoreReviewController.requestReview(in: scene)
+            call.resolve(["ok": true])
+        }
+    }
+
+    /// Opens the share sheet with a picture the app drew. Nothing is uploaded by us.
+    @objc func shareImage(_ call: CAPPluginCall) {
+        guard let base64 = call.getString("data"), base64.utf8.count <= 8 * 1024 * 1024,
+            let data = Data(base64Encoded: base64), let image = UIImage(data: data)
+        else {
+            call.reject("Bad image")
+            return
+        }
+        let text = String((call.getString("text") ?? "").prefix(300))
+        DispatchQueue.main.async {
+            guard let host = self.bridge?.viewController else {
+                call.reject("No screen to share from")
+                return
+            }
+            let items: [Any] = text.isEmpty ? [image] : [image, text]
+            let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+            // iPad shows the sheet as a popover and needs something to point at.
+            if let pop = sheet.popoverPresentationController {
+                pop.sourceView = host.view
+                pop.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 1, height: 1)
+                pop.permittedArrowDirections = []
+            }
+            sheet.completionWithItemsHandler = { _, completed, _, _ in call.resolve(["done": completed]) }
+            host.present(sheet, animated: true)
         }
     }
 
