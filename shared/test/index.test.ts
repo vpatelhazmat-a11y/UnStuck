@@ -64,6 +64,11 @@ describe('normalizeSort', () => {
     expect(normalizeSort({ items: 'x' })).toBeNull();
     expect(normalizeSort({ items: [{ title: '   ' }] })).toBeNull();
   });
+  it('takes an empty list as an answer: nothing in the text was a task', () => {
+    expect(normalizeSort({ items: [], concern: false })).toEqual({ items: [], concern: false });
+    expect(normalizeSort({ items: [], concern: true })).toEqual({ items: [], concern: true });
+    expect(normalizeSort({ items: [{ title: ' ' }], concern: true })).toEqual({ items: [], concern: true });
+  });
   it('treats markup as plain text (rendering escapes it)', () => {
     const r = normalizeSort({ items: [{ title: '<img src=x onerror=alert(1)>' }] });
     expect(r?.items[0]?.title).toBe('<img src=x onerror=alert(1)>');
@@ -80,6 +85,9 @@ describe('normalizeSteps', () => {
   it('returns null when nothing is usable', () => {
     expect(normalizeSteps({ steps: [] })).toBeNull();
     expect(normalizeSteps({})).toBeNull();
+  });
+  it('keeps the crisis flag when there are no steps', () => {
+    expect(normalizeSteps({ steps: [], concern: true })).toEqual({ steps: [], concern: true });
   });
 });
 

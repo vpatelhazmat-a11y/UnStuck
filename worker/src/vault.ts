@@ -101,8 +101,9 @@ export class UserVault extends DurableObject<Env> {
     const used = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM uses WHERE at > ?', since).one().n;
     let resetAt: number | null = null;
     if (used >= limit) {
-      const oldest = this.sql.exec<{ at: number }>('SELECT at FROM uses WHERE at > ? ORDER BY at ASC LIMIT 1', since).toArray()[0];
-      resetAt = oldest ? oldest.at + DAY_MS : now + DAY_MS;
+      // Someone whose Pro just ended can be over the free limit, so more than one use has to age out first.
+      const next = this.sql.exec<{ at: number }>('SELECT at FROM uses WHERE at > ? ORDER BY at LIMIT 1 OFFSET ?', since, used - limit).toArray()[0];
+      resetAt = (next?.at ?? now) + DAY_MS;
     }
     return { limit, remaining: Math.max(0, limit - used), resetAt };
   }

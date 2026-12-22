@@ -1,4 +1,5 @@
 import { $, esc, reducedMotion, replay } from '../dom';
+import { inOrder } from '../inOrder';
 import { BUCKET_INFO, ENERGY_LABEL, nextStep, stonesDone, type Step, type Task } from '../model';
 import { POKE } from '../pipLines';
 import { squeak } from '../sound';
@@ -17,8 +18,11 @@ const riverEl = $<SVGSVGElement>('#tr');
 /** The size it was last drawn at. `lift` lowers the river to leave room for the bubble above it. */
 const view = { width: 0, small: false, lift: 0 };
 let liftQueued = false;
-/** Where Pip is heading while she's in the air. */
+/** Where Pip last stood, and where she is heading while she's in the air. */
+let pipAt: Point = { x: 0, y: 0 };
 let landing: Point | null = null;
+/** Quick ticks each get their hop, one after another. */
+const hops = inOrder();
 
 const stepsShown = (): Step[] | null => focused()?.steps ?? null;
 const standing = (): Point => pipPos(stepsShown(), view.width, view.lift);
@@ -209,19 +213,19 @@ function makeRoom(bubbleBottom: number, height: number): void {
 /* ---------------- hopping ---------------- */
 
 function placePip(p: Point): void {
+  pipAt = p;
   $('#pip').style.transform = `translate(${px(p.x)}px,${px(p.y)}px) scale(${pipScale()})`;
   placeBubble(p);
 }
 
 export const isHopping = (): boolean => landing !== null;
 
-/** Make a change that moves Pip, and hop her from where she was to where she ends up. */
+/** Make a change that moves Pip, and hop her to where she ends up. The change is made at once, even if she's still in the air. */
 export async function hopAfter(change: () => void): Promise<void> {
-  const from = standing();
   // Set before the change draws the river, so she isn't put down at the end before the hop.
-  landing = from;
+  landing ??= pipAt;
   change();
-  await hop(from, standing());
+  await hops(() => hop(pipAt, standing()));
 }
 
 function hop(from: Point, to: Point): Promise<void> {

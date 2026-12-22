@@ -7,13 +7,15 @@
 
 interface Recipe {
   match: RegExp;
+  /** Fits when the task is to buy or fetch something. */
+  errand?: true;
   steps: readonly string[];
 }
 
 /** The first match wins, so a narrow one goes before a wide one: "meal prep" before "meal". */
 const RECIPES: readonly Recipe[] = [
   {
-    match: /\btax(es)?\b/i,
+    match: /^(?!pay\b).*\btax(es)?\b/i,
     steps: [
       'Make a folder called Taxes',
       'Find last year’s return',
@@ -41,7 +43,7 @@ const RECIPES: readonly Recipe[] = [
     ],
   },
   {
-    match: /\bdish(es)?\b|\bkitchen\b/i,
+    match: /\b(do|wash|dry|clean|finish|load|put away)\b.*\bdishes\b|\bwashing[- ]up\b|\b(clean|tidy|wipe|scrub)\b.*\bkitchen\b|^(the )?(dishes|kitchen)$/i,
     steps: [
       'Clear one spot next to the sink',
       'Put on music or a podcast',
@@ -68,7 +70,7 @@ const RECIPES: readonly Recipe[] = [
     ],
   },
   {
-    match: /\bdesk\b|\bdeclutter\b|\bclutter\b/i,
+    match: /\b(clean|clear|tidy|organi[sz]e|sort)\b.*\bdesk\b|\bdeclutter\b|\bclutter\b|^(my )?desk$/i,
     steps: [
       'Throw out the obvious trash',
       'Take mugs and dishes to the kitchen',
@@ -79,7 +81,7 @@ const RECIPES: readonly Recipe[] = [
     ],
   },
   {
-    match: /\b(clean|scrub)\b.*\b(bathroom|toilet|shower|tub)\b|\bbathroom\b/i,
+    match: /\b(clean|scrub|tidy)\b.*\b(bathroom|toilet|shower|tub)\b|^(the )?bathroom$/i,
     steps: [
       'Gather a cleaner, a cloth and gloves',
       'Clear things off the counter',
@@ -92,7 +94,7 @@ const RECIPES: readonly Recipe[] = [
     ],
   },
   {
-    match: /\bvacuum\b|\bhoover\b|\bmop\b|\bfloors?\b/i,
+    match: /^(vacuum|hoover|mop|sweep)\b(?! (bags?|cleaner)\b)|\b(vacuum|hoover|mop|sweep|clean|wash|do)\b.*\bfloors?\b/i,
     steps: [
       'Pick things up off the floor',
       'Plug in the vacuum',
@@ -119,11 +121,11 @@ const RECIPES: readonly Recipe[] = [
     steps: ['Open a new message', 'Write one sentence that says what you need', 'Add a hello and a thank you', 'Read it once', 'Send it'],
   },
   {
-    match: /\b(reply|respond|text|message|write back)\b/i,
+    match: /\b(reply|respond|write back)\b|^(text|message)\b|\b(send|answer)\b.*\b(text|message)\b/i,
     steps: ['Open the message', 'Decide your answer in one sentence', 'Type a short reply', 'Read it once', 'Send it'],
   },
   {
-    match: /\bcall\b|\b(phone|ring) (the|my|up|back|mum|mom|dad)\b/i,
+    match: /^call\b|\b(to|and) call\b|\b(give|make|return)\b.*\bcall\b|\b(phone|ring) (the|my|up|back|mum|mom|dad)\b/i,
     steps: [
       'Find the phone number',
       'Write down the one thing you need to say or ask',
@@ -133,7 +135,8 @@ const RECIPES: readonly Recipe[] = [
     ],
   },
   {
-    match: /\b(book|schedule|make)\b.*\b(appointment|dentist|doctor|checkup|check-up|cleaning|haircut|vet)\b|\b(dentist|doctor|vet)\b/i,
+    match:
+      /\b(book|schedule|make)\b.*\b(appointment|checkup|check-up|cleaning|haircut)\b(?! (list|plan|rota|schedule)\b)|\b(dentist|doctor)\b|\bvet\b(?! the\b)/i,
     steps: [
       'Find the office’s phone number or booking page',
       'Check your calendar for two free times',
@@ -143,7 +146,9 @@ const RECIPES: readonly Recipe[] = [
     ],
   },
   {
-    match: /\bgrocer(y|ies)\b|\bshopping\b|\bsupermarket\b|\b(buy|get)\b.*\b(milk|bread|eggs|food|toilet paper)\b/i,
+    match:
+      /\bgrocer(y|ies)\b|\b(do the|food|weekly) shop(ping)?\b|^shopping$|\bsupermarket\b|\b(buy|get|order|pick up)\b.*\b(milk|bread|eggs|food(?! for\b)|toilet paper)\b/i,
+    errand: true,
     steps: [
       'Check the fridge and cupboards',
       'Write the list on your phone',
@@ -167,7 +172,7 @@ const RECIPES: readonly Recipe[] = [
     ],
   },
   {
-    match: /\bcook\b|\bdinner\b|\blunch\b|\bmeal\b/i,
+    match: /\bcook\b|\b(make|start|plan|prepare)\b.*\b(dinner|lunch|meal)\b(?! (reservation|party|date|meeting)\b)|^(dinner|lunch)( tonight| today)?$/i,
     steps: [
       'Pick one simple recipe',
       'Check you have the ingredients',
@@ -180,7 +185,7 @@ const RECIPES: readonly Recipe[] = [
     ],
   },
   {
-    match: /\b(bills?|pay|invoice)\b|\brent\b(?! an?\b)/i,
+    match: /\bbills\b|\b(the|my|phone|internet|water|gas|energy|electric(ity)?|card) bill\b|\bpay\b(?! (attention|a visit)\b)|\brent\b(?! an?\b)/i,
     steps: [
       'Find the bill or the due date',
       'Log in to the account or banking app',
@@ -191,7 +196,7 @@ const RECIPES: readonly Recipe[] = [
     ],
   },
   {
-    match: /\bbudget\b|\bfinances?\b|\bspending\b/i,
+    match: /\bbudget\b(?! meeting\b)|\bfinances?\b|\bspending\b/i,
     steps: [
       'Open your banking app',
       'Write down your monthly income',
@@ -227,7 +232,8 @@ const RECIPES: readonly Recipe[] = [
     ],
   },
   {
-    match: /\b(essay|report|article|blog post|thesis|chapter)\b|\b(term|research) paper\b|\b(write|finish|draft)\b.*\b(paper|draft)\b/i,
+    match:
+      /^(?!(re-?read|read|report|review|send|share|submit|print|find)\b).*(\b(essay|report|article|blog post|thesis|chapter)\b|\b(term|research) paper\b|\b(write|finish|draft)\b.*\b(paper|draft)\b)/i,
     steps: [
       'Open a blank document and give it a title',
       'Write one sentence about the main point',
@@ -252,7 +258,7 @@ const RECIPES: readonly Recipe[] = [
     ],
   },
   {
-    match: /\b(resume|cv|cover letter)\b|\bjob (application|search|hunt)\b|\bapply\b.*\b(job|role|position)\b/i,
+    match: /\b(cv|cover letter)\b|\w resume\b|^resume$|\bjob (application|search|hunt)\b|\bapply\b.*\b(job|role|position)\b/i,
     steps: [
       'Open your current resume',
       'Read the job post and highlight three requirements',
@@ -264,7 +270,7 @@ const RECIPES: readonly Recipe[] = [
     ],
   },
   {
-    match: /\b(workout|work out|exercise|yoga|go for a (run|walk)|go running)\b|\bgym\b(?!\s*bag)/i,
+    match: /\b(workout|work out|exercise|yoga|go for a (run|walk)|go running)\b|\bgym\b(?! ?(bag|membership)\b)/i,
     steps: [
       'Put on your workout clothes',
       'Fill a water bottle',
@@ -289,7 +295,7 @@ const RECIPES: readonly Recipe[] = [
     ],
   },
   {
-    match: /\bmoving\b|\bmove (house|home|out|in|flat|apartment)\b|\bpack(ing)?\b.*\b(boxes|house|flat|apartment|room|kitchen)\b/i,
+    match: /^moving$|\b(move|moving) (house|home|out|in|day|flat|apartment)\b|\bpack(ing)?\b.*\b(boxes|house|flat|apartment|room|kitchen)\b/i,
     steps: [
       'Get boxes and tape',
       'Pick one room to start',
@@ -300,7 +306,7 @@ const RECIPES: readonly Recipe[] = [
     ],
   },
   {
-    match: /\bpassport\b|\bforms?\b|\bpaperwork\b|\brenew\b|\blicen[cs]e\b|\bapplication\b/i,
+    match: /\b(renew|replace|apply|get)\b.*\b(passport|licen[cs]e|permit|visa)\b|\bpassport (renewal|application)\b|\bforms?\b|\bpaperwork\b|\bapplication\b/i,
     steps: [
       'Find the official website for the form',
       'Check what documents you need',
@@ -324,7 +330,7 @@ const RECIPES: readonly Recipe[] = [
     ],
   },
   {
-    match: /\bphotos?\b|\bpictures?\b/i,
+    match: /\b(sort|organi[sz]e|tidy|clear|clean|delete|go through)\b.*\b(photos?|pictures?)\b|\bcamera roll\b/i,
     steps: [
       'Open your photo app',
       'Pick one month to start',
@@ -336,7 +342,13 @@ const RECIPES: readonly Recipe[] = [
   },
 ];
 
-export const recipeFor = (title: string): readonly string[] | undefined => RECIPES.find((r) => r.match.test(title))?.steps;
+/** Getting a thing, changing it or giving it up isn't the chore it's for: "Buy a kitchen table" is no reason to wash up. */
+const ERRAND = /^(buy|order|sell|return|cancel|pick up|paint|assemble|set up|set\b.*\bup)\b/i;
+
+export function recipeFor(title: string): readonly string[] | undefined {
+  const errand = ERRAND.test(title);
+  return RECIPES.find((r) => r.match.test(title) && (r.errand || !errand))?.steps;
+}
 
 /** For anything else. */
 export const ANY_TASK: readonly string[] = [

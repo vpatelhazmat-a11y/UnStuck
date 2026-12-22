@@ -148,14 +148,6 @@ p {
   background: var(--cobalt);
   color: #fff;
 }
-.btn.lem {
-  background: var(--lemon);
-  color: #14110f;
-}
-.btn.wht {
-  background: #fff;
-  color: #14110f;
-}
 .btn.line {
   background: transparent;
   color: inherit;

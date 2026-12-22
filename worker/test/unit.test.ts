@@ -48,6 +48,7 @@ describe('model output parsing', () => {
   it('split results need at least two steps', () => {
     expect(normalizeSplitResult({ steps: ['only one'] })).toBeNull();
     expect(normalizeSplitResult({ steps: ['a', 'b'] })?.steps).toEqual(['a', 'b']);
+    expect(normalizeSplitResult({ steps: [], concern: true })).toEqual({ steps: [], concern: true });
   });
 });
 

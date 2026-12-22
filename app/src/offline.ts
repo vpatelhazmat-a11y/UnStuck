@@ -1,4 +1,5 @@
-import { LIMITS, clean, cut, wordsOf, type Bucket, type SortItem, type Spice } from '@unstuck/shared';
+import { LIMITS, clean, cut, wordsOf, type Bucket, type SortItem, type SortResult, type Spice } from '@unstuck/shared';
+import { soundsLikeCrisis } from './care';
 import { SPICE_COUNT } from './model';
 import { ANY_TASK, recipeFor } from './recipes';
 
@@ -14,18 +15,28 @@ const NOW_RE =
   /\b(today|tonight|tomorrow|asap|urgent|overdue|due|now|deadline|before (?:mon|tue|wed|thu|fri|sat|sun)\w*|by (?:mon|tue|wed|thu|fri|sat|sun)\w*)\b/i;
 const SOMEDAY_RE = /\b(someday|some day|eventually|one day|maybe|learn|dream|sometime|when i have time)\b/i;
 
-export function offlineSort(text: string): SortItem[] {
+export interface OfflineSort extends SortResult {
+  /** Thoughts that sounded like a crisis. They never become tasks, so they stay the person's own words. */
+  left: string[];
+}
+
+export function offlineSort(text: string): OfflineSort {
   const seen = new Set<string>();
   const items: SortItem[] = [];
+  const left: string[] = [];
   for (const raw of text.split(/\n|,|;/)) {
     const t = cut(clean(raw.replace(/^\s*(?:\d+[.)]|[-*•])\s+/, '')), LIMITS.TITLE_MAX);
     if (!t || seen.has(t.toLowerCase())) continue;
     seen.add(t.toLowerCase());
+    if (soundsLikeCrisis(t)) {
+      left.push(raw.trim());
+      continue;
+    }
     const bucket: Bucket = NOW_RE.test(t) ? 'now' : SOMEDAY_RE.test(t) ? 'someday' : 'soon';
     items.push({ title: t.charAt(0).toUpperCase() + t.slice(1), bucket, energy: 'medium', minutes: null });
     if (items.length >= LIMITS.ITEMS_MAX) break;
   }
-  return items;
+  return { items, concern: left.length > 0, left };
 }
 
 /* ---------------- the generated starter library ---------------- */

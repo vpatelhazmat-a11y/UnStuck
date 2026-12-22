@@ -27,7 +27,7 @@ Lilypip is an iPhone and Android app for people whose brain freezes when a task 
 
 **Works without the internet or AI**: rule-based sorting, 26 hand-written starter breakdowns plus a generated library of about 1,000 (`app/src/starters.json`, built by `npm run starters -w worker`), local check-ins. When AI is down, over quota or offline, the app says so in one line and carries on.
 
-**Safety**: if the AI flags someone may be in crisis, the app shows a calm safety card (988 in the US, findahelpline.com elsewhere) and never turns self-harm into a task.
+**Safety**: if someone may be in crisis, the app shows a calm safety card (988 in the US, findahelpline.com elsewhere) and never turns self-harm into a task or a step. The AI flags it, also when there was nothing else in the notepad. When the AI can't be reached, a short list of English phrases on the phone (`app/src/care.ts`) does the same, also for thoughts given to Siri, once the app opens. Words that don't become a task stay in the notepad.
 
 **Stage 3 additions**
 - **Backup and sync (Pro)**: encrypted on the phone with a key from a 28-character recovery code only the user holds; the server cannot read it. Restore on any phone with the code. A phone without Pro can still restore, but not upload.

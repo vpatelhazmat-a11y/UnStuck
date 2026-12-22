@@ -23,7 +23,7 @@ export function pauseAi(on: boolean): void {
   aiSwitched.emit();
 }
 
-/** Ask the AI. If it can't help, say why and what happens `instead`, and give back null. */
+/** Ask the AI. If it can't help, say why and what happens `instead` (or nothing, if that's empty), and give back null. */
 export async function tryAi<T>(call: () => Promise<T>, instead: string): Promise<T | null> {
   if (!aiAvailable()) return null;
   try {
@@ -45,6 +45,7 @@ const REASON: Readonly<Record<FailKind, string>> = {
 
 function explain(e: unknown, instead: string): void {
   roughPatch();
+  if (!instead) return;
   const kind = e instanceof ApiError ? e.kind : 'error';
   const text = `${REASON[kind]} ${instead}`;
   if (kind === 'quota' && !isPro()) toast(text, () => void openPaywall('Out of AI helps for today? Pro gives you 60 a day.'), 'Go Pro');
@@ -53,9 +54,12 @@ function explain(e: unknown, instead: string): void {
 
 let careShown = false;
 
-/** The safety card, when the AI thinks someone may be in crisis. Once per session. */
-export function maybeCare(concern: boolean): void {
-  if (!concern || careShown) return;
+/**
+ * The safety card, when someone may be in crisis. Once per session is enough,
+ * unless the card is the `onlyAnswer` to what they just did.
+ */
+export function maybeCare(concern: boolean, onlyAnswer = false): void {
+  if (!concern || (careShown && !onlyAnswer)) return;
   careShown = true;
   roughPatch();
   openSheet($('#careOv'), $('#careClose'));

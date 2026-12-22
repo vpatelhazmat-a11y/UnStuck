@@ -1,4 +1,4 @@
-import { nextStep, nextStepIndex, type Task } from '../model';
+import { nextStep, nextStepIndex, type Step, type Task } from '../model';
 import { CHEER } from '../pipLines';
 import { buzz } from '../platform';
 import { justGrew } from '../pond';
@@ -15,10 +15,16 @@ import { toast } from './toast';
 
 /** Crossing stones and finishing tasks: what happens on screen, from the hop to the confetti. */
 
+/** Stones Pip is hopping for. A second tap on one of them is a slip of the finger. */
+const inAir = new Set<Step>();
+let ticks = 0;
+
 /** Tick or untick one stone. */
 export async function toggleStone(t: Task, i: number): Promise<void> {
   const step = t.steps[i];
-  if (!step || isHopping()) return;
+  if (!step || inAir.has(step)) return;
+  inAir.add(step);
+  const tick = ++ticks;
   let today = 0;
   await hopAfter(() => {
     step.done = !step.done;
@@ -32,18 +38,20 @@ export async function toggleStone(t: Task, i: number): Promise<void> {
     save(t, step.done ? { just: i } : {});
     if (step.done) document.querySelector(`#fSteps li[data-i="${i}"]`)?.classList.add('popped');
   });
+  inAir.delete(step);
   if (!step.done) {
     drawRiver();
     return;
   }
-  cheer(t);
+  // After several quick ticks, only the last gets a cheer.
+  if (tick === ticks) cheer(t);
   if (today === 3) setTimeout(offerPro, 6500);
 }
 
-/** Tick the next stone of the task in focus. */
+/** Tick the next stone of the task in focus. Not while Pip is in the air: a double tap would tick two. */
 export async function crossNextStone(): Promise<void> {
   const t = focused();
-  if (t) await toggleStone(t, nextStepIndex(t));
+  if (t && !isHopping()) await toggleStone(t, nextStepIndex(t));
 }
 
 /** What Pip says after a stone, and the confetti when it was the last one. */

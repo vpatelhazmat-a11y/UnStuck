@@ -86,7 +86,11 @@ function playRiver(on: boolean): void {
 
 async function keepScreenOn(): Promise<void> {
   try {
-    if ('wakeLock' in navigator) screenLock = await navigator.wakeLock.request('screen');
+    if (!('wakeLock' in navigator)) return;
+    const lock = await navigator.wakeLock.request('screen');
+    // They may have got up before the phone answered.
+    if (sitting()) screenLock = lock;
+    else await lock.release();
   } catch {
     /* Low battery or not allowed. The screen dims as usual. */
   }

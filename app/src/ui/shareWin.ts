@@ -4,7 +4,7 @@ import { shareImage } from '../native';
 import { moments, saveMoments } from '../progress';
 import { cardText, drawCard, type WinCard } from '../share';
 import { tally } from '../totals';
-import { closeSheet, openSheet } from './sheets';
+import { closeWhenDone, openSheet } from './sheets';
 import { toast } from './toast';
 import { currentLook } from './wardrobe';
 
@@ -46,7 +46,7 @@ async function send(): Promise<void> {
   tally('share');
   moments.shy = 0;
   saveMoments();
-  closeSheet();
+  closeWhenDone($('#shareOv'));
   if (how === 'saved') toast('Saved the picture to your downloads.');
 }
 

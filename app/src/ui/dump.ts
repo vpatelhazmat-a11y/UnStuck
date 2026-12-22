@@ -8,7 +8,8 @@ import { dropSample, persist, redraw, state } from '../state';
 import { plural } from '../text';
 import { tally } from '../totals';
 import { aiAvailable, maybeCare, tryAi } from './ai';
-import { say } from './river';
+import { releaseBubble, say } from './river';
+import { anySheetOpen } from './sheets';
 import { toast } from './toast';
 
 /** The notepad: a brain dump goes in, tasks in piles come out. */
@@ -18,7 +19,7 @@ let sorting = false;
 
 export function goToNotepad(): void {
   scrollToElement($('#dumpP'), 'center');
-  setTimeout(() => box.focus({ preventScroll: true }), reducedMotion() ? 0 : 400);
+  setTimeout(() => anySheetOpen() || box.focus({ preventScroll: true }), reducedMotion() ? 0 : 400);
 }
 
 /** Put words in the notepad, after anything already there. */
@@ -40,7 +41,8 @@ async function sortDump(e: Event): Promise<void> {
   if (sorting) return;
   const typed = box.value;
   const text = typed.trim();
-  if (!offlineSort(text).length) {
+  const rules = offlineSort(text);
+  if (!rules.items.length && !rules.concern) {
     box.focus();
     say('Pop anything in the notepad first. Messy is perfect.');
     return;
@@ -55,27 +57,45 @@ async function sortDump(e: Event): Promise<void> {
     for (const pile of $$('#board .cards')) pile.insertAdjacentHTML('afterbegin', '<div class="skel"></div>');
   }
   const existing = (state.sample ? [] : state.tasks.filter((t) => !t.done)).map((t) => t.title).slice(0, LIMITS.EXISTING_MAX);
-  const answer = await tryAi(() => api.sort({ text, existing }), 'Sorted with simple rules instead.');
-  const byAi = Boolean(answer?.items.length);
-  const from = box.getBoundingClientRect();
-  const fresh = addTasks(byAi ? answer!.items : offlineSort(text));
+  const answer = await tryAi(() => api.sort({ text, existing }), rules.concern ? '' : 'Sorted with simple rules instead.');
+  const { items, concern } = answer ?? rules;
   showSorting(false);
+  if (items.length) fileAway(items, typed, answer ? 'ai' : 'rules', answer ? [] : rules.left);
+  else {
+    // The words stay in the notepad, because nothing was made of them.
+    releaseBubble();
+    redraw();
+    if (!concern)
+      say(
+        {
+          text: 'I didn’t find a new task in there. Sometimes a brain just needs to say it.',
+          act: ['Add it anyway', () => fileAway(rules.items, typed, 'rules')],
+        },
+        { ttl: 14000 },
+      );
+  }
+  maybeCare(concern, !items.length);
+}
+
+/** Put sorted items in the piles, and take the words they came from (`typed`) out of the notepad, except the ones to `leave`. */
+function fileAway(items: readonly SortItem[], typed: string, sortedBy: 'ai' | 'rules', leave: readonly string[] = []): void {
+  const from = box.getBoundingClientRect();
+  const fresh = addTasks(items);
   // Keep anything typed while Pip was reading.
-  if (box.value.startsWith(typed)) box.value = box.value.slice(typed.length).trimStart();
+  if (box.value.startsWith(typed)) box.value = [...leave, box.value.slice(typed.length).trimStart()].filter(Boolean).join('\n');
   tally('dump');
   persist();
   redraw();
   void flyIn(fresh, from);
-  say(fresh.length ? sortedLine(fresh, byAi) : 'All of that is already in your piles. Tap one and we’ll cross it together.');
-  maybeCare(answer?.concern ?? false);
+  say(fresh.length ? sortedLine(fresh, sortedBy) : 'All of that is already in your piles. Tap one and we’ll cross it together.');
 }
 
-function sortedLine(fresh: readonly Task[], byAi: boolean): string {
+function sortedLine(fresh: readonly Task[], sortedBy: 'ai' | 'rules'): string {
   const dated = fresh.filter((t) => t.due).length;
   let due = '';
   if (dated === fresh.length) due = dated === 1 ? ', with a due date' : ', all with due dates';
   else if (dated) due = `, ${dated} with a due date`;
-  return `Sorted ${plural(fresh.length, 'thing')} into piles${due}. ${byAi ? 'Tap one and we’ll cross it together.' : 'Move any of them to the pile that fits.'}`;
+  return `Sorted ${plural(fresh.length, 'thing')} into piles${due}. ${sortedBy === 'ai' ? 'Tap one and we’ll cross it together.' : 'Move any of them to the pile that fits.'}`;
 }
 
 /** Put sorted items in the piles, skipping any already there. Gives back the new tasks. */
