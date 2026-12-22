@@ -61,7 +61,7 @@ ${fence(req.text)}
 ${existing}
 </already_on_list>
 
-Rules: one item per distinct task, at most ${LIMITS.ITEMS_MAX}. Do not repeat anything already on the list. Title: a short action starting with a verb, under 60 characters, in the person's own words. bucket "now" = urgent, due within a day or two, or blocking something (at most 3 items); "soon" = this week or so; "someday" = no deadline. energy = how much mental effort it takes (low, medium or high). minutes = an honest whole-number estimate. Skip feelings or worries that are not tasks.`;
+Rules: one item per distinct task, at most ${LIMITS.ITEMS_MAX}. Do not repeat anything already on the list. Title: a short action starting with a verb, under 60 characters, in the person's own words. Keep any deadline they gave in the title, as they said it ("by Friday", "tomorrow"). bucket "now" = urgent, due within a day or two, or blocking something (at most 3 items); "soon" = this week or so; "someday" = no deadline. energy = how much mental effort it takes (low, medium or high). minutes = an honest whole-number estimate. Skip feelings or worries that are not tasks.`;
 }
 
 export function breakdownMessage(req: BreakdownRequest): string {

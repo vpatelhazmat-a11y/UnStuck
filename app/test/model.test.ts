@@ -4,6 +4,7 @@ import {
   buddyLine,
   dayString,
   daysUntil,
+  dueFromText,
   dueLabel,
   isDay,
   pickScore,
@@ -178,5 +179,45 @@ describe('due dates', () => {
     expect(pickScore({ ...t!, due: '2026-06-15' }, 'medium', () => 0, noon)).toBe(base + 5);
     expect(pickScore({ ...t!, due: '2026-06-16' }, 'medium', () => 0, noon)).toBe(base + 3);
     expect(pickScore({ ...t!, due: '2026-08-01' }, 'medium', () => 0, noon)).toBe(base);
+  });
+});
+
+describe('a deadline named in a thought', () => {
+  const tue = new Date(2026, 11, 22, 21, 30).getTime(); // Tuesday 22 December 2026, evening
+
+  it.each([
+    ['renew car registration before friday', '2026-12-25'],
+    ['Send the form by Monday!', '2026-12-28'],
+    ['slides due Thurs', '2026-12-24'],
+    ['dentist on Wednesday', '2026-12-23'],
+    ['hand in essay by Tuesday', '2026-12-22'],
+    ['call the bank tomorrow', '2026-12-23'],
+    ['pack the day after tomorrow', '2026-12-24'],
+    ['pay rent due today', '2026-12-22'],
+    ['book flights by Jan 5', '2027-01-05'],
+    ['book flights before 5th of January', '2027-01-05'],
+    ['return parcel by December 30th', '2026-12-30'],
+    ['pay rent by the 1st', '2027-01-01'],
+    ['invoice due the 28th', '2026-12-28'],
+    ['renew the lease by the 31st', '2026-12-31'],
+  ])('%s', (text, day) => expect(dueFromText(text, tue)).toBe(day));
+
+  it.each([
+    'learn piano',
+    'plan Friday drinks',
+    'reply to Priya about Saturday',
+    'pack for tomorrow’s trip',
+    'call mom back today',
+    'go to bed before sun comes up',
+    'fix the light on the 2nd floor',
+    'clean by the 3rd shelf',
+    'maybe a trip in May',
+    'by February 30',
+    'water plants on Mondays',
+  ])('leaves "%s" without a date', (text) => expect(dueFromText(text, tue)).toBeUndefined());
+
+  it('rolls over to a month that has the day', () => {
+    const lateFeb = new Date(2027, 1, 10, 12).getTime();
+    expect(dueFromText('report by the 30th', lateFeb)).toBe('2027-03-30');
   });
 });
