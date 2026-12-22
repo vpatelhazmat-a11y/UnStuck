@@ -166,3 +166,23 @@ test('a due date shows on the card, survives a reload, and can be cleared', asyn
   await page.locator('#fDue').fill('');
   await expect(page.locator('.card', { hasText: 'send the rent form' }).locator('.duetag')).toHaveCount(0);
 });
+
+test('a routine rests after it is done, and undo brings it back', async ({ page }) => {
+  await open(page);
+  await dump(page, ['take out the bins']);
+  await openTask(page, 'take out the bins');
+  await page.locator('#fRepeat').selectOption({ label: 'Every day' });
+  const card = page.locator('.card', { hasText: 'take out the bins' });
+  await expect(card).toContainText('Every day');
+  await page.locator('#fDone').click();
+  await expect(page.locator('#restList')).toContainText('Take out the bins');
+  await expect(page.locator('#restList')).toContainText('back tomorrow');
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#restList li')).toHaveCount(1);
+  await page.locator('#winsBtn').click();
+  await page.locator('[data-back]').click();
+  await page.locator('#winsClose').click();
+  await expect(card).toHaveCount(1);
+  await expect(page.locator('#restSec')).toBeHidden();
+});

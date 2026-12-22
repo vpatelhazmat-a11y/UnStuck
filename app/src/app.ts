@@ -7,6 +7,7 @@ import {
   BUCKET_INFO,
   CHEER,
   DAY,
+  dayString,
   daysUntil,
   dueLabel,
   isDay,
@@ -48,6 +49,7 @@ import { secrets } from './secrets';
 import { SyncCodeError, Syncer } from './sync';
 import { buzz, hideNativeSplash, onAppState, onBackButton, onOpenUrl, platform, setStatusBar } from './platform';
 import { chime, fanfare, plip, setSoundEnabled, soundEnabled, squeak, tone, unlockAudio } from './sound';
+import { REPEATS, isOpen, repeatValue, resting, spawnNext, toRepeat, unspawn, wakeLabel } from './routine';
 import * as store from './storage';
 import { blob, layout, pipPos, trailPath, type Layout, type Point } from './track';
 
@@ -800,6 +802,7 @@ function renderPlan(): void {
   requestAnimationFrame(segPill);
   $<HTMLSelectElement>('#fEnergy').value = t.energy;
   $<HTMLInputElement>('#fDue').value = t.due ?? '';
+  $<HTMLSelectElement>('#fRepeat').value = repeatValue(t.repeat);
   $<HTMLInputElement>('#fSpice').value = String(t.spice);
   $<HTMLSelectElement>('#fMode').value = t.mode;
   drawSpice();
@@ -826,11 +829,21 @@ function finishTask(t: Task): void {
   t.doneAt = now();
   stoneCrossed();
   setFocus(null);
+  const next = S.sample ? null : spawnNext(S.tasks, t, now());
   save(t);
-  say({ txt: `“${t.title}” is done. That’s a big pebble for the jar.`, act: ['See the jar', () => openWins()] }, { ttl: 8000 });
+  say(
+    {
+      txt: next
+        ? `“${t.title}” is done. It rests now and comes back ${wakeLabel(next.wake!, now())}.`
+        : `“${t.title}” is done. That’s a big pebble for the jar.`,
+      act: ['See the jar', () => openWins()],
+    },
+    { ttl: 8000 },
+  );
   toast(`Done: ${t.title}`, () => {
     t.done = false;
     delete t.doneAt;
+    unspawn(S.tasks, t, now());
     setFocus(t.id);
     save(t);
   });
@@ -838,21 +851,39 @@ function finishTask(t: Task): void {
 
 /* ---------------- piles ---------------- */
 
+const repeatName = (r: number[]): string => REPEATS.find((x) => x.v === repeatValue(r))?.n ?? 'Repeats';
+
+function tagsHtml(t: Task): string {
+  const tags: string[] = [];
+  if (t.repeat) tags.push(`<span class="duetag"><span aria-hidden="true">↻ </span>${esc(repeatName(t.repeat))}</span>`);
+  if (t.due) tags.push(`<span class="duetag${daysUntil(t.due, now()) <= 1 ? ' soon' : ''}">${esc(dueLabel(t.due, now()))}</span>`);
+  return tags.length ? `<span class="tags">${tags.join('')}</span>` : '';
+}
+
+/** The day the piles were last drawn for. */
+let shownDay = '';
+
 function renderBoard(): void {
+  shownDay = dayString(now());
   $('#sampleNote').hidden = !S.sample;
   $('#board').innerHTML = BUCKET_INFO.map((b) => {
-    const list = S.tasks.filter((t) => !t.done && t.bucket === b.k);
+    const list = S.tasks.filter((t) => isOpen(t, now()) && t.bucket === b.k);
     const cards = list.length
       ? list
           .map((t) => {
             const n = t.steps.length;
             const d = t.steps.filter((s) => s.done).length;
-            return `<article class="card${S.focus === t.id ? ' on' : ''}" data-id="${esc(t.id)}"><button class="tick" data-act="done" aria-label="Mark ${esc(t.title)} done" title="Mark done"></button><button class="open" data-act="open"><span class="t">${esc(t.title)}</span><span class="meta"><span class="en ${t.energy}" aria-hidden="true"><b></b><b></b><b></b></span>${ENERGY_LABEL[t.energy]}${t.minutes ? ` · ~${t.minutes} min` : ''}</span>${t.due ? `<span class="duetag${daysUntil(t.due, now()) <= 1 ? ' soon' : ''}">${esc(dueLabel(t.due, now()))}</span>` : ''}${n ? `<span class="bar" role="img" aria-label="${d} of ${n} steps done"><b style="width:${Math.round((d / n) * 100)}%"></b></span>` : ''}</button></article>`;
+            return `<article class="card${S.focus === t.id ? ' on' : ''}" data-id="${esc(t.id)}"><button class="tick" data-act="done" aria-label="Mark ${esc(t.title)} done" title="Mark done"></button><button class="open" data-act="open"><span class="t">${esc(t.title)}</span><span class="meta"><span class="en ${t.energy}" aria-hidden="true"><b></b><b></b><b></b></span>${ENERGY_LABEL[t.energy]}${t.minutes ? ` · ~${t.minutes} min` : ''}</span>${tagsHtml(t)}${n ? `<span class="bar" role="img" aria-label="${d} of ${n} steps done"><b style="width:${Math.round((d / n) * 100)}%"></b></span>` : ''}</button></article>`;
           })
           .join('')
       : `<p class="empty">${b.k === 'now' ? 'Nothing urgent. Lovely.' : b.k === 'soon' ? 'Clear for now.' : 'Nothing waiting. Dream bigger?'}</p>`;
     return `<section class="col" data-b="${b.k}"><h3>${b.n} <small>${b.s}</small><i>${list.length}</i></h3><div class="cards">${cards}</div></section>`;
   }).join('');
+  const rest = S.tasks.filter((t) => resting(t, now())).sort((a, b) => (a.wake! < b.wake! ? -1 : 1));
+  $('#restSec').hidden = !rest.length;
+  $('#restList').innerHTML = rest
+    .map((t) => `<li><button data-id="${esc(t.id)}"><b>${esc(t.title)}</b><span>back ${esc(wakeLabel(t.wake!, now()))}</span></button></li>`)
+    .join('');
 }
 
 function openFocus(id: string): void {
@@ -943,7 +974,7 @@ async function runPick(en: Energy): Promise<void> {
   if (picking) return;
   closePick();
   unlockAudio();
-  const open = S.tasks.filter((t) => !t.done);
+  const open = S.tasks.filter((t) => isOpen(t, now()));
   const win = pickTask(S.tasks, en);
   if (!win) {
     say('Nothing in your piles yet. Dump something in the notepad first.');
@@ -1320,6 +1351,24 @@ function wire(): void {
     save(t);
     if (t.due) say(daysUntil(t.due, now()) <= 1 ? 'Noted. I’ll keep this one near the top.' : 'Noted. I’ll nudge you the day before.', { ttl: 4000 });
   });
+  $('#fRepeat').innerHTML = REPEATS.map((r) => `<option value="${r.v}">${r.n}</option>`).join('');
+  $('#fRepeat').addEventListener('change', (e) => {
+    const t = byId(S.focus);
+    if (!t) return;
+    const r = toRepeat((e.target as HTMLSelectElement).value);
+    if (r) {
+      t.repeat = r;
+      say('A routine. Finish it, and it comes back on its next day.', { ttl: 5000 });
+    } else {
+      delete t.repeat;
+      delete t.wake;
+    }
+    save(t);
+  });
+  $('#restList').addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-id]');
+    if (b) openFocus(b.dataset.id!);
+  });
   $('#fEnergy').addEventListener('change', (e) => {
     const t = byId(S.focus);
     const v = (e.target as HTMLSelectElement).value;
@@ -1542,6 +1591,7 @@ function wire(): void {
       if (t) {
         t.done = false;
         delete t.doneAt;
+        unspawn(S.tasks, t, now());
         save(t);
         openWins();
       }
@@ -1706,7 +1756,7 @@ function stoneCrossed(): void {
 
 /** What Pip can point at right now. */
 function nudgeContext(): { ctx: NudgeContext; task?: string } {
-  const open = S.tasks.filter((t) => !t.done);
+  const open = S.tasks.filter((t) => isOpen(t, now()));
   const f = byId(S.focus);
   const started = (t: Task): boolean => t.steps.some((x) => x.done) && t.steps.some((x) => !x.done);
   const h = f && !f.done && started(f) ? f : open.find(started);
@@ -1821,7 +1871,7 @@ function publishWidgetsNow(): void {
     clearWidgets();
     return;
   }
-  const nowList = S.tasks.filter((t) => !t.done && t.bucket === 'now');
+  const nowList = S.tasks.filter((t) => isOpen(t, now()) && t.bucket === 'now');
   const f = byId(S.focus);
   const paused = !T.run && !T.done && T.left < T.total;
   publishWidgets({
@@ -2694,6 +2744,8 @@ export async function start(apiBase: string): Promise<void> {
   onOpenUrl((u) => openLink(u.host, u.pathname.replace(/^\//, '')));
   notify.onAction(onNotify);
   onAppState((active) => {
+    // A new day may have started while the app was away: routines wake, due labels move on.
+    if (active && shownDay !== dayString(now())) renderAll();
     if (!active) void planNudgesNow();
     else if (!S.sample) {
       noteActivity(N, now(), 'open');

@@ -78,6 +78,7 @@
     <div class="seg" id="fBucket" role="group" aria-label="When"><span class="segpill" aria-hidden="true"></span><button data-b="now">Now</button><button data-b="soon">Soon</button><button data-b="someday">Someday</button></div>
     <label class="duebox"><span>Due</span><input type="date" id="fDue" aria-label="Due date (optional)"></label>
     <select class="sel" id="fEnergy" aria-label="Energy needed"><option value="low">Low energy</option><option value="medium">Some energy</option><option value="high">High energy</option></select>
+    <select class="sel" id="fRepeat" aria-label="Repeats"></select>
     <button class="del" id="fDel">Delete task</button>
    </div>
    <ol id="fSteps"></ol>
@@ -104,6 +105,7 @@
 <section class="piles" id="piles" aria-labelledby="pilesH">
  <div class="bhead"><h2 id="pilesH">Your piles</h2><span class="samplenote" id="sampleNote" hidden>Sample tasks so you can try it. Your first brain dump replaces them. <button id="clearSample">Clear sample</button></span></div>
  <div class="board" id="board"></div>
+ <div class="rest" id="restSec" hidden><h3 id="restH">Resting routines</h3><ul id="restList" aria-labelledby="restH"></ul></div>
 </section>
 <p class="foot">Your piles are saved on this device. When Pip’s AI is offline, sorting and starter steps still work on your phone. Unstuck is a helper for getting started, not a treatment, and Pip is a frog, not a therapist.</p>
 </main>

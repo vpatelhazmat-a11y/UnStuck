@@ -82,6 +82,7 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 - A generator for an offline library of about 1,000 starter breakdowns (`npm run starters -w worker`); the app uses it once it has been run.
 - Optional sign-in with Apple (iPhone) or Google (Android) in Settings. A new phone signed in the same way restores the backup from the recovery code kept in iCloud Keychain or the Google account. In-app account deletion, as both stores require.
 - Pip's daily nudge: one smart notification a day, learned on the phone (best time, message kind and tone), with action buttons, quiet hours, back-off and a gentle permission ask after the first crossed stone.
+- Routines: tasks that come back every day, every weekday or on a chosen day, resting in between.
 - Optional due dates on tasks, shown on cards, favoured by Pip's pick, and nudged the day before.
 
 **Next**

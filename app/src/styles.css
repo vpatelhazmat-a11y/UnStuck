@@ -458,5 +458,16 @@ html.dark .pmsg.err,html.dark .sheet.ask .pmsg{color:#ff8a70}
 .duebox input{border:0;background:transparent;font:700 14px var(--txt);color:inherit;min-height:44px;padding:0 8px;border-radius:99px;cursor:pointer}
 .duebox input:focus-visible{outline:3px solid var(--cobalt);outline-offset:2px}
 html.dark .duebox input{color-scheme:dark}
-.duetag{display:inline-block;align-self:flex-start;width:fit-content;margin-top:6px;padding:2px 10px;border-radius:99px;font:800 12px/1.6 var(--disp);background:color-mix(in srgb,var(--ink) 8%,transparent)}
+/* Without the "smaller" button there is room for the step and its ✕ on one line. */
+#fSteps li:not(:has(.split)){flex-wrap:nowrap}
+#fSteps li:not(:has(.split)) .st{flex:1 1 0;min-width:0}
+@media (max-width:560px){.frow .sel{flex:1 1 130px;min-width:0;padding-left:14px;padding-right:32px!important;background-position:right 12px center!important}}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.duetag{display:inline-block;padding:2px 10px;border-radius:99px;font:800 12px/1.6 var(--disp);background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .duetag.soon{background:#ffd84d;color:#14110f}
+.rest{margin-top:22px}
+.rest h3{font:800 16px/1.3 var(--disp);margin:0 0 10px}
+.rest ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px}
+.rest button{display:flex;align-items:baseline;gap:10px;min-height:44px;padding:10px 18px;border:0;border-radius:99px;background:var(--panel);text-align:left;cursor:pointer}
+.rest button b{font:800 15px/1.3 var(--disp)}
+.rest button span{color:var(--mute);font-size:14px}

@@ -192,7 +192,23 @@ export class Clock {
 /* ---------------- sync state and merge rules ---------------- */
 
 /** The task fields that travel. `deleted` is added for tombstones. */
-export const TASK_FIELDS = ['title', 'bucket', 'energy', 'minutes', 'steps', 'spice', 'mode', 'done', 'doneAt', 'created', 'touched', 'starts', 'due'] as const;
+export const TASK_FIELDS = [
+  'title',
+  'bucket',
+  'energy',
+  'minutes',
+  'steps',
+  'spice',
+  'mode',
+  'done',
+  'doneAt',
+  'created',
+  'touched',
+  'starts',
+  'due',
+  'repeat',
+  'wake',
+] as const;
 
 /** Compile-time check: a field added to Task but not listed above would silently be lost on sync. */
 type Unsynced = Exclude<keyof Task, 'id' | (typeof TASK_FIELDS)[number]>;
