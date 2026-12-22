@@ -11,16 +11,23 @@ import {
 import { isProduction, type Env } from '../env';
 import { HttpError } from '../http';
 import { primaryBreaker, type CircuitBreaker } from './breaker';
+import { mockProvider } from './mock';
 import { MAX_TOKENS, SORT_SCHEMA, STEPS_SCHEMA, breakdownMessage, sortMessage, splitMessage } from './prompts';
-import { ProviderError, anthropicProvider, bedrockProvider, mockProvider, type AiCall, type Provider, type Usage } from './providers';
+import { ProviderError, anthropicProvider, bedrockProvider, type AiCall, type Failure, type Provider, type Usage } from './providers';
 
-export const PRIMARY_TIMEOUT_MS = 9_000;
-export const FALLBACK_TIMEOUT_MS = 9_000;
+const TIMEOUT_MS = 9_000;
+/** Only try the primary a second time when the first try failed this fast. */
+const RETRY_WITHIN_MS = 3_000;
 
 export interface RunMeta {
   via: 'primary' | 'fallback' | 'mock';
   usage: Usage | null;
   attempts: number;
+}
+
+export interface AiAnswer<T> {
+  result: T;
+  meta: RunMeta;
 }
 
 export interface Providers {
@@ -37,12 +44,20 @@ export function providersFor(env: Env): Providers {
   return { primary: anthropicProvider(env), fallback: bedrockProvider(env), mock: false };
 }
 
-const jitter = (): Promise<void> => new Promise((r) => setTimeout(r, 200 + Math.random() * 400));
+const RETRYABLE: ReadonlySet<Failure> = new Set(['busy', 'garbled']);
+/** Failures that say something about the provider's health, as opposed to this one question. */
+const OUTAGES: ReadonlySet<Failure> = new Set(['busy', 'timeout', 'rejected']);
+
+const failureOf = (e: unknown): Failure => (e instanceof ProviderError ? e.failure : 'busy');
+
+/** A short random pause, so phones that failed together don't all come back together. */
+const pause = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 200 + Math.random() * 400));
 
 /**
- * Ask the model, validating the answer. Order: primary, one retry if the
- * failure is worth retrying and time allows, then the fallback provider.
- * Throws HttpError('ai_unavailable') when nothing produced a usable answer.
+ * Ask the model and check the answer. The primary gets one quick retry when
+ * that could help, then the fallback provider has a go. Throws
+ * HttpError('ai_unavailable') when nobody gave a usable answer; the app then
+ * uses its own offline steps.
  */
 export async function runAi<T>(
   providers: Providers,
@@ -50,46 +65,40 @@ export async function runAi<T>(
   normalize: (raw: unknown) => T | null,
   breaker: CircuitBreaker = primaryBreaker,
   now: () => number = Date.now,
-): Promise<{ result: T; meta: RunMeta }> {
+): Promise<AiAnswer<T>> {
+  const { primary, fallback, mock } = providers;
   let attempts = 0;
-  const attempt = async (p: Provider, timeoutMs: number): Promise<{ result: T; usage: Usage | null }> => {
+  const ask = async (provider: Provider, via: RunMeta['via']): Promise<AiAnswer<T>> => {
     attempts++;
-    const out = await p(call, AbortSignal.timeout(timeoutMs));
-    const result = normalize(out.json);
-    if (result === null) throw new ProviderError('Model output did not match the expected shape.', true);
-    return { result, usage: out.usage };
+    const { json, usage } = await provider(call, AbortSignal.timeout(TIMEOUT_MS));
+    const result = normalize(json);
+    if (result === null) throw new ProviderError('Model output did not match the expected shape.', 'garbled');
+    return { result, meta: { via, usage, attempts } };
   };
 
-  if (providers.primary && !breaker.isOpen(now())) {
+  let failure: Failure = 'busy';
+  if (primary) {
     const started = now();
-    try {
-      const r = await attempt(providers.primary, PRIMARY_TIMEOUT_MS);
-      breaker.record(true, now());
-      return { result: r.result, meta: { via: providers.mock ? 'mock' : 'primary', usage: r.usage, attempts } };
-    } catch (e) {
-      breaker.record(false, now());
-      const err = e instanceof ProviderError ? e : new ProviderError('Unexpected AI error.', true);
-      const timedOut = /timed out/.test(err.message);
-      const elapsed = now() - started;
-      if (err.retryable && !timedOut && elapsed < 3_000 && !breaker.isOpen(now())) {
-        await jitter();
-        try {
-          const r = await attempt(providers.primary, PRIMARY_TIMEOUT_MS);
-          breaker.record(true, now());
-          return { result: r.result, meta: { via: providers.mock ? 'mock' : 'primary', usage: r.usage, attempts } };
-        } catch {
-          breaker.record(false, now());
-        }
+    const mayRetry = (): boolean => attempts < 2 && RETRYABLE.has(failure) && now() - started < RETRY_WITHIN_MS;
+    while (!breaker.isOpen(now()) && (attempts === 0 || mayRetry())) {
+      if (attempts > 0) await pause();
+      try {
+        const answer = await ask(primary, mock ? 'mock' : 'primary');
+        breaker.record(true, now());
+        return answer;
+      } catch (e) {
+        failure = failureOf(e);
+        breaker.record(!OUTAGES.has(failure), now());
       }
     }
   }
 
-  if (providers.fallback) {
+  // The fallback runs the same model, so it would decline the same question.
+  if (fallback && failure !== 'declined') {
     try {
-      const r = await attempt(providers.fallback, FALLBACK_TIMEOUT_MS);
-      return { result: r.result, meta: { via: 'fallback', usage: r.usage, attempts } };
+      return await ask(fallback, 'fallback');
     } catch {
-      /* fall through */
+      // Reported below, the same way as when there is no fallback.
     }
   }
 

@@ -9,12 +9,10 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
 import android.os.Process;
 import androidx.core.app.NotificationCompat;
-import androidx.core.app.NotificationManagerCompat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
@@ -109,12 +107,13 @@ public class ScrollCheck extends BroadcastReceiver {
     }
 
     static void set(Context ctx, boolean on) {
-        prefs(ctx).edit().putBoolean("on", on).apply();
-        if (on) arm(ctx);
-        else {
+        if (on) {
+            prefs(ctx).edit().putBoolean("on", true).apply();
+            arm(ctx);
+        } else {
+            prefs(ctx).edit().clear().apply();
             AlarmManager am = ctx.getSystemService(AlarmManager.class);
             if (am != null) am.cancel(lookIntent(ctx));
-            prefs(ctx).edit().clear().apply();
         }
     }
 
@@ -143,7 +142,7 @@ public class ScrollCheck extends BroadcastReceiver {
 
     private static void look(Context ctx) {
         PowerManager pm = ctx.getSystemService(PowerManager.class);
-        if (pm == null || !pm.isInteractive() || !allowed(ctx) || !UnstuckNativePlugin.canNotify(ctx)) return;
+        if (pm == null || !pm.isInteractive() || !allowed(ctx) || !Notices.allowed(ctx)) return;
         long now = System.currentTimeMillis();
         SharedPreferences p = prefs(ctx);
         String today = String.valueOf(Calendar.getInstance().get(Calendar.DAY_OF_YEAR));
@@ -172,7 +171,7 @@ public class ScrollCheck extends BroadcastReceiver {
             } else if (type == UsageEvents.Event.MOVE_TO_BACKGROUND) {
                 // Screens inside one app overlap: only the app in front leaving counts.
                 if (e.getPackageName().equals(front)) out.add(new Moment(e.getTimeStamp(), null));
-            } else if (type == 16) { // SCREEN_NON_INTERACTIVE, Android 9 and later
+            } else if (type == UsageEvents.Event.SCREEN_NON_INTERACTIVE) { // Only sent by Android 9 and later.
                 out.add(new Moment(e.getTimeStamp(), null));
             }
         }
@@ -181,31 +180,20 @@ public class ScrollCheck extends BroadcastReceiver {
 
     private static void show(Context ctx) {
         WidgetStore w = WidgetStore.load(ctx);
-        WidgetStore.Task t = w == null ? null : (w.focus != null ? w.focus : (w.now.isEmpty() ? null : w.now.get(0)));
+        WidgetStore.Task t = w == null ? null : w.current();
         int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        boolean late = hour >= 22 || hour < 6;
-        String title = ctx.getString(late ? R.string.scroll_late_title : R.string.scroll_title);
-        String body = late
-            ? ctx.getString(R.string.scroll_late_body)
-            : t != null && t.next != null ? ctx.getString(R.string.scroll_step, t.next) : ctx.getString(R.string.scroll_body);
-        String link = late || t == null ? "unstuck://home" : "unstuck://task/" + Uri.encode(t.id);
-        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, "nudge")
-            .setSmallIcon(R.drawable.ic_stat_unstuck)
-            .setColor(0xFF2F45FF)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setAutoCancel(true)
-            // It's about right now. Later it would only be a telling-off.
-            .setTimeoutAfter(30 * MINUTE)
-            .setContentIntent(UnstuckNativePlugin.openIntent(ctx, link));
-        if (!late && t != null && t.next != null) b.addAction(0, ctx.getString(R.string.shortcut_start_long), UnstuckNativePlugin.openIntent(ctx, "unstuck://start"));
-        try {
-            NotificationManagerCompat.from(ctx).notify(NOTICE_ID, b.build());
-        } catch (SecurityException ignored) {
-            // Permission withdrawn between the check and the call.
+        NotificationCompat.Builder notice;
+        if (hour >= 22 || hour < 6) {
+            notice = Notices.nudge(ctx, ctx.getString(R.string.scroll_late_title), ctx.getString(R.string.scroll_late_body), "unstuck://home");
+        } else if (t == null || t.next == null) {
+            String link = t == null ? "unstuck://home" : MainActivity.taskLink(t.id);
+            notice = Notices.nudge(ctx, ctx.getString(R.string.scroll_title), ctx.getString(R.string.scroll_body), link);
+        } else {
+            notice = Notices.nudge(ctx, ctx.getString(R.string.scroll_title), ctx.getString(R.string.scroll_step, t.next), MainActivity.taskLink(t.id))
+                .addAction(0, ctx.getString(R.string.shortcut_start_long), MainActivity.linkIntent(ctx, "unstuck://start"));
         }
+        // It's about right now. Later it would only be a telling-off.
+        Notices.show(ctx, NOTICE_ID, notice.setTimeoutAfter(30 * MINUTE));
     }
 
     private static SharedPreferences prefs(Context ctx) {

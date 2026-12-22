@@ -1,27 +1,41 @@
 import { describe, expect, it } from 'vitest';
+import { DAY, dayString } from '../src/days';
+import type { Task } from '../src/model';
+import { actionsFor } from '../src/notify';
 import {
   COMEBACK_DAYS,
-  DAY,
-  SLOTS,
-  WINDOW,
   commit,
   freshState,
-  noteActivity,
   momentOf,
+  noteActivity,
   noteOpened,
   noteVisit,
+  nudgeContext,
   plan,
   reviveState,
   sampleBeta,
   settle,
+  SLOTS,
   tonight,
+  WINDOW,
   type NudgeContext,
   type NudgeState,
 } from '../src/nudge';
-import { actionsFor } from '../src/notify';
 import { rng } from '../src/track';
 
-const ctx: NudgeContext = { focus: { title: 'Do my taxes', step: 'open the tax folder' }, half: null, open: 4, yesterday: 0 };
+const usual: NudgeContext = {
+  focus: { id: 'task-1', title: 'Do my taxes', step: 'open the tax folder' },
+  half: null,
+  open: 4,
+  yesterday: 0,
+  week: 0,
+  due: null,
+};
+/** The same context on every day. */
+const always =
+  (over: Partial<NudgeContext> = {}) =>
+  (): NudgeContext => ({ ...usual, ...over });
+const ctx = always();
 /** Monday 15 June 2026, local time. */
 const at = (h: number, m = 0, day = 15): number => new Date(2026, 5, day, h, m).getTime();
 const hourOf = (t: number): number => new Date(t).getHours();
@@ -139,7 +153,7 @@ describe('Pip’s nudge engine', () => {
   it('points at the real next step when there is one', () => {
     const s = active(freshState(), at(7));
     s.msgs = { 'next.calm': { a: 50, b: 1 } };
-    const n = plan(s, { ...ctx, open: 0 }, at(7), rng(1), 'task-1')[0]!;
+    const n = plan(s, always({ open: 0 }), at(7), rng(1))[0]!;
     expect(n.fam).toBe('next');
     expect(n.kind).toBe('step');
     expect(n.task).toBe('task-1');
@@ -148,7 +162,7 @@ describe('Pip’s nudge engine', () => {
 
   it('asks for a brain dump when the piles are empty', () => {
     const s = active(freshState(), at(7));
-    const n = plan(s, { focus: null, half: null, open: 0, yesterday: 0 }, at(7), rng(1))[0]!;
+    const n = plan(s, always({ focus: null, open: 0 }), at(7), rng(1))[0]!;
     expect(n.fam).toBe('dump');
     expect(n.kind).toBe('dump');
   });
@@ -185,7 +199,7 @@ describe('Pip’s nudge engine', () => {
 
   it('puts a task due today or tomorrow first', () => {
     const s = active(freshState(), at(7));
-    const n = plan(s, { ...ctx, due: { title: 'Rent form', step: 'find the form', when: 'tomorrow' } }, at(7), rng(1), 'rent')[0]!;
+    const n = plan(s, always({ due: { id: 'rent', title: 'Rent form', step: 'find the form', when: 'tomorrow' } }), at(7), rng(1))[0]!;
     expect(n.fam).toBe('due');
     expect(n.kind).toBe('due');
     expect(n.task).toBe('rent');
@@ -196,7 +210,7 @@ describe('Pip’s nudge engine', () => {
     // Sunday is 21 June. Last here on Saturday.
     const s = active(freshState(), at(12, 0, 20));
     noteActivity(s, at(12, 0, 20), 'stone');
-    const p = plan(s, { ...ctx, week: 9 }, at(12, 5, 20), rng(1));
+    const p = plan(s, always({ week: 9 }), at(12, 5, 20), rng(1));
     expect(p[0]!.kind).toBe('recap');
     expect(new Date(p[0]!.at).getDay()).toBe(0);
     expect(hourOf(p[0]!.at)).toBe(18);
@@ -212,10 +226,10 @@ describe('Pip’s nudge engine', () => {
   it('keeps the recap to the time of day the person picked, and skips it in an empty week or when something is due', () => {
     const s = active({ ...freshState(), slot: 0 }, at(12, 0, 20));
     noteActivity(s, at(12, 0, 20), 'stone');
-    expect(hourOf(plan(s, { ...ctx, week: 2 }, at(12, 5, 20), rng(1))[0]!.at)).toBeLessThan(11);
-    expect(plan(s, { ...ctx, week: 0 }, at(12, 5, 20), rng(1))[0]!.kind).not.toBe('recap');
-    const due = { title: 'Rent form', step: null, when: 'tomorrow' as const };
-    expect(plan(s, { ...ctx, week: 2, due }, at(12, 5, 20), rng(1))[0]!.kind).toBe('due');
+    expect(hourOf(plan(s, always({ week: 2 }), at(12, 5, 20), rng(1))[0]!.at)).toBeLessThan(11);
+    expect(plan(s, always({ week: 0 }), at(12, 5, 20), rng(1))[0]!.kind).not.toBe('recap');
+    const due = { id: 'rent', title: 'Rent form', step: null, when: 'tomorrow' as const };
+    expect(plan(s, always({ week: 2, due }), at(12, 5, 20), rng(1))[0]!.kind).toBe('due');
   });
 
   it('learns weekends apart from weekdays', () => {
@@ -246,5 +260,71 @@ describe('Pip’s nudge engine', () => {
 
   it('knows which part of the day it is', () => {
     expect([at(9), at(12), at(15), at(18), at(9, 0, 20)].map(momentOf)).toEqual(['morning', 'midday', 'afternoon', 'evening', 'weekend']);
+  });
+
+  describe('words that are true on the day', () => {
+    const task = (id: string, over: Partial<Task> = {}): Task => ({
+      id,
+      title: id,
+      bucket: 'soon',
+      energy: 'medium',
+      minutes: null,
+      steps: [],
+      spice: 3,
+      mode: '',
+      done: false,
+      created: 0,
+      touched: 0,
+      ...over,
+    });
+    const crossed = (t: string, when: number) => ({ t, done: true, at: when });
+    const open = (t: string) => ({ t, done: false, at: 0 });
+
+    it('says today or tomorrow as it will be when the nudge arrives', () => {
+      const tasks = [task('Rent form', { due: dayString(at(12, 0, 17)) })];
+      expect(nudgeContext(tasks, null, at(9)).due).toBeNull();
+      expect(nudgeContext(tasks, null, at(9, 0, 16)).due).toMatchObject({ id: 'Rent form', when: 'tomorrow' });
+      expect(nudgeContext(tasks, null, at(9, 0, 17)).due).toMatchObject({ when: 'today' });
+      expect(nudgeContext(tasks, null, at(9, 0, 18)).due).toBeNull();
+    });
+
+    it('counts yesterday from the day the nudge arrives, not the day it was planned', () => {
+      const tasks = [task('Do my taxes', { steps: [crossed('a', at(10)), crossed('b', at(11)), open('c')] })];
+      expect(nudgeContext(tasks, 'Do my taxes', at(18))).toMatchObject({ yesterday: 0, week: 2, half: { step: 'c', left: 1 } });
+      expect(nudgeContext(tasks, 'Do my taxes', at(9, 0, 16)).yesterday).toBe(2);
+      expect(nudgeContext(tasks, 'Do my taxes', at(9, 0, 17)).yesterday).toBe(0);
+    });
+
+    it('leaves out finished tasks, and routines still resting that day', () => {
+      const tasks = [task('done', { done: true }), task('water plants', { repeat: [3], wake: dayString(at(12, 0, 17)) })];
+      expect(nudgeContext(tasks, 'done', at(9))).toMatchObject({ focus: null, open: 0 });
+      expect(nudgeContext(tasks, null, at(9, 0, 17)).open).toBe(1);
+    });
+
+    it('nudges the day before something is due, even if the app isn’t opened again', () => {
+      const s = active(freshState(), at(7));
+      // Due on Saturday the 20th, so the nudge belongs to Friday the 19th.
+      const tasks = [task('Rent form', { due: dayString(at(12, 0, 20)) })];
+      const p = plan(s, (t) => nudgeContext(tasks, null, t), at(7), rng(1));
+      const due = p.filter((n) => n.fam === 'due');
+      expect(due).toHaveLength(1);
+      expect(new Date(due[0]!.at).getDate()).toBe(19);
+      expect(due[0]!.body).toContain('tomorrow');
+      expect(due[0]!.task).toBe('Rent form');
+      // Still one a day at most.
+      const days = p.map((n) => new Date(n.at).toDateString());
+      expect(new Set(days).size).toBe(days.length);
+    });
+
+    it('holds those back too once three nudges in a row led to nothing', () => {
+      const s = active(freshState(), at(7));
+      s.ignored = 3;
+      const tasks = [task('Rent form', { due: dayString(at(12, 0, 20)) })];
+      expect(
+        plan(s, (t) => nudgeContext(tasks, null, t), at(7), rng(1))
+          .slice(1)
+          .some((n) => n.fam === 'due'),
+      ).toBe(false);
+    });
   });
 });

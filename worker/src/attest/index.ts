@@ -1,8 +1,9 @@
-import type { DeviceProof } from '@unstuck/shared';
-import { intVar, isProduction, type Env } from '../env';
+import { clientDataFor, type DeviceProof } from '@unstuck/shared';
+import { intVar, isProduction, listVar, type Env } from '../env';
 import { HttpError } from '../http';
-import { AttestError, verifyAssertion, verifyAttestation, type AppleConfig } from './apple';
-import { checkChallenge, clientDataFor } from './challenge';
+import { verifyAssertion, verifyAttestation, type AppleConfig } from './apple';
+import { checkChallenge } from './challenge';
+import { AttestError } from './error';
 import { verifyIntegrityToken, type GoogleConfig } from './google';
 
 /**
@@ -39,10 +40,7 @@ export function googleConfig(env: Env): GoogleConfig | null {
   return {
     packageName: env.ANDROID_PACKAGE,
     serviceAccountJson: env.GOOGLE_SERVICE_ACCOUNT_JSON,
-    certDigests: (env.ANDROID_CERT_SHA256 || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean),
+    certDigests: listVar(env.ANDROID_CERT_SHA256),
   };
 }
 
@@ -102,7 +100,7 @@ export async function verifyProof(opts: {
 }
 
 /** Does this refresh need fresh proof? */
-export function refreshNeedsProof(env: Env, platform: 'ios' | 'android' | 'web', binding: Binding | null, now: number): boolean {
+export function refreshNeedsProof(env: Env, binding: Binding | null, now: number): boolean {
   const mode = attestationMode(env);
   if (mode === 'off') return false;
   if (!binding) return mode === 'required';

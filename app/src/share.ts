@@ -1,3 +1,5 @@
+import { plural } from './text';
+
 /**
  * "Share a win": a picture drawn on the phone with a count, Pip and the app's
  * name. What the person was working on stays off it unless they switch it on.
@@ -20,8 +22,7 @@ export interface WinCard {
 export const CARD_W = 1080;
 export const CARD_H = 1350;
 
-export const cardHeadline = (c: Pick<WinCard, 'stones' | 'week'>): string =>
-  `${c.stones} ${c.stones === 1 ? 'stone' : 'stones'} ${c.week ? 'this week' : 'crossed'}.`;
+export const cardHeadline = (c: Pick<WinCard, 'stones' | 'week'>): string => `${plural(c.stones, 'stone')} ${c.week ? 'this week' : 'crossed'}.`;
 export const cardLine = (c: Pick<WinCard, 'title' | 'done'>): string =>
   c.title ? `“${c.title}” is done.` : c.done ? 'The thing I was avoiding is done.' : 'One tiny hop at a time.';
 
@@ -49,8 +50,8 @@ function pipImage(look: string): Promise<HTMLImageElement> {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-34 -74 68 78" width="680" height="780">${body.replace(/<g id="lookS">.*?<\/g>$/s, '')}${look}</svg>`;
   return new Promise((ok, no) => {
     const i = new Image();
-    i.onload = () => ok(i);
-    i.onerror = () => no(new Error('Could not draw Pip'));
+    i.addEventListener('load', () => ok(i));
+    i.addEventListener('error', () => no(new Error('Could not draw Pip')));
     i.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   });
 }

@@ -11,6 +11,11 @@ export function soundEnabled(): boolean {
   return enabled;
 }
 
+/** A phone call or another app's sound stops ours, and it stays stopped until it is asked to go on. */
+function wake(c: AudioContext): void {
+  if (c.state !== 'running') void c.resume().catch(() => {});
+}
+
 /** Browsers only allow audio after a tap; call this from a user gesture. */
 export function unlockAudio(): void {
   try {
@@ -19,7 +24,7 @@ export function unlockAudio(): void {
       if (!Ctor) return;
       ctx = new Ctor();
     }
-    if (ctx.state === 'suspended') void ctx.resume();
+    wake(ctx);
   } catch {
     /* no audio on this device */
   }
@@ -28,6 +33,7 @@ export function unlockAudio(): void {
 export function tone(f1: number, f2: number, dur: number, vol = 0.16, type: OscillatorType = 'sine', delay = 0): void {
   if (!enabled || !ctx) return;
   try {
+    wake(ctx);
     const t0 = ctx.currentTime + delay;
     const o = ctx.createOscillator();
     const g = ctx.createGain();

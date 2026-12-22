@@ -16,10 +16,11 @@
     "postinstall": "patch-package",
     "dev:api": "npm run dev -w worker",
     "dev:app": "npm run dev -w app",
+    "lint": "oxlint",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build -w app",
-    "check": "npm run typecheck && npm test && npm run build",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "format": "prettier --write \"**/*.{ts,mjs,json,css,html,md}\"",
     "format:check": "prettier --check \"**/*.{ts,mjs,json,css,html,md}\""
   },
@@ -28,6 +29,8 @@
     "workerd@1.20261210.1": true
   },
   "devDependencies": {
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
     "patch-package": "8.0.1",
     "prettier": "~3.10.3"
   },

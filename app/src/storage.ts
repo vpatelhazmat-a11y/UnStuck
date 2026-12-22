@@ -76,7 +76,7 @@ export function remove(key: Key): void {
 
 /** Write anything still waiting. Call when the app goes to the background. */
 export function flush(): void {
-  for (const [key, t] of [...pending]) {
+  for (const [key, t] of pending) {
     clearTimeout(t);
     pending.delete(key);
     Preferences.set({ key: PREFIX + key, value: JSON.stringify(cache.get(key)) }).catch((e: unknown) => saveError?.(e));
@@ -89,7 +89,7 @@ export function flush(): void {
  */
 export async function eraseUserData(): Promise<void> {
   const keep = new Set<Key>(['device', 'token', 'attestKey', 'pro']);
-  for (const [k, t] of [...pending]) {
+  for (const [k, t] of pending) {
     clearTimeout(t);
     pending.delete(k);
   }

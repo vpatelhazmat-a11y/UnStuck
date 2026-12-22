@@ -8,7 +8,6 @@ import WidgetKit
 /// `GenericAttributes` with string values. The keys are set in app/src/native.ts:
 /// state ("running" | "paused" | "done"), endsAt and startedAt (ms since 1970),
 /// left and total (seconds), task and step.
-@available(iOS 16.2, *)
 struct TimerState {
     let state: String
     let end: Date
@@ -45,12 +44,11 @@ struct TimerState {
     }
 }
 
-@available(iOS 16.2, *)
 private struct Countdown: View {
     let s: TimerState
     var body: some View {
         if s.running {
-            Text(timerInterval: Date()...s.end, countsDown: true)
+            Text(timerInterval: s.start...s.end, countsDown: true)
                 .monospacedDigit()
         } else if s.state == "paused" {
             Text(Brand.clock(s.left)).monospacedDigit()
@@ -60,7 +58,6 @@ private struct Countdown: View {
     }
 }
 
-@available(iOS 16.2, *)
 struct TimerLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: GenericAttributes.self) { context in

@@ -32,16 +32,16 @@ Open http://localhost:5173. The mock AI gives predictable answers, so you can tr
 ## Checks
 
 ```bash
-npm run check          # typecheck + all tests + production build
+npm run check          # linter + typecheck + all tests + production build
 npm run smoke -w worker -- http://localhost:8787    # end-to-end against a running backend
 npm run loadtest -w worker -- --users 1000          # a crowd against a running local backend
 ```
 
 | Suite                     | What it proves                                                                                                    |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `shared` (13 tests)       | Every AI answer is cleaned, capped and typed before anyone sees it; requests are validated.                       |
-| `worker` (127 tests)      | Tokens, quotas, refunds, fallbacks, kill switches, the daily AI ceiling, backup size limits, RevenueCat, sync, sign-in, App Attest on genuine Apple data, Play Integrity. |
-| `app` (137 tests)         | API client retries, errors and device checks, offline sorting, starter steps, routines, nudges, Pro offers, the inbox from widgets and Siri, data recovery, encrypted backup and two-phone sync. |
+| `shared`       | Every AI answer is cleaned, capped and typed before anyone sees it; requests are validated.                       |
+| `worker`      | Tokens, quotas, refunds, fallbacks, kill switches, the daily AI ceiling, backup size limits, RevenueCat, sync, sign-in, App Attest on genuine Apple data, Play Integrity. |
+| `app`         | API client retries, errors and device checks, offline sorting, starter steps, routines, nudges, Pro offers, the inbox from widgets and Siri, data recovery, encrypted backup and two-phone sync. |
 
 ## Running on a phone
 
@@ -57,7 +57,7 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 **Stage 1: the app and backend**
 
 - The full app experience moved into a real codebase, with fonts bundled (no Google Fonts), a strict Content-Security-Policy, safe rendering of all user and AI text, native haptics, status bar, splash, Android back button and app icons.
-- Works completely offline: rule-based sorting, a library of starter breakdowns for 26 common tasks, local body-double check-ins. When AI is down, over quota or offline, the app says so in one line and carries on.
+- Works completely offline: rule-based sorting, a library of starter breakdowns for 28 common tasks, local body-double check-ins. When AI is down, over quota or offline, the app says so in one line and carries on.
 - A calm safety card (988 and findahelpline.com) when Pip's AI flags that someone may be in crisis.
 - The backend from the research plan: one Durable Object per user (quota, Pro status, sync), D1 for global switches, per-device burst limits, Claude Haiku 5.5 with prompt caching, low effort, no thinking and structured JSON, a circuit breaker, optional Amazon Bedrock fallback, a RevenueCat webhook, account data deletion, and structured logs that never contain user text.
 
@@ -79,7 +79,7 @@ For a phone build that talks to a server, set `VITE_API_URL` in `app/.env.local`
 - Privacy policy and terms served by the backend at `/privacy` and `/terms`, linked from the paywall and Settings.
 - Store listing text, screenshot plan and privacy-label answers in [docs/STORE.md](docs/STORE.md).
 - The device sign-in token lives in the Keychain/Keystore.
-- Browser end-to-end tests (Playwright, 56 tests on desktop and phone sizes, including accessibility checks) run in CI.
+- Browser end-to-end tests (Playwright, on desktop and phone sizes, including accessibility checks) run in CI.
 - A generator for an offline library of about 1,000 starter breakdowns (`npm run starters -w worker`); the app uses it once it has been run.
 - Optional sign-in with Apple (iPhone) or Google (Android) in Settings. A new phone signed in the same way restores the backup from the recovery code kept in iCloud Keychain or the Google account. In-app account deletion, as both stores require.
 - Pip's daily nudge: one smart notification a day, learned on the phone (best time, message kind and tone), with action buttons, quiet hours, back-off and a gentle permission ask after the first crossed stone.

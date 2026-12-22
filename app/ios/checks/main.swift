@@ -31,6 +31,9 @@ let old = """
 let before = try! JSONDecoder().decode(WidgetData.self, from: Data(old.utf8))
 check(before.ticking(task: "a", step: "one")?.focus?.done == 1, "a snapshot from an older version still works")
 
+let timer = WidgetData.Timer(state: "running", endsAt: 0, left: 0, total: -5)
+check(timer.span.lowerBound <= timer.span.upperBound, "a broken timer can't run backwards, which would crash the widget")
+
 let suite = "lilypip.checks.\(UUID().uuidString)"
 let store = UserDefaults(suiteName: suite)!
 Inbox.add(["op": "tick", "task": "a", "step": "later"], to: store, at: Date(timeIntervalSince1970: 200))
@@ -38,10 +41,11 @@ Inbox.add(["op": "add", "text": "first"], to: store, at: Date(timeIntervalSince1
 let notes = Inbox.take(from: store)
 check(notes.count == 2 && notes[0]["text"] as? String == "first" && notes[0]["at"] as? Double == 100_000, "notes come back oldest first, with their time")
 check(Inbox.take(from: store).isEmpty, "reading empties the inbox")
-for i in 0..<60 { Inbox.add(["op": "start", "n": i], to: store) }
+let kept = (0..<60).filter { Inbox.add(["op": "start", "n": $0], to: store) }
+check(kept.count == Inbox.maxNotes, "a note that doesn't fit is reported, not lost in silence")
 check(Inbox.take(from: store).count == Inbox.maxNotes, "the inbox stops growing at its limit")
-Inbox.add(["op": "add", "text": String(repeating: "x", count: Inbox.maxBytes)], to: store)
-check(Inbox.take(from: store).isEmpty, "an oversized note is refused")
+let huge = Inbox.add(["op": "add", "text": String(repeating: "x", count: Inbox.maxBytes)], to: store)
+check(!huge && Inbox.take(from: store).isEmpty, "an oversized note is refused")
 store.removePersistentDomain(forName: suite)
 
 exit(failed == 0 ? 0 : 1)

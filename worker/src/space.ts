@@ -1,6 +1,8 @@
+import { SYNC_LIMITS, type Change, type Fields } from '@unstuck/shared';
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env';
-import { SYNC_LIMITS, mergeFields, type Change, type Fields } from './sync';
+import { sameSecret } from './lib/encoding';
+import { mergeFields } from './sync';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const IDLE_MS = SYNC_LIMITS.IDLE_DELETE_DAYS * DAY_MS;
@@ -8,14 +10,6 @@ const IDLE_MS = SYNC_LIMITS.IDLE_DELETE_DAYS * DAY_MS;
 /** Rows travel as a JSON string: field values are arbitrary JSON, which RPC types cannot describe. */
 export type SpaceSyncResult =
   { ok: true; seq: number; rowsJson: string; more: boolean; applied: number } | { ok: false; code: 'not_found' | 'forbidden' | 'full' };
-
-/** Constant-time comparison of two hex strings of equal length. */
-function sameHex(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
-}
 
 /**
  * One encrypted backup. Its name is derived on the device from the user's
@@ -69,7 +63,7 @@ export class BackupSpace extends DurableObject<Env> {
       this.setMeta('created', String(now));
       return 'ok';
     }
-    return sameHex(stored, keyHash) ? 'ok' : 'forbidden';
+    return sameSecret(stored, keyHash) ? 'ok' : 'forbidden';
   }
 
   /** Mark the backup as used and push its idle deletion date forward. Once a day is enough for a 400-day limit. */
@@ -131,7 +125,7 @@ export class BackupSpace extends DurableObject<Env> {
   /** Delete the whole backup. Deleting one that does not exist succeeds, so a retry is harmless. */
   async erase(keyHash: string): Promise<{ ok: boolean }> {
     const stored = this.getMeta('key_hash');
-    if (stored && !sameHex(stored, keyHash)) return { ok: false };
+    if (stored && !sameSecret(stored, keyHash)) return { ok: false };
     await this.wipe();
     return { ok: true };
   }

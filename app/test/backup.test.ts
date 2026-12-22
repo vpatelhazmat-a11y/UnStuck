@@ -17,7 +17,7 @@ import {
   unsent,
 } from '../src/backup';
 import { newId, type Task } from '../src/model';
-import { memorySecrets } from '../src/secrets';
+import { memorySecrets } from './memorySecrets';
 import { SyncCodeError, Syncer, type SyncStatus } from '../src/sync';
 
 const task = (title: string, extra: Partial<Task> = {}): Task => ({
@@ -240,10 +240,10 @@ class FakeServer {
     if (sp.key !== req.key) throw Object.assign(new Error('forbidden'), { code: 'forbidden' });
     for (const c of req.changes) {
       const cur = sp.rows.get(c.id);
-      const fields: Fields = { ...(cur?.fields ?? {}) };
+      const fields: Fields = { ...cur?.fields };
       let changed = false;
       for (const [f, fv] of Object.entries(c.fields))
-        if (!fields[f] || fv.h > fields[f]!.h) {
+        if (!fields[f] || fv.h > fields[f].h) {
           fields[f] = fv;
           changed = true;
         }
@@ -425,6 +425,38 @@ describe('backup between two phones', () => {
     await tablet.syncer.run();
     expect(tablet.syncer.status.problem).toBe('gone');
     // Tasks stay on the phone.
+    expect(tablet.titles()).toEqual(['A']);
+  });
+
+  it('turning backup off while it runs leaves it off, with nothing taken in', async () => {
+    const server = new FakeServer();
+    const phone = new Phone(server);
+    const tablet = new Phone(server);
+    phone.tasks = [task('A')];
+    await tablet.syncer.join(await phone.syncer.enable());
+    phone.tasks.push(task('B'));
+    await phone.syncer.run();
+
+    // Hold the server's answer until backup has been turned off.
+    const sync = server.sync.bind(server);
+    let answer = (): void => {};
+    const waiting = new Promise<void>((asked) => {
+      server.sync = async (req, pro) => {
+        const response = await sync(req, pro);
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+          asked();
+        });
+        return response;
+      };
+    });
+    const running = tablet.syncer.run();
+    await waiting;
+    await tablet.syncer.disable(false);
+    answer();
+    await running;
+    expect(tablet.syncer.status).toMatchObject({ on: false, busy: false, problem: null, lastOk: null });
+    expect(tablet.state).toBeNull();
     expect(tablet.titles()).toEqual(['A']);
   });
 

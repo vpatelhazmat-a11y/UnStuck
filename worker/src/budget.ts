@@ -58,6 +58,7 @@ export function countAiCall(env: Env, now: number): void {
         seen = { day, calls, at: now };
         const ceiling = await ceilingFor(env, now);
         // Once each, so an alert on these lines doesn't repeat all day.
+        // oxlint-disable-next-line no-console
         if (ceiling && (calls === Math.ceil(ceiling * 0.8) || calls === ceiling)) console.warn(JSON.stringify({ alert: 'ai_ceiling', calls, ceiling }));
       } catch {
         // Losing a count is better than losing an answer.

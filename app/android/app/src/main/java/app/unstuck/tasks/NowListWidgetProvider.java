@@ -4,8 +4,6 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
-import android.net.Uri;
-import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -18,7 +16,7 @@ public class NowListWidgetProvider extends AppWidgetProvider {
     private static final int[] COUNTS = { R.id.n_count1, R.id.n_count2, R.id.n_count3 };
     private static final int[] TICKS = { R.id.n_tick1, R.id.n_tick2, R.id.n_tick3 };
 
-    static void refreshAll(Context ctx) {
+    static void refresh(Context ctx) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
         int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, NowListWidgetProvider.class));
         if (ids.length > 0) draw(ctx, mgr, ids);
@@ -31,9 +29,8 @@ public class NowListWidgetProvider extends AppWidgetProvider {
 
     private static void draw(Context ctx, AppWidgetManager mgr, int[] ids) {
         WidgetStore w = WidgetStore.load(ctx);
-        long nowMs = System.currentTimeMillis();
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_now);
-        v.setOnClickPendingIntent(R.id.n_root, UnstuckNativePlugin.openIntent(ctx, "unstuck://add"));
+        v.setOnClickPendingIntent(R.id.n_root, MainActivity.linkIntent(ctx, "unstuck://add"));
 
         int count = w == null ? 0 : w.nowCount;
         if (count > 0) {
@@ -64,31 +61,11 @@ public class NowListWidgetProvider extends AppWidgetProvider {
             }
             v.setTextViewText(COUNTS[i], t.total > 0 ? t.done + "/" + t.total : "");
             v.setContentDescription(ROWS[i], t.total > 0 ? ctx.getString(R.string.widget_row_desc, t.title, t.done, t.total) : t.title);
-            v.setOnClickPendingIntent(ROWS[i], UnstuckNativePlugin.openIntent(ctx, "unstuck://task/" + Uri.encode(t.id)));
+            v.setOnClickPendingIntent(ROWS[i], MainActivity.linkIntent(ctx, MainActivity.taskLink(t.id)));
         }
         v.setViewVisibility(R.id.n_empty, shown == 0 ? View.VISIBLE : View.GONE);
 
-        WidgetStore.Timer t = w == null ? null : w.timer;
-        if (t != null && t.runningAt(nowMs)) {
-            v.setViewVisibility(R.id.n_timer, View.VISIBLE);
-            v.setViewVisibility(R.id.n_timer_text, View.GONE);
-            v.setChronometer(R.id.n_timer, SystemClock.elapsedRealtime() + (t.endsAt - nowMs), null, true);
-            v.setChronometerCountDown(R.id.n_timer, true);
-            v.setOnClickPendingIntent(R.id.n_timer, UnstuckNativePlugin.openIntent(ctx, "unstuck://timer"));
-            UnstuckWidgetProvider.scheduleRedraw(ctx, t.endsAt);
-        } else {
-            v.setChronometer(R.id.n_timer, SystemClock.elapsedRealtime(), null, false);
-            v.setViewVisibility(R.id.n_timer, View.GONE);
-            if (t != null) {
-                v.setTextViewText(
-                    R.id.n_timer_text,
-                    "paused".equals(t.state) ? ctx.getString(R.string.widget_paused, UnstuckNativePlugin.clock(t.left)) : ctx.getString(R.string.widget_times_up)
-                );
-                v.setViewVisibility(R.id.n_timer_text, View.VISIBLE);
-            } else {
-                v.setViewVisibility(R.id.n_timer_text, View.GONE);
-            }
-        }
+        UnstuckWidgetProvider.drawTimer(ctx, v, w == null ? null : w.timer, R.id.n_timer, R.id.n_timer_text);
 
         for (int id : ids) mgr.updateAppWidget(id, v);
     }

@@ -9,10 +9,9 @@ import WidgetKit
 
 /// The app's own small native plugin (JS name "UnstuckNative", see app/src/native.ts).
 ///
-/// On iPhone it only hands the widget snapshot to the UnstuckWidgets extension
-/// through the shared App Group. The Lock Screen timer is a Live Activity started
-/// by capacitor-live-activity, so `showTimer` and `hideTimer` are Android-only and
-/// resolve without doing anything here.
+/// It hands the widget snapshot to the UnstuckWidgets extension through the shared
+/// App Group, and passes on what was done outside the app. The Lock Screen timer is
+/// a Live Activity, started by capacitor-live-activity.
 ///
 /// It also does the optional Sign in with Apple, and keeps the backup's recovery
 /// code in the person's iCloud Keychain (a synchronizable keychain item), so a new
@@ -24,11 +23,7 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "setWidgetData", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "takeInbox", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "cancelSnooze", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "showTimer", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "hideTimer", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "signInWithApple", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "signInWithGoogle", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getSyncedSecret", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSyncedSecret", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "removeSyncedSecret", returnType: CAPPluginReturnPromise),
@@ -38,9 +33,6 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "shareImage", returnType: CAPPluginReturnPromise),
     ]
 
-    /// Must match the App Group in App.entitlements and UnstuckWidgets.entitlements.
-    static let appGroup = "group.app.unstuck.tasks"
-    static let key = "widget.v1"
     /// A snapshot is a few hundred bytes; refuse anything absurd rather than bloat shared storage.
     static let maxBytes = 16 * 1024
 
@@ -49,12 +41,12 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("Bad widget data")
             return
         }
-        guard let defaults = UserDefaults(suiteName: Self.appGroup) else {
+        guard let defaults = UserDefaults(suiteName: WidgetData.appGroup) else {
             // App Group missing (for example an unsigned simulator build): widgets just stay empty.
             call.resolve()
             return
         }
-        defaults.set(json, forKey: Self.key)
+        defaults.set(json, forKey: WidgetData.key)
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
     }
@@ -77,9 +69,6 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func takeInbox(_ call: CAPPluginCall) {
         call.resolve(["ops": Inbox.take()])
     }
-
-    /// Only Android keeps its own snooze; here it's an ordinary pending notification.
-    @objc func cancelSnooze(_ call: CAPPluginCall) { call.resolve() }
 
     // MARK: Notifications
 
@@ -119,7 +108,7 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
                 call.resolve(["ok": false])
                 return
             }
-            SKStoreReviewController.requestReview(in: scene)
+            AppStore.requestReview(in: scene)
             call.resolve(["ok": true])
         }
     }
@@ -150,9 +139,6 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
             host.present(sheet, animated: true)
         }
     }
-
-    @objc func showTimer(_ call: CAPPluginCall) { call.resolve() }
-    @objc func hideTimer(_ call: CAPPluginCall) { call.resolve() }
 
     // MARK: Sign in with Apple
 
@@ -198,11 +184,6 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// Google sign-in is offered on Android only; iPhone uses Sign in with Apple.
-    @objc func signInWithGoogle(_ call: CAPPluginCall) {
-        call.unavailable("Sign in with Google is not offered on iPhone.")
-    }
-
     // MARK: Recovery code in iCloud Keychain
 
     static let keychainService = "app.unstuck.tasks.sync"
@@ -236,12 +217,15 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("Bad value")
             return
         }
-        SecItemDelete(Self.baseQuery() as CFDictionary)
-        var add = Self.baseQuery()
-        add[kSecValueData as String] = data
-        // Synchronizable items can't be "this device only"; available once the phone has been unlocked.
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        let status = SecItemAdd(add as CFDictionary, nil)
+        // Changed in place, never deleted first: if saving fails, the old code is still there.
+        var status = SecItemUpdate(Self.baseQuery() as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if status == errSecItemNotFound {
+            var add = Self.baseQuery()
+            add[kSecValueData as String] = data
+            // Synchronizable items can't be "this device only"; available once the phone has been unlocked.
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            status = SecItemAdd(add as CFDictionary, nil)
+        }
         if status == errSecSuccess {
             call.resolve()
         } else {

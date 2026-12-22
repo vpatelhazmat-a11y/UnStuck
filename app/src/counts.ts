@@ -1,5 +1,5 @@
-import { COUNT_DAYS_MAX, COUNT_MAX, type CountMetric, type CountStage, type CountsDay, type CountsReport } from '@unstuck/shared';
-import { dayString } from './model';
+import { COUNT_DAYS_MAX, COUNT_MAX, type CountMetric, type CountsDay, type CountsReport, type CountStage } from '@unstuck/shared';
+import { DAY, dayString } from './days';
 
 /**
  * Anonymous daily totals, only for people who said yes. Nothing is even counted
@@ -18,7 +18,6 @@ export interface Counts {
   sent: number;
 }
 
-const DAY = 864e5;
 export const SEND_EVERY = 3 * 36e5;
 
 export const freshCounts = (now: number): Counts => ({ v: 1, yes: null, from: dayString(now), days: {}, sent: 0 });

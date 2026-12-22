@@ -4,7 +4,6 @@ import WidgetKit
 // Siri, Shortcuts and Spotlight. The app's code runs in a web view that isn't
 // loaded here, so these read the widget snapshot and leave notes in the inbox.
 
-@available(iOS 16.0, *)
 struct AddThoughtIntent: AppIntent {
     static let title: LocalizedStringResource = "Add a thought"
     static let description = IntentDescription("Drops a thought in your Lilypip piles without opening the app.")
@@ -15,12 +14,13 @@ struct AddThoughtIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let thought = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !thought.isEmpty else { return .result(dialog: "Nothing to add. That’s fine too.") }
-        Inbox.add(["op": "add", "text": String(thought.prefix(1000))])
+        guard Inbox.add(["op": "add", "text": String(thought.prefix(1000))]) else {
+            return .result(dialog: "I couldn’t keep that one. Open Lilypip and tell me there.")
+        }
         return .result(dialog: "Got it. It’s in your piles, so you can stop holding it.")
     }
 }
 
-@available(iOS 16.0, *)
 struct NextStepIntent: AppIntent {
     static let title: LocalizedStringResource = "What’s my next step"
     static let description = IntentDescription("Says the one small thing to do next.")
@@ -28,8 +28,7 @@ struct NextStepIntent: AppIntent {
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let data = WidgetData.load()
-        guard let task = data?.focus ?? data?.now.first else {
+        guard let task = WidgetData.load()?.current else {
             return .result(dialog: "Nothing in Now. Tell me what’s on your mind and I’ll keep it.")
         }
         guard let next = task.next else {
@@ -39,15 +38,13 @@ struct NextStepIntent: AppIntent {
     }
 }
 
-@available(iOS 16.0, *)
 struct TickNextIntent: AppIntent {
     static let title: LocalizedStringResource = "Tick off my step"
     static let description = IntentDescription("Ticks the step you’re on.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let data = WidgetData.load()
-        guard let task = data?.focus ?? data?.now.first, let step = task.next, let after = Inbox.tick(task: task.id, step: step) else {
+        guard let task = WidgetData.load()?.current, let step = task.next, let after = Inbox.tick(task: task.id, step: step) else {
             return .result(dialog: "There’s no step to tick right now.")
         }
         WidgetCenter.shared.reloadAllTimelines()
@@ -56,7 +53,6 @@ struct TickNextIntent: AppIntent {
     }
 }
 
-@available(iOS 16.0, *)
 struct StartFiveIntent: AppIntent {
     static let title: LocalizedStringResource = "Start five minutes"
     static let description = IntentDescription("Opens Lilypip and starts the five-minute timer.")

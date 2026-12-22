@@ -1,7 +1,7 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
-import type { Plan } from './nudge';
-import { nudgeIds, SNOOZE_ID, tonight } from './nudge';
+import { DAY } from './days';
 import { cancelNativeSnooze } from './native';
+import { nudgeIds, SNOOZE_ID, tonight, type Plan } from './nudge';
 import { isNative, platform } from './platform';
 
 /**
@@ -13,7 +13,6 @@ import { isNative, platform } from './platform';
 
 const TIMER_ID = 1001;
 const TRIAL_ID = 2001;
-const DAY = 864e5;
 
 export type Permission = 'granted' | 'denied' | 'prompt';
 
@@ -210,7 +209,7 @@ export const notify = {
     if ((await this.permission()) !== 'granted') return false;
     await channels();
     const day = new Date(trial.endsAt).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-    const store = platform === 'ios' ? 'Settings › Apple ID › Subscriptions' : 'Google Play › Payments & subscriptions';
+    const store = platform === 'ios' ? 'Settings › your name › Subscriptions' : 'Google Play › Payments & subscriptions';
     await LocalNotifications.schedule({
       notifications: [
         {

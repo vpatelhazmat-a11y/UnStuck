@@ -1,30 +1,13 @@
 package app.unstuck.tasks;
 
-import android.Manifest;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.os.Build;
-import android.os.CancellationSignal;
 import android.provider.Settings;
 import android.util.Base64;
-import androidx.core.app.NotificationCompat;
-import androidx.core.app.NotificationManagerCompat;
-import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
-import androidx.credentials.Credential;
-import androidx.credentials.CredentialManager;
-import androidx.credentials.CredentialManagerCallback;
-import androidx.credentials.CustomCredential;
-import androidx.credentials.GetCredentialRequest;
-import androidx.credentials.GetCredentialResponse;
-import androidx.credentials.exceptions.GetCredentialCancellationException;
-import androidx.credentials.exceptions.GetCredentialException;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -35,8 +18,6 @@ import com.google.android.gms.auth.blockstore.BlockstoreClient;
 import com.google.android.gms.auth.blockstore.DeleteBytesRequest;
 import com.google.android.gms.auth.blockstore.RetrieveBytesRequest;
 import com.google.android.gms.auth.blockstore.StoreBytesData;
-import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import com.google.android.play.core.review.ReviewManager;
 import com.google.android.play.core.review.ReviewManagerFactory;
 import java.io.File;
@@ -45,27 +26,19 @@ import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
-import java.util.Locale;
-import java.util.concurrent.Executors;
 
 /**
  * The app's own small native plugin (JS name "UnstuckNative", see app/src/native.ts).
  *
- * <p>setWidgetData stores the widget snapshot and refreshes the Home Screen widgets.
- * showTimer and hideTimer drive the ongoing "five minutes" notification, Android's
- * equivalent of the iPhone Lock Screen timer.
- *
- * <p>signInWithGoogle is the optional sign-in (Credential Manager). The synced-secret
- * methods keep the backup's recovery code in Block Store, backed up to the person's
- * Google account, so a new phone can open the backup. Our server never sees it.
+ * <p>The work is done by the classes next to it. Only the backup's recovery code is
+ * handled here: it's kept in Block Store, backed up to the person's Google account, so
+ * a new phone can open the backup. Our server never sees it.
  */
 @CapacitorPlugin(name = "UnstuckNative")
 public class UnstuckNativePlugin extends Plugin {
 
-    static final String CHANNEL = "timer_ongoing";
-    static final int TIMER_ID = 4242;
     /** A snapshot is a few hundred bytes; refuse anything absurd. */
-    static final int MAX_JSON = 16 * 1024;
+    private static final int MAX_JSON = 16 * 1024;
 
     /** The running plugin, if the app's web view is loaded. */
     private static WeakReference<UnstuckNativePlugin> live = new WeakReference<>(null);
@@ -132,57 +105,22 @@ public class UnstuckNativePlugin extends Plugin {
         Context ctx = getContext();
         WidgetStore.save(ctx, json);
         UnstuckWidgetProvider.refreshAll(ctx);
-        NowListWidgetProvider.refreshAll(ctx);
         call.resolve();
     }
 
     @PluginMethod
     public void showTimer(PluginCall call) {
         Context ctx = getContext();
-        if (!canNotify(ctx)) {
-            // No permission: the in-app timer and the scheduled "time's up" alert still work.
-            call.resolve();
-            return;
-        }
-        long endsAt = call.getLong("endsAt", 0L);
-        boolean paused = Boolean.TRUE.equals(call.getBoolean("paused", false));
-        int leftSec = call.getInt("leftSec", 0);
         String title = clip(call.getString("title", "Five minutes"), 120);
         String text = clip(call.getString("text", ""), 200);
-        long nowMs = System.currentTimeMillis();
-        if (!paused && endsAt <= nowMs) {
-            hide(ctx);
-            call.resolve();
-            return;
-        }
+        if (Boolean.TRUE.equals(call.getBoolean("paused", false))) TimerNotice.showPaused(ctx, title, text, call.getInt("leftSec", 0));
+        else TimerNotice.showRunning(ctx, title, text, call.getLong("endsAt", 0L));
+        call.resolve();
+    }
 
-        ensureChannel(ctx);
-        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_unstuck)
-            .setColor(0xFF2F45FF)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setOngoing(!paused)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setShowWhen(true)
-            .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setContentIntent(openIntent(ctx, "unstuck://timer"));
-        if (paused) {
-            b.setUsesChronometer(false).setShowWhen(false).setSubText(clock(leftSec) + " left");
-        } else {
-            b.setUsesChronometer(true)
-                .setChronometerCountDown(true)
-                .setWhen(endsAt)
-                // Disappears by itself when time is up; the scheduled alert takes over from there.
-                .setTimeoutAfter(endsAt - nowMs);
-        }
-        try {
-            NotificationManagerCompat.from(ctx).notify(TIMER_ID, b.build());
-        } catch (SecurityException ignored) {
-            // Permission withdrawn between the check and the call.
-        }
+    @PluginMethod
+    public void hideTimer(PluginCall call) {
+        TimerNotice.hide(getContext());
         call.resolve();
     }
 
@@ -210,7 +148,7 @@ public class UnstuckNativePlugin extends Plugin {
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .putExtra(Intent.EXTRA_TEXT, clip(call.getString("text", ""), 300))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            send.setClipData(android.content.ClipData.newRawUri(null, uri));
+            send.setClipData(ClipData.newRawUri(null, uri));
             getActivity().startActivity(Intent.createChooser(send, null));
             JSObject r = new JSObject();
             r.put("done", true);
@@ -235,122 +173,35 @@ public class UnstuckNativePlugin extends Plugin {
             });
     }
 
-    /** iPhone only: Android has no quiet ("provisional") notification permission. */
-    @PluginMethod
-    public void quietNotifications(PluginCall call) {
-        JSObject r = new JSObject();
-        r.put("ok", false);
-        call.resolve(r);
-    }
-
     @PluginMethod
     public void notificationStatus(PluginCall call) {
         JSObject r = new JSObject();
-        r.put("status", canNotify(getContext()) ? "full" : "prompt");
+        r.put("status", Notices.allowed(getContext()) ? "full" : "prompt");
         call.resolve(r);
     }
 
     @PluginMethod
-    public void hideTimer(PluginCall call) {
-        hide(getContext());
-        call.resolve();
-    }
-
-    private static void hide(Context ctx) {
-        NotificationManagerCompat.from(ctx).cancel(TIMER_ID);
-    }
-
-    static boolean canNotify(Context ctx) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            return false;
-        }
-        return NotificationManagerCompat.from(ctx).areNotificationsEnabled();
-    }
-
-    private static void ensureChannel(Context ctx) {
-        NotificationManager nm = ctx.getSystemService(NotificationManager.class);
-        if (nm == null || nm.getNotificationChannel(CHANNEL) != null) return;
-        NotificationChannel ch = new NotificationChannel(CHANNEL, "Timer in progress", NotificationManager.IMPORTANCE_LOW);
-        ch.setDescription("Shows the five-minute timer while it runs.");
-        ch.setShowBadge(false);
-        ch.setSound(null, null);
-        ch.enableVibration(false);
-        nm.createNotificationChannel(ch);
-    }
-
-    static PendingIntent openIntent(Context ctx, String url) {
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url), ctx, MainActivity.class);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        return PendingIntent.getActivity(ctx, url.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-    }
-
-    static String clock(int seconds) {
-        int s = Math.max(0, seconds);
-        return String.format(Locale.US, "%d:%02d", s / 60, s % 60);
-    }
-
-    static String clip(String s, int max) {
-        if (s == null) return "";
-        return s.length() <= max ? s : s.substring(0, max - 1) + "…";
-    }
-
-    /* ---------------- optional Sign in with Google ---------------- */
-
-    @PluginMethod
     public void signInWithGoogle(PluginCall call) {
-        String nonce = call.getString("nonce");
-        String clientId = call.getString("clientId");
-        if (nonce == null || nonce.isEmpty() || nonce.length() > 200 || clientId == null || clientId.isEmpty()) {
-            call.reject("Missing nonce or client id");
+        String nonce = call.getString("nonce", "");
+        String clientId = call.getString("clientId", "");
+        if (getActivity() == null || nonce.isEmpty() || nonce.length() > 200 || clientId.isEmpty()) {
+            call.reject("Can't start sign-in");
             return;
         }
-        // The Google button flow. Our server's one-time nonce goes into the ID token as is.
-        GetSignInWithGoogleOption option = new GetSignInWithGoogleOption.Builder(clientId).setNonce(nonce).build();
-        GetCredentialRequest request = new GetCredentialRequest.Builder().addCredentialOption(option).build();
-        CredentialManager manager = CredentialManager.create(getContext());
-        manager.getCredentialAsync(
-            getActivity(),
-            request,
-            new CancellationSignal(),
-            Executors.newSingleThreadExecutor(),
-            new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
-                @Override
-                public void onResult(GetCredentialResponse result) {
-                    Credential credential = result.getCredential();
-                    if (credential instanceof CustomCredential
-                        && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
-                        try {
-                            GoogleIdTokenCredential google = GoogleIdTokenCredential.createFrom(credential.getData());
-                            JSObject out = new JSObject();
-                            out.put("idToken", google.getIdToken());
-                            call.resolve(out);
-                        } catch (Exception e) {
-                            call.reject("Sign-in failed", "failed");
-                        }
-                    } else {
-                        call.reject("Sign-in failed", "failed");
-                    }
-                }
-
-                @Override
-                public void onError(GetCredentialException e) {
-                    if (e instanceof GetCredentialCancellationException) call.reject("Sign-in canceled", "canceled");
-                    else call.reject("Sign-in failed", "failed");
-                }
-            }
-        );
+        GoogleSignIn.start(getActivity(), clientId, nonce, call);
     }
 
-    /** Sign in with Apple is offered on iPhone only. */
-    @PluginMethod
-    public void signInWithApple(PluginCall call) {
-        call.unavailable("Sign in with Apple is not offered on Android.");
+    /** At most `max` characters, never ending in half an emoji. */
+    private static String clip(String s, int max) {
+        if (s == null) return "";
+        if (s.length() <= max) return s;
+        int end = Character.isHighSurrogate(s.charAt(max - 2)) ? max - 2 : max - 1;
+        return s.substring(0, end) + "…";
     }
 
     /* ---------------- recovery code in Block Store ---------------- */
 
-    static final String BLOCK_KEY = "app.unstuck.tasks.backup-recovery-code";
+    private static final String BLOCK_KEY = "app.unstuck.tasks.backup-recovery-code";
 
     private BlockstoreClient blockstore() {
         return Blockstore.getClient(getContext());

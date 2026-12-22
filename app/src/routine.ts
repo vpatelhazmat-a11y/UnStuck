@@ -1,4 +1,5 @@
-import { DAY, dayString, daysUntil, type Task } from './model';
+import { DAY, dayString, daysUntil } from './days';
+import type { Task } from './model';
 
 /**
  * Routines: tasks that come back. When a repeating task is finished, the
@@ -26,12 +27,14 @@ export const REPEATS: ReadonlyArray<{ v: string; n: string }> = [
 
 /** Read weekday numbers from saved data or the panel: sorted, unique, 0 to 6. Undefined if none. */
 export function toRepeat(x: unknown): number[] | undefined {
-  const raw: unknown[] = typeof x === 'string' ? [...x].map(Number) : Array.isArray(x) ? x : [];
+  const raw: unknown[] = typeof x === 'string' ? x.split('').map(Number) : Array.isArray(x) ? x : [];
   const days = [...new Set(raw.filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b);
   return days.length ? days : undefined;
 }
 
 export const repeatValue = (r: readonly number[] | undefined): string => (r ?? []).join('');
+
+export const repeatName = (r: readonly number[]): string => REPEATS.find((x) => x.v === repeatValue(r))?.n ?? 'Repeats';
 
 /** Resting until a later day, so it stays out of the piles for now. */
 export function resting(t: Task, now: number = Date.now()): boolean {

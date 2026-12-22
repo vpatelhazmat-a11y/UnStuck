@@ -14,27 +14,34 @@ import { isNative, platform } from './platform';
  * Both are handled by the app's own small native plugin, UnstuckNative.
  */
 
-interface UnstuckNativePlugin {
+interface BothPhones {
   setWidgetData(o: { json: string }): Promise<void>;
   takeInbox(): Promise<{ ops: unknown }>;
-  /** Android only. */
-  scrollStatus(): Promise<{ on: boolean; allowed: boolean }>;
-  setScroll(o: { on: boolean }): Promise<void>;
-  openUsageAccess(): Promise<void>;
-  cancelSnooze(): Promise<void>;
   addListener(name: 'inbox', fn: () => void): Promise<unknown>;
-  showTimer(o: { endsAt: number; title: string; text: string; paused: boolean; leftSec: number }): Promise<void>;
-  hideTimer(): Promise<void>;
-  signInWithApple(o: { nonce: string }): Promise<{ idToken: string; authorizationCode?: string }>;
-  signInWithGoogle(o: { nonce: string; clientId: string }): Promise<{ idToken: string }>;
   getSyncedSecret(): Promise<{ value?: string | null }>;
   setSyncedSecret(o: { value: string }): Promise<void>;
   removeSyncedSecret(): Promise<void>;
-  quietNotifications(): Promise<{ ok: boolean }>;
   notificationStatus(): Promise<{ status: NotifyStatus }>;
   requestReview(): Promise<{ ok: boolean }>;
   shareImage(o: { data: string; text: string }): Promise<{ done: boolean }>;
 }
+
+interface IphoneOnly {
+  quietNotifications(): Promise<{ ok: boolean }>;
+  signInWithApple(o: { nonce: string }): Promise<{ idToken: string; authorizationCode?: string }>;
+}
+
+interface AndroidOnly {
+  scrollStatus(): Promise<{ on: boolean; allowed: boolean }>;
+  setScroll(o: { on: boolean }): Promise<void>;
+  openUsageAccess(): Promise<void>;
+  cancelSnooze(): Promise<void>;
+  showTimer(o: { endsAt: number; title: string; text: string; paused: boolean; leftSec: number }): Promise<void>;
+  hideTimer(): Promise<void>;
+  signInWithGoogle(o: { nonce: string; clientId: string }): Promise<{ idToken: string }>;
+}
+
+type UnstuckNativePlugin = BothPhones & IphoneOnly & AndroidOnly;
 
 /** 'quiet' is Apple's provisional permission: delivered to Notification Center only. */
 export type NotifyStatus = 'full' | 'quiet' | 'denied' | 'prompt';
@@ -116,7 +123,7 @@ let lastJson = '';
 let pending: ReturnType<typeof setTimeout> | null = null;
 
 /** Send a new snapshot to the widgets. Unchanged snapshots are skipped; bursts are merged. */
-export function publishWidgets(data: Omit<WidgetData, 'v' | 'updated'>): void {
+export function sendWidgets(data: Omit<WidgetData, 'v' | 'updated'>): void {
   if (!isNative) return;
   const json = JSON.stringify({ v: 1, ...data });
   if (json === lastJson) return;
@@ -130,7 +137,7 @@ export function publishWidgets(data: Omit<WidgetData, 'v' | 'updated'>): void {
 }
 
 export function clearWidgets(): void {
-  publishWidgets({ focus: null, now: [], nowCount: 0, timer: null });
+  sendWidgets({ focus: null, now: [], nowCount: 0, timer: null });
 }
 
 /* ---------------- things done outside the app ---------------- */
@@ -139,7 +146,10 @@ export function clearWidgets(): void {
 export async function takeInbox(): Promise<unknown> {
   if (!isNative) return [];
   try {
-    return (await Native.takeInbox()).ops;
+    const { ops } = await Native.takeInbox();
+    // A tick on a widget moved the widgets on without the app, so what was sent last no longer says what they show.
+    if (Array.isArray(ops) && ops.length) lastJson = '';
+    return ops;
   } catch {
     return [];
   }
@@ -207,7 +217,7 @@ export async function showLiveTimer(t: LiveTimer): Promise<void> {
         await Native.showTimer({
           endsAt: t.endsAt,
           title: t.state === 'paused' ? 'Paused' : t.step || t.task || 'Five minutes',
-          text: t.state === 'paused' ? `${t.task} · pick it back up when you can` : t.task,
+          text: t.state !== 'paused' ? t.task : t.task ? `${t.task} · pick it back up when you can` : 'Pick it back up when you can.',
           paused: t.state === 'paused',
           leftSec: t.leftSec,
         });
@@ -263,7 +273,7 @@ export class SignInCanceled extends Error {}
 
 const canceled = (e: unknown): boolean => {
   const code = (e as { code?: unknown } | null)?.code;
-  return code === 'canceled' || /cancel/i.test(String((e as Error | null)?.message ?? ''));
+  return code === 'canceled' || /cancel/i.test((e as Error | null)?.message ?? '');
 };
 
 /** Ask Apple (iPhone) or Google (Android) for an ID token carrying our nonce. */

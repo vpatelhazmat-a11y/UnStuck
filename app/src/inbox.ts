@@ -1,4 +1,5 @@
 import { LIMITS } from '@unstuck/shared';
+import { DAY } from './days';
 import type { Task } from './model';
 
 /**
@@ -21,7 +22,6 @@ export type InboxOp =
   | { op: 'start'; at: number };
 
 export const INBOX_MAX = 50;
-const DAY = 864e5;
 
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 

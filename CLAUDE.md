@@ -15,7 +15,7 @@ The app was called Unstuck until December 2026. Code names keep the old word on 
 
 ## Rules for the code
 
-- Everything must pass `npm run check` (typecheck, all tests, production build) and `npm run format:check` before a pull request. GitHub Actions also builds the iPhone and Android apps; a red build blocks merging.
+- Everything must pass `npm run check` (linter, typecheck, all tests, production build) and `npm run format:check` before a pull request. GitHub Actions also builds the iPhone and Android apps; a red build blocks merging.
 - Add or update tests with every behaviour change. Tests live in `shared/test`, `worker/test` and `app/test`.
 - Never commit secrets: `.dev.vars`, `.env.local`, API keys, service-account JSON. This repository is **public**. Secrets live in Cloudflare (`wrangler secret put`) and in GitHub Actions secrets.
 - Never log or store what users type, except encrypted backups the server cannot read. See `docs/SECURITY.md`.
@@ -29,7 +29,7 @@ The app was called Unstuck until December 2026. Code names keep the old word on 
 
 | Path | What |
 | --- | --- |
-| `app/` | The phone app: Capacitor 9 + Vite + TypeScript. `app/src/app.ts` is the UI, `app/ios` and `app/android` the native projects, `app/ios/App/UnstuckWidgets` the iPhone widgets and Lock Screen timer. |
+| `app/` | The phone app: Capacitor 9 + Vite + TypeScript. `app/src/app.ts` starts it, each part of the screen has its own file in `app/src/ui`, and `app/src/state.ts` holds the tasks; `app/ios` and `app/android` the native projects, `app/ios/App/UnstuckWidgets` the iPhone widgets and Lock Screen timer. |
 | `worker/` | The backend on Cloudflare Workers: Durable Objects, D1, rate limits, AI calls, device checks, RevenueCat webhook, encrypted backup. |
 | `shared/` | Types, limits and validators used by both. |
 | `docs/` | Brief, setup, architecture, runbook, security, Pip's character guide. |

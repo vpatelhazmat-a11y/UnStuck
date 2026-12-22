@@ -5,12 +5,12 @@ import { ASKS, CLOSERS, CORES, MOMENTS, TITLES, TONES, combinations, compose, fi
 
 const FAMS = Object.keys(CORES) as Family[];
 const ctx = (over: Partial<NudgeContext> = {}): NudgeContext => ({
-  focus: { title: 'Do my taxes', step: 'open the tax folder' },
-  half: { title: 'Clean the kitchen', step: 'load the dishwasher', left: 3 },
+  focus: { id: 'taxes', title: 'Do my taxes', step: 'open the tax folder' },
+  half: { id: 'kitchen', title: 'Clean the kitchen', step: 'load the dishwasher', left: 3 },
   open: 7,
   yesterday: 2,
   week: 9,
-  due: { title: 'Rent form', step: 'find the form', when: 'tomorrow' },
+  due: { id: 'rent', title: 'Rent form', step: 'find the form', when: 'tomorrow' },
   ...over,
 });
 
@@ -67,16 +67,21 @@ describe('Pip’s nudge library', () => {
   });
 
   it('fills in the real task, step and counts, with singular and plural', () => {
-    expect(fill('{step}. That’s the whole next hop.', ctx({ half: null }))).toBe('Open the tax folder. That’s the whole next hop.');
-    expect(fill('{left} to the far shore of {task}.', ctx())).toBe('3 stones to the far shore of Clean the kitchen.');
-    expect(fill('{left} to go.', ctx({ half: { title: 'x', step: 'y', left: 1 } }))).toBe('1 stone to go.');
-    expect(fill('{n} crossed yesterday.', ctx({ yesterday: 1 }))).toBe('1 stone crossed yesterday.');
-    expect(fill('{open} in your piles.', ctx())).toBe('7 things in your piles.');
+    expect(fill('{step}. That’s the whole next hop.', ctx({ half: null }), 'next')).toBe('Open the tax folder. That’s the whole next hop.');
+    expect(fill('{left} to the far shore of {task}.', ctx(), 'half')).toBe('3 stones to the far shore of Clean the kitchen.');
+    expect(fill('{left} to go.', ctx({ half: { id: 'x', title: 'x', step: 'y', left: 1 } }), 'half')).toBe('1 stone to go.');
+    expect(fill('{n} crossed yesterday.', ctx({ yesterday: 1 }), 'wins')).toBe('1 stone crossed yesterday.');
+    expect(fill('{open} in your piles.', ctx(), 'pick')).toBe('7 things in your piles.');
+  });
+
+  it('leaves the person’s own words alone, whatever is in them', () => {
+    const odd = { id: 'x', title: 'Save $& for {when}', step: 'type {left} and $1' };
+    expect(fill('{step} for {task}', ctx({ half: null, focus: odd }), 'next')).toBe('Type {left} and $1 for Save $& for {when}');
   });
 
   it('shortens very long steps and task names', () => {
     const long = 'call the insurance company about the claim from last spring and ask for the reference number.';
-    const out = fill('Next stone: {step}.', ctx({ half: null, focus: { title: 'x', step: long } }));
+    const out = fill('Next stone: {step}.', ctx({ half: null, focus: { id: 'x', title: 'x', step: long } }), 'next');
     expect(out.length).toBeLessThan(70);
     expect(out).toContain('…');
   });
@@ -111,7 +116,7 @@ describe('Pip’s nudge library', () => {
   it('names the due task and day, and skips step lines when there is no step', () => {
     const r = rng(11);
     for (let i = 0; i < 60; i++) {
-      const m = compose('due', 'plain', ctx({ due: { title: 'Rent form', step: null, when: 'today' } }), r);
+      const m = compose('due', 'plain', ctx({ due: { id: 'rent', title: 'Rent form', step: null, when: 'today' } }), r);
       expect(m.body).toContain('Rent form');
       expect(m.body).toContain('today');
       expect(m.body).not.toContain('Next stone');
@@ -121,7 +126,7 @@ describe('Pip’s nudge library', () => {
   it('uses the person’s own start cue only when there is one, and only for that task', () => {
     const r = rng(2);
     const bodies = (c: NudgeContext): string[] => Array.from({ length: 200 }, () => compose('next', 'plain', c, r).body);
-    const focus = { title: 'Do my taxes', step: 'open the tax folder', cue: 'after coffee' };
+    const focus = { id: 'taxes', title: 'Do my taxes', step: 'open the tax folder', cue: 'after coffee' };
     expect(bodies(ctx({ half: null, focus })).some((b) => b.startsWith('After coffee: open the tax folder.'))).toBe(true);
     expect(bodies(ctx({ focus })).some((b) => b.includes('coffee'))).toBe(false);
     expect(bodies(ctx({ half: null })).some((b) => b.startsWith(':'))).toBe(false);

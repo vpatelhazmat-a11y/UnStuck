@@ -1,6 +1,7 @@
-import { ID_RE } from '@unstuck/shared';
+import { ID_RE, isObject } from '@unstuck/shared';
 import type { Env } from './env';
 import { HttpError, json, readJson } from './http';
+import { sameSecret } from './lib/encoding';
 import { FOREVER } from './vault';
 
 /**
@@ -13,20 +14,24 @@ import { FOREVER } from './vault';
  * handles restores and transfers between devices correctly.
  */
 
-interface RcEvent {
+export interface RcEvent {
   id: string;
   type: string;
-  app_user_id: string;
-  original_app_user_id?: string;
-  entitlement_ids?: string[] | null;
-  expiration_at_ms?: number | null;
-  event_timestamp_ms: number;
-  transferred_from?: string[];
-  transferred_to?: string[];
+  timestamp: number;
+  /** Whose Pro status this event may change. Transfers name everyone involved instead of one user. */
+  users: string[];
+  /** The entitlements the event is about, when it says. */
+  entitlements: string[] | null;
+  /** When Pro ends, or null for a lifetime purchase. */
+  expiresAt: number | null;
 }
 
 /** Returns epoch ms until which the user is Pro (0 = not Pro). Throws if RevenueCat cannot be reached. */
 export type EntitlementLookup = (appUserId: string) => Promise<number>;
+
+const TIMEOUT_MS = 8000;
+/** Long enough to spot any repeat: RevenueCat gives up on a delivery within hours. */
+const KEEP_EVENTS_MS = 90 * 24 * 60 * 60 * 1000;
 
 const ACTIVE_TYPES = new Set([
   'INITIAL_PURCHASE',
@@ -40,106 +45,118 @@ const ACTIVE_TYPES = new Set([
   'BILLING_ISSUE',
 ]);
 
-function timingSafeEqual(a: string, b: string): boolean {
-  const ea = new TextEncoder().encode(a);
-  const eb = new TextEncoder().encode(b);
-  let diff = ea.length ^ eb.length;
-  for (let i = 0; i < Math.max(ea.length, eb.length); i++) diff |= (ea[i] ?? 0) ^ (eb[i] ?? 0);
-  return diff === 0;
-}
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []);
+const number = (value: unknown): number | null => (typeof value === 'number' ? value : null);
 
-function parseEvent(body: unknown): RcEvent {
-  const ev = (body as { event?: unknown } | null)?.event as Record<string, unknown> | undefined;
-  if (!ev || typeof ev !== 'object') throw new HttpError('bad_request', 'Missing event.');
-  if (typeof ev.id !== 'string' || !ev.id || ev.id.length > 128) throw new HttpError('bad_request', 'Missing event id.');
-  if (typeof ev.type !== 'string') throw new HttpError('bad_request', 'Missing event type.');
-  if (typeof ev.app_user_id !== 'string') throw new HttpError('bad_request', 'Missing app_user_id.');
-  if (typeof ev.event_timestamp_ms !== 'number') throw new HttpError('bad_request', 'Missing event_timestamp_ms.');
-  const strArr = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : undefined);
+export function parseEvent(body: unknown): RcEvent {
+  const event = isObject(body) ? body.event : null;
+  if (!isObject(event)) throw new HttpError('bad_request', 'Missing event.');
+  const { id, type, event_timestamp_ms: timestamp } = event;
+  if (typeof id !== 'string' || !id || id.length > 128) throw new HttpError('bad_request', 'Missing event id.');
+  if (typeof type !== 'string') throw new HttpError('bad_request', 'Missing event type.');
+  if (typeof timestamp !== 'number') throw new HttpError('bad_request', 'Missing event_timestamp_ms.');
+
+  const users = type === 'TRANSFER' ? [...strings(event.transferred_from), ...strings(event.transferred_to)] : strings([event.app_user_id]);
+  if (!users.length) throw new HttpError('bad_request', 'The event names no user.');
+
+  // While a failed payment is being retried, the store lets the person keep what they pay for a little longer.
+  const expiresAt = number(event.expiration_at_ms);
+  const graceUntil = number(event.grace_period_expiration_at_ms);
   return {
-    id: ev.id,
-    type: ev.type,
-    app_user_id: ev.app_user_id,
-    ...(typeof ev.original_app_user_id === 'string' ? { original_app_user_id: ev.original_app_user_id } : {}),
-    entitlement_ids: strArr(ev.entitlement_ids) ?? null,
-    expiration_at_ms: typeof ev.expiration_at_ms === 'number' ? ev.expiration_at_ms : null,
-    event_timestamp_ms: ev.event_timestamp_ms,
-    ...(strArr(ev.transferred_from) ? { transferred_from: strArr(ev.transferred_from)! } : {}),
-    ...(strArr(ev.transferred_to) ? { transferred_to: strArr(ev.transferred_to)! } : {}),
+    id,
+    type,
+    timestamp,
+    users: [...new Set(users)],
+    entitlements: Array.isArray(event.entitlement_ids) ? strings(event.entitlement_ids) : null,
+    expiresAt: expiresAt !== null && graceUntil !== null ? Math.max(expiresAt, graceUntil) : expiresAt,
   };
 }
 
 /** What the event alone says about Pro, or null when it says nothing. */
-export function proUntilFromEvent(ev: RcEvent, entitlement: string): number | null {
-  if (ev.type === 'EXPIRATION') return (ev.entitlement_ids ?? [entitlement]).includes(entitlement) ? 0 : null;
-  if (!ACTIVE_TYPES.has(ev.type)) return null;
-  if (!(ev.entitlement_ids ?? []).includes(entitlement)) return null;
-  return ev.expiration_at_ms ?? FOREVER;
+export function proUntilFromEvent(event: RcEvent, entitlement: string): number | null {
+  if (event.type === 'EXPIRATION') return (event.entitlements ?? [entitlement]).includes(entitlement) ? 0 : null;
+  if (!ACTIVE_TYPES.has(event.type) || !event.entitlements?.includes(entitlement)) return null;
+  return event.expiresAt ?? FOREVER;
 }
 
 /** Test-only: replace the RevenueCat REST lookup. */
 export const rcHooks = { lookup: undefined as EntitlementLookup | undefined };
 
+interface RcEntitlement {
+  /** Null for a lifetime purchase. */
+  expires_date?: string | null;
+  /** Set while a failed payment is being retried and the store still gives access. */
+  grace_period_expires_date?: string | null;
+}
+
+export function proUntilFromEntitlement(entitlement: RcEntitlement | undefined): number {
+  if (!entitlement) return 0;
+  if (entitlement.expires_date == null) return FOREVER;
+  const dates = [entitlement.expires_date, entitlement.grace_period_expires_date].map((date) => Date.parse(date ?? '')).filter(Number.isFinite);
+  return Math.max(0, ...dates);
+}
+
+const entitlementName = (env: Env): string => env.RC_ENTITLEMENT || 'pro';
+
 export function restLookup(env: Env): EntitlementLookup | null {
   if (rcHooks.lookup) return rcHooks.lookup;
   const key = env.REVENUECAT_API_KEY;
   if (!key) return null;
-  const entitlement = env.RC_ENTITLEMENT || 'pro';
   return async (appUserId) => {
     const res = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(appUserId)}`, {
       headers: { authorization: `Bearer ${key}`, accept: 'application/json' },
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!res.ok) {
       await res.body?.cancel();
       throw new Error(`RevenueCat answered ${res.status}`);
     }
-    const data = (await res.json()) as { subscriber?: { entitlements?: Record<string, { expires_date?: string | null }> } };
-    const ent = data.subscriber?.entitlements?.[entitlement];
-    if (!ent) return 0;
-    if (ent.expires_date == null) return FOREVER;
-    const t = Date.parse(ent.expires_date);
-    return Number.isFinite(t) ? t : 0;
+    const data = await res.json<{ subscriber?: { entitlements?: Record<string, RcEntitlement> } }>();
+    return proUntilFromEntitlement(data.subscriber?.entitlements?.[entitlementName(env)]);
   };
 }
 
 export async function handleRevenueCat(req: Request, env: Env, lookup: EntitlementLookup | null = restLookup(env), now = Date.now()): Promise<Response> {
   const expected = env.REVENUECAT_WEBHOOK_AUTH;
-  const got = req.headers.get('authorization') ?? '';
-  if (!expected || !timingSafeEqual(got, expected)) throw new HttpError('unauthorized', 'Bad webhook authorization.');
+  if (!expected || !sameSecret(req.headers.get('authorization') ?? '', expected)) throw new HttpError('unauthorized', 'Bad webhook authorization.');
 
-  const ev = parseEvent(await readJson(req, 64 * 1024));
-  const seen = await env.DB.prepare('SELECT 1 FROM rc_events WHERE id = ?').bind(ev.id).first();
+  const event = parseEvent(await readJson(req, 64 * 1024));
+  const seen = await env.DB.prepare('SELECT 1 FROM rc_events WHERE id = ?').bind(event.id).first();
   if (seen) return json({ ok: true, duplicate: true });
 
-  const entitlement = env.RC_ENTITLEMENT || 'pro';
-  const ids = new Set<string>(ev.type === 'TRANSFER' ? [...(ev.transferred_from ?? []), ...(ev.transferred_to ?? [])] : [ev.app_user_id]);
-  const targets = [...ids].filter((id) => ID_RE.test(id));
-
+  // People who bought before the app gave them a Lilypip id show up under RevenueCat's own ids. Those aren't ours to change.
+  const deviceIds = event.users.filter((id) => ID_RE.test(id));
   let applied = 0;
-  for (const id of targets) {
-    let proUntil: number | null;
+  for (const deviceId of deviceIds) {
     if (lookup) {
+      let proUntil: number;
       try {
-        proUntil = await lookup(id);
+        proUntil = await lookup(deviceId);
       } catch {
         // Tell RevenueCat to retry later instead of guessing.
         throw new HttpError('internal', 'Could not reach RevenueCat; please retry.');
       }
-    } else if (ev.type === 'TRANSFER') {
-      // Without the REST key a transfer cannot be resolved safely; RevenueCat will
-      // send the follow-up purchase events. Never strip Pro on a guess.
-      proUntil = null;
-    } else {
-      proUntil = proUntilFromEvent(ev, entitlement);
+      // This is how things stand now, however old the event is.
+      await env.VAULT.getByName(deviceId).applyEntitlement(proUntil, now);
+      applied++;
+      continue;
     }
+    // A transfer has no dates of its own, so without the REST key it says nothing and nobody loses Pro on a guess.
+    const proUntil = proUntilFromEvent(event, entitlementName(env));
     if (proUntil === null) continue;
-    await env.VAULT.getByName(id).applyEntitlement(proUntil, ev.event_timestamp_ms);
+    await env.VAULT.getByName(deviceId).applyEntitlement(proUntil, event.timestamp);
     applied++;
   }
 
-  await env.DB.prepare('INSERT OR IGNORE INTO rc_events (id, app_user_id, type, event_ts, received_at) VALUES (?, ?, ?, ?, ?)')
-    .bind(ev.id, ev.app_user_id.slice(0, 128), ev.type.slice(0, 64), ev.event_timestamp_ms, now)
-    .run();
+  await env.DB.batch([
+    env.DB.prepare('INSERT OR IGNORE INTO rc_events (id, app_user_id, type, event_ts, received_at) VALUES (?, ?, ?, ?, ?)').bind(
+      event.id,
+      event.users[0]!.slice(0, 128),
+      event.type.slice(0, 64),
+      event.timestamp,
+      now,
+    ),
+    env.DB.prepare('DELETE FROM rc_events WHERE received_at < ?').bind(now - KEEP_EVENTS_MS),
+  ]);
   return json({ ok: true, applied });
 }

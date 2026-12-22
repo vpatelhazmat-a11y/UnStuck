@@ -1,4 +1,6 @@
-import { AttestError } from './apple';
+import { base64url, fromPem, sha256, utf8 } from '../lib/encoding';
+import { signJwt } from '../lib/jwt';
+import { AttestError } from './error';
 
 /**
  * Google Play Integrity (Standard API) verification.
@@ -23,61 +25,59 @@ export interface IntegrityResult {
 
 type Fetch = typeof fetch;
 
-const enc = new TextEncoder();
-const b64url = (u: Uint8Array): string =>
-  btoa(String.fromCharCode(...u))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
+const TIMEOUT_MS = 8000;
 
-export async function requestHashFor(clientData: string): Promise<string> {
-  return b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(clientData))));
-}
+export const requestHashFor = async (clientData: string): Promise<string> => base64url(await sha256(utf8(clientData)));
 
 /* ---------------- service account sign-in ---------------- */
 
-let tokenCache: { key: string; token: string; exp: number } | null = null;
+interface ServiceAccount {
+  client_email: string;
+  private_key: string;
+}
+
+function parseServiceAccount(json: string): ServiceAccount {
+  try {
+    const account = JSON.parse(json) as Partial<ServiceAccount>;
+    if (account.client_email && account.private_key) return account as ServiceAccount;
+  } catch {
+    // Reported below.
+  }
+  throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON is not a valid service account key.');
+}
+
+let tokenCache: { account: string; token: string; expiresAt: number } | null = null;
 
 export function resetGoogleTokenCache(): void {
   tokenCache = null;
 }
 
-function pemToPkcs8(pem: string): Uint8Array {
-  const b = pem.replace(/-----(BEGIN|END) PRIVATE KEY-----/g, '').replace(/\s+/g, '');
-  return Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
-}
-
-async function accessToken(sa: { client_email: string; private_key: string }, f: Fetch, now: number): Promise<string> {
-  const cacheKey = sa.client_email;
-  if (tokenCache && tokenCache.key === cacheKey && tokenCache.exp - 60_000 > now) return tokenCache.token;
+async function accessToken(account: ServiceAccount, f: Fetch, now: number): Promise<string> {
+  if (tokenCache?.account === account.client_email && tokenCache.expiresAt - 60_000 > now) return tokenCache.token;
   const iat = Math.floor(now / 1000);
-  const header = b64url(enc.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
-  const claims = b64url(
-    enc.encode(
-      JSON.stringify({
-        iss: sa.client_email,
-        scope: 'https://www.googleapis.com/auth/playintegrity',
-        aud: 'https://oauth2.googleapis.com/token',
-        iat,
-        exp: iat + 3600,
-      }),
-    ),
-  );
-  const key = await crypto.subtle.importKey('pkcs8', pemToPkcs8(sa.private_key), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
-  const sig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(`${header}.${claims}`)));
+  const claims = {
+    iss: account.client_email,
+    scope: 'https://www.googleapis.com/auth/playintegrity',
+    aud: 'https://oauth2.googleapis.com/token',
+    iat,
+    exp: iat + 3600,
+  };
+  const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+  const key = await crypto.subtle.importKey('pkcs8', fromPem(account.private_key), algorithm, false, ['sign']);
+  const assertion = await signJwt({ alg: 'RS256', typ: 'JWT' }, claims, (data) => crypto.subtle.sign(algorithm.name, key, data));
   const res = await f('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${header}.${claims}.${b64url(sig)}` }),
-    signal: AbortSignal.timeout(8000),
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) {
     await res.body?.cancel();
     throw new Error(`Google sign-in answered ${res.status}`);
   }
-  const data = (await res.json()) as { access_token?: string; expires_in?: number };
+  const data = await res.json<{ access_token?: string; expires_in?: number }>();
   if (!data.access_token) throw new Error('Google sign-in returned no token');
-  tokenCache = { key: cacheKey, token: data.access_token, exp: now + (data.expires_in ?? 3600) * 1000 };
+  tokenCache = { account: account.client_email, token: data.access_token, expiresAt: now + (data.expires_in ?? 3600) * 1000 };
   return data.access_token;
 }
 
@@ -116,18 +116,12 @@ export async function verifyIntegrityToken(opts: {
   const f = opts.fetch ?? fetch;
   const now = opts.now ?? Date.now();
   if (!opts.token || opts.token.length > 16384) throw new AttestError('Integrity token is missing or too large.');
-  let sa: { client_email: string; private_key: string };
-  try {
-    sa = JSON.parse(opts.config.serviceAccountJson) as typeof sa;
-    if (!sa.client_email || !sa.private_key) throw new Error();
-  } catch {
-    throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON is not a valid service account key.');
-  }
+  const account = parseServiceAccount(opts.config.serviceAccountJson);
   const res = await f(`https://playintegrity.googleapis.com/v1/${encodeURIComponent(opts.config.packageName)}:decodeIntegrityToken`, {
     method: 'POST',
-    headers: { authorization: `Bearer ${await accessToken(sa, f, now)}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${await accessToken(account, f, now)}`, 'content-type': 'application/json' },
     body: JSON.stringify({ integrity_token: opts.token }),
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (res.status === 400) {
     await res.body?.cancel();
@@ -137,6 +131,6 @@ export async function verifyIntegrityToken(opts: {
     await res.body?.cancel();
     throw new Error(`Play Integrity answered ${res.status}`);
   }
-  const data = (await res.json()) as { tokenPayloadExternal?: Payload };
+  const data = await res.json<{ tokenPayloadExternal?: Payload }>();
   return checkVerdict(data.tokenPayloadExternal ?? {}, opts.clientData, opts.config, now);
 }

@@ -254,7 +254,7 @@ test('Pip looks back on the week on a Monday, once', async ({ page }) => {
   await page.locator('#fAddIn').fill('fill the can');
   await page.locator('#fAdd button').click();
   await page.locator('#fSteps .chk').first().click();
-  await expect(page.locator('#planSub')).toHaveText('1 of 1 stones');
+  await expect(page.locator('#planSub')).toHaveText('1 of 1 stone');
   await page.waitForTimeout(600);
   await page.evaluate(() => sessionStorage.clear());
   await page.clock.setSystemTime(new Date('2026-06-15T09:00:00'));
@@ -349,7 +349,7 @@ test('Pip’s pond grows with stones, and a look she has earned stays on', async
   });
   await open(page);
   await page.locator('#winsBtn').click();
-  await expect(page.locator('#pondSub')).toContainText('30 stones crossed, ever. At 50, a dragonfly turns up.');
+  await expect(page.locator('#pondSub')).toContainText('30 stones crossed, ever. Next, at 50: a dragonfly.');
   await expect(page.locator('[data-look="scarf"]')).toBeDisabled();
   await page.locator('[data-look="leaf"]').click();
   await expect(page.locator('[data-look="leaf"]')).toHaveAttribute('aria-pressed', 'true');

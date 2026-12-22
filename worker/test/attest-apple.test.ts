@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { AttestError, verifyAssertion, verifyAttestation } from '../src/attest/apple';
+import { verifyAssertion, verifyAttestation } from '../src/attest/apple';
 import { decodeCbor } from '../src/attest/cbor';
 import { ecdsaDerToRaw, oidToString, parseOne } from '../src/attest/der';
+import { AttestError } from '../src/attest/error';
 import F from './fixtures/apple-app-attest.json';
 
 const now = Date.parse(F.validAt);

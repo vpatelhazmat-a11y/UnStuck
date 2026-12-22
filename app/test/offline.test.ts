@@ -1,5 +1,7 @@
+import { wordsOf } from '@unstuck/shared';
 import { describe, expect, it } from 'vitest';
-import { findStarter, offlineSort, offlineSplit, starterSteps, useStarters, wordsOf } from '../src/offline';
+import { findStarter, offlineSort, offlineSplit, starterSteps, useStarters } from '../src/offline';
+import { recipeFor } from '../src/recipes';
 
 describe('offline sorting', () => {
   it('splits, cleans, dedupes and guesses piles', () => {
@@ -22,6 +24,31 @@ describe('starter library', () => {
     expect(firstStep('Clean my bedroom')).toMatch(/window/);
     expect(firstStep('Take the gym bag out of the car')).not.toMatch(/workout clothes/);
     expect(firstStep('Go to the gym')).toMatch(/workout clothes/);
+  });
+  it.each([
+    ['Meal prep for the week', 'Pick two easy recipes'],
+    ['Buy toilet paper', 'Check the fridge and cupboards'],
+    ['Email the landlord about the heating', 'Open a new message'],
+    ['Clear out my emails', 'Open your inbox'],
+    ['Pack for the weekend trip', 'Check the weather where you’re going'],
+    ['Pack boxes for the new flat', 'Get boxes and tape'],
+    ['Get the car serviced', 'Find the garage’s number or booking page'],
+    ['Apply for a new passport', 'Find the official website for the form'],
+    ['Finish my history paper', 'Open a blank document and give it a title'],
+    ['Phone the bank', 'Find the phone number'],
+  ])('%s starts with “%s”', (title, first) => {
+    expect(firstStep(title)).toBe(first);
+  });
+  it.each([
+    'Talk to Mom',
+    'Move money to savings',
+    'Choose an engagement ring',
+    'Set up my new phone',
+    'Compare car insurance',
+    'Rent a movie',
+    'Pack my gym bag',
+  ])('doesn’t guess at “%s”', (title) => {
+    expect(recipeFor(title)).toBeUndefined();
   });
   it('falls back to a gentle generic breakdown', () => {
     expect(starterSteps('Fix the thing with the stuff', 3)[0]).toMatch(/done/);

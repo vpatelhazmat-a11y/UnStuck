@@ -1,5 +1,8 @@
 /// <reference types="vite/client" />
 
+/** The version in app/package.json, put in by vite.config.ts. */
+declare const __APP_VERSION__: string;
+
 interface ImportMetaEnv {
   /** Base URL of the Lilypip API, e.g. https://unstuck-api.example.workers.dev. Empty = on-device only. */
   readonly VITE_API_URL?: string;

@@ -9,19 +9,32 @@ Everything the person relies on (their piles, stones, timer, wins, body double) 
 ```
 Phone (Capacitor app)
   ├─ On-device storage (Capacitor Preferences)
-  ├─ Offline sorter + starter library (app/src/offline.ts)
+  ├─ Offline sorter + starter library (app/src/offline.ts, recipes.ts)
   └─ Api client (app/src/api.ts): device token, timeouts, one retry, plain error kinds
         │ HTTPS, JSON, max 16 KB per AI request
         ▼
-Cloudflare Worker (worker/src/index.ts)
+Cloudflare Worker (worker/src/index.ts lists every address; worker/src/routes/ answers them)
   ├─ Burst limit per device (Workers Rate Limiting, 10 AI calls/min)
-  ├─ UserVault Durable Object per device: rolling 24 h quota, Pro status, synced rows
+  ├─ UserVault Durable Object per device: rolling 24 h quota, Pro status, device check
+  ├─ BackupSpace Durable Object per recovery code: encrypted rows it cannot read
   ├─ D1: remote switches (flags) and RevenueCat event log
   └─ AI runner (worker/src/ai/run.ts)
         ├─ Claude Haiku 5.5 (primary): cached system prompt, effort low, thinking off, JSON schema
-        ├─ Circuit breaker: skips the primary for 60 s after repeated failures
+        ├─ Circuit breaker: skips the primary for 60 s after repeated outages (a question the model declines doesn't count)
         └─ Amazon Bedrock (optional fallback, same model)
 ```
+
+## Inside the app
+
+`app/src/app.ts` starts everything and is the only file that knows about every part. The rest falls into three groups:
+
+- **Rules**, with no screen and no storage, so they are easy to test: `model.ts` (tasks), `days.ts`, `routine.ts`, `wins.ts`, `nudge.ts` and `nudgeText.ts`, `moments.ts`, `counts.ts`, `offline.ts` and `recipes.ts`, `backup.ts` and `sync.ts`, `track.ts` (where the stones go).
+- **State and services**: `state.ts` holds the tasks and is the only way to change them. `progress.ts`, `reminders.ts` and `totals.ts` keep what follows from a crossed stone. `services.ts` sets up the server client, the store, backup and sign-in once.
+- **The screen**, one file for each part, in `app/src/ui/`. Each has a `wire…` function that `app.ts` calls once.
+
+Parts don't call each other to stay up to date. A change is announced with a signal (`events.ts`), such as `redrawn` after any change to the tasks or `proChanged` when Pro starts or ends, and whoever cares listens. That keeps the imports one-way: no file needs another that needs it back.
+
+An undo or a button that is pressed later looks its task up again by id, because a sync may have replaced it meanwhile.
 
 ## An AI request, step by step
 
@@ -46,7 +59,7 @@ If a check is refused, the app forgets its key, tries once more from scratch, an
 
 ## Purchases
 
-RevenueCat handles the stores. The app shows the store's own prices and buys through RevenueCat with the device id as the user id; the server learns about it from RevenueCat's webhook (and asks RevenueCat directly on Restore). The app trusts its own copy of Pro only for unlocking screens; the AI limit is always decided on the server.
+RevenueCat handles the stores. The app shows the store's own prices and buys through RevenueCat with the device id as the user id; the server learns about it from RevenueCat's webhook (and asks RevenueCat directly after a purchase or Restore). When a purchase moves to a new phone, both phones are checked again. While a store retries a failed payment, Pro stays on for as long as the store allows. The app trusts its own copy of Pro only for unlocking screens; the AI limit is always decided on the server.
 
 ## Why these choices
 

@@ -1,7 +1,7 @@
-import { env } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import type { Env } from '../src/env';
-import { handleRevenueCat, proUntilFromEvent, rcHooks } from '../src/revenuecat';
+import { handleRevenueCat, parseEvent, proUntilFromEntitlement, proUntilFromEvent, rcHooks } from '../src/revenuecat';
 import { FOREVER } from '../src/vault';
 import { call, newDeviceId, registerDevice } from './helpers';
 
@@ -16,6 +16,19 @@ const event = (over: Record<string, unknown>) => ({
     event_timestamp_ms: Date.now(),
     expiration_at_ms: Date.now() + 30 * 864e5,
     ...over,
+  },
+});
+
+/** As RevenueCat sends it: a transfer names both sides, and has no app_user_id, entitlements or dates. */
+const transfer = (from: string, to: string) => ({
+  api_version: '1.0',
+  event: {
+    id: `evt_${Date.now()}_${evN++}`,
+    type: 'TRANSFER',
+    event_timestamp_ms: Date.now(),
+    store: 'APP_STORE',
+    transferred_from: [from],
+    transferred_to: [to],
   },
 });
 
@@ -62,8 +75,29 @@ describe('RevenueCat webhook', () => {
   it('never strips Pro on a transfer it cannot verify', async () => {
     const { deviceId, token } = await registerDevice();
     await send(event({ app_user_id: deviceId }));
-    await send(event({ type: 'TRANSFER', app_user_id: deviceId, transferred_from: [deviceId], transferred_to: [newDeviceId()], entitlement_ids: null }));
+    expect((await send(transfer(deviceId, newDeviceId()))).body).toEqual({ ok: true, applied: 0 });
     expect(await isPro(token)).toBe(true);
+  });
+
+  it('keeps Pro on while the store retries a failed payment', async () => {
+    const { deviceId, token } = await registerDevice();
+    const hour = 36e5;
+    await send(
+      event({ app_user_id: deviceId, type: 'BILLING_ISSUE', expiration_at_ms: Date.now() - hour, grace_period_expiration_at_ms: Date.now() + 24 * hour }),
+    );
+    expect(await isPro(token)).toBe(true);
+  });
+
+  it('says what is missing from an event it cannot use', async () => {
+    expect((await send({ hello: 1 })).status).toBe(400);
+    expect((await send(event({ app_user_id: undefined }))).status).toBe(400);
+    expect((await send({ event: { id: 'e1', type: 'TRANSFER', event_timestamp_ms: 1 } })).status).toBe(400);
+  });
+
+  it('forgets old deliveries', async () => {
+    await env.DB.prepare("INSERT INTO rc_events VALUES ('evt_old', 'someone', 'RENEWAL', 1, 1)").run();
+    await send(event({ app_user_id: newDeviceId() }));
+    expect(await env.DB.prepare("SELECT 1 FROM rc_events WHERE id = 'evt_old'").first()).toBeNull();
   });
 });
 
@@ -80,14 +114,23 @@ describe('RevenueCat webhook with REST lookup', () => {
     const b = await registerDevice();
     await env.VAULT.getByName(a.deviceId).applyEntitlement(FOREVER, Date.now() - 1000);
     const truth: Record<string, number> = { [a.deviceId]: 0, [b.deviceId]: Date.now() + 864e5 };
-    const res = await handleRevenueCat(
-      request(event({ type: 'TRANSFER', app_user_id: b.deviceId, transferred_from: [a.deviceId], transferred_to: [b.deviceId], entitlement_ids: null })),
-      env as Env,
-      async (id) => truth[id] ?? 0,
-    );
+    const res = await handleRevenueCat(request(transfer(a.deviceId, b.deviceId)), env, async (id) => truth[id] ?? 0);
     expect(res.status).toBe(200);
     expect(await isPro(a.token)).toBe(false);
     expect(await isPro(b.token)).toBe(true);
+  });
+
+  it('believes RevenueCat now over an earlier check, even when the event is older than that check', async () => {
+    const { deviceId, token } = await registerDevice();
+    rcHooks.lookup = async () => 0;
+    try {
+      await call('POST', '/v1/me/purchases', { token });
+    } finally {
+      rcHooks.lookup = undefined;
+    }
+    const purchase = event({ app_user_id: deviceId, event_timestamp_ms: Date.now() - 60_000 });
+    await handleRevenueCat(request(purchase), env, async () => Date.now() + 864e5);
+    expect(await isPro(token)).toBe(true);
   });
 
   it('asks RevenueCat to retry when the lookup fails, and does not record the event', async () => {
@@ -104,14 +147,25 @@ describe('RevenueCat webhook with REST lookup', () => {
 });
 
 describe('proUntilFromEvent', () => {
-  const base = { id: 'e', app_user_id: 'u', event_timestamp_ms: 1 };
+  const proUntil = (over: Record<string, unknown>) => proUntilFromEvent(parseEvent(event({ app_user_id: 'someone', ...over })), 'pro');
   it('maps event types', () => {
-    expect(proUntilFromEvent({ ...base, type: 'RENEWAL', entitlement_ids: ['pro'], expiration_at_ms: 5 }, 'pro')).toBe(5);
-    expect(proUntilFromEvent({ ...base, type: 'CANCELLATION', entitlement_ids: ['pro'], expiration_at_ms: 9 }, 'pro')).toBe(9);
-    expect(proUntilFromEvent({ ...base, type: 'NON_RENEWING_PURCHASE', entitlement_ids: ['pro'], expiration_at_ms: null }, 'pro')).toBe(FOREVER);
-    expect(proUntilFromEvent({ ...base, type: 'EXPIRATION', entitlement_ids: ['pro'] }, 'pro')).toBe(0);
-    expect(proUntilFromEvent({ ...base, type: 'RENEWAL', entitlement_ids: ['other'], expiration_at_ms: 5 }, 'pro')).toBeNull();
-    expect(proUntilFromEvent({ ...base, type: 'TEST', entitlement_ids: ['pro'] }, 'pro')).toBeNull();
+    expect(proUntil({ type: 'RENEWAL', expiration_at_ms: 5 })).toBe(5);
+    expect(proUntil({ type: 'CANCELLATION', expiration_at_ms: 9 })).toBe(9);
+    expect(proUntil({ type: 'NON_RENEWING_PURCHASE', expiration_at_ms: null })).toBe(FOREVER);
+    expect(proUntil({ type: 'EXPIRATION' })).toBe(0);
+    expect(proUntil({ type: 'RENEWAL', entitlement_ids: ['other'], expiration_at_ms: 5 })).toBeNull();
+    expect(proUntil({ type: 'TEST' })).toBeNull();
+  });
+});
+
+describe('proUntilFromEntitlement', () => {
+  const date = (ms: number) => new Date(ms).toISOString();
+  it('reads the end date, the extra days during a payment problem, and lifetime purchases', () => {
+    expect(proUntilFromEntitlement(undefined)).toBe(0);
+    expect(proUntilFromEntitlement({ expires_date: null })).toBe(FOREVER);
+    expect(proUntilFromEntitlement({ expires_date: date(5000), grace_period_expires_date: null })).toBe(5000);
+    expect(proUntilFromEntitlement({ expires_date: date(5000), grace_period_expires_date: date(9000) })).toBe(9000);
+    expect(proUntilFromEntitlement({ expires_date: 'soon' })).toBe(0);
   });
 });
 

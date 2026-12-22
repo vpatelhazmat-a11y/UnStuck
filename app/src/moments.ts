@@ -1,4 +1,4 @@
-import { DAY, dayString } from './model';
+import { DAY, dayString } from './days';
 
 /**
  * When to say something extra: the weekly look back, a quiet Pro offer, and

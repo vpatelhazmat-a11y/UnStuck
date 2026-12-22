@@ -25,6 +25,19 @@ describe('the get-the-app link', () => {
     expect(String(one.body)).toContain('play.google.com');
   });
 
+  it('answers HEAD too, because link checkers ask that way', async () => {
+    for (const path of ['/get', '/privacy', '/terms']) {
+      const r = await call('HEAD', path);
+      expect([path, r.status, r.body]).toEqual([path, 200, null]);
+    }
+    expect((await call('HEAD', '/nope')).status).toBe(404);
+  });
+
+  it('tells caches that the answer depends on both the phone and the page asking', async () => {
+    const r = await call('GET', '/get', { headers: { 'user-agent': 'Mozilla/5.0 (Macintosh)', origin: 'capacitor://localhost' } });
+    expect(r.headers.get('vary')).toBe('user-agent, origin');
+  });
+
   it('ignores anything that is not a plain campaign name', async () => {
     const r = await call('GET', `/get?c=${encodeURIComponent('"><script>&x=1')}`, { headers: { 'user-agent': PIXEL } });
     expect(r.headers.get('location')).toBe('https://play.google.com/store/apps/details?id=app.unstuck.tasks');
