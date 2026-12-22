@@ -19,6 +19,7 @@ const vars = {
   ATTESTATION_MODE: 'off',
   TOKEN_SECRET: 'e2e-only-secret-not-used-anywhere-else-000000',
   ALLOWED_ORIGINS: APP,
+  REVENUECAT_WEBHOOK_AUTH: 'e2e-only-webhook-secret',
 };
 const varFlags = Object.entries(vars)
   .map(([k, v]) => `--var ${k}:${v}`)

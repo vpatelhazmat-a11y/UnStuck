@@ -14,7 +14,8 @@ export function toast(text: string, action?: () => void, label = 'Undo'): void {
   button.textContent = label;
   $('#toast').hidden = false;
   clearTimeout(hideTimer);
-  hideTimer = setTimeout(hideToast, action ? 6000 : 4500);
+  // Longer messages stay longer, so there's time to read them.
+  hideTimer = setTimeout(hideToast, Math.max(action ? 6000 : 4500, 2000 + text.length * 60));
 }
 
 function hideToast(): void {

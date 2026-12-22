@@ -460,6 +460,148 @@ describe('backup between two phones', () => {
     expect(tablet.titles()).toEqual(['A']);
   });
 
+  describe('putting two backups together', () => {
+    /** Two phones, each with a backup of its own. */
+    async function twoBackups() {
+      const server = new FakeServer();
+      const phone = new Phone(server);
+      const tablet = new Phone(server);
+      phone.tasks = [task('Taxes'), task('Laundry')];
+      tablet.tasks = [task('Water plants')];
+      const [phoneCode, tabletCode] = [await phone.syncer.enable(), await tablet.syncer.enable()];
+      return { server, phone, tablet, phoneCode, tabletCode };
+    }
+    const everything = ['Laundry', 'Taxes', 'Water plants'];
+
+    it('gives both phones every task, and leaves the old backup as it was', async () => {
+      const { server, phone, tablet, phoneCode, tabletCode } = await twoBackups();
+      expect(await phone.syncer.join(tabletCode)).toBe(1);
+      expect(await phone.syncer.code()).toBe(tabletCode);
+      await tablet.syncer.run();
+      expect(phone.titles()).toEqual(everything);
+      expect(tablet.titles()).toEqual(everything);
+      // From here on they stay in step.
+      tablet.tasks.push(task('Email Sam'));
+      await tablet.syncer.run();
+      await phone.syncer.run();
+      expect(phone.titles()).toContain('Email Sam');
+
+      const other = new Phone(server);
+      await other.syncer.join(phoneCode);
+      expect(other.titles()).toEqual(['Laundry', 'Taxes']);
+    });
+
+    it('brings along what another phone added to the old backup', async () => {
+      const { server, phone, tabletCode, phoneCode } = await twoBackups();
+      const other = new Phone(server);
+      await other.syncer.join(phoneCode);
+      other.tasks.push(task('Call mum'));
+      await other.syncer.run();
+      await phone.syncer.join(tabletCode);
+      expect(phone.titles()).toEqual(['Call mum', ...everything]);
+    });
+
+    it('keeps the newest edits of a task that is in both', async () => {
+      const { phone, tablet, tabletCode } = await twoBackups();
+      const shared = { ...task('Old title'), id: newId() };
+      tablet.tasks.push({ ...shared });
+      phone.tasks.push({ ...shared });
+      await tablet.syncer.run();
+      await phone.syncer.run();
+      // Renamed on the tablet, then given a time on the phone.
+      tablet.t += 60_000;
+      tablet.tasks.find((t) => t.id === shared.id)!.title = 'New title';
+      await tablet.syncer.run();
+      phone.t = tablet.t + 60_000;
+      phone.tasks.find((t) => t.id === shared.id)!.minutes = 25;
+      await phone.syncer.run();
+
+      await phone.syncer.join(tabletCode);
+      await tablet.syncer.run();
+      for (const p of [phone, tablet]) expect(p.tasks.find((t) => t.id === shared.id)).toMatchObject({ title: 'New title', minutes: 25 });
+    });
+
+    it('does not carry a delete into the other backup', async () => {
+      const { phone, tablet, tabletCode } = await twoBackups();
+      const shared = { ...task('In both'), id: newId() };
+      tablet.tasks.push({ ...shared });
+      phone.tasks.push({ ...shared });
+      await tablet.syncer.run();
+      await phone.syncer.run();
+      phone.t += 60_000;
+      phone.tasks = phone.tasks.filter((t) => t.id !== shared.id);
+      await phone.syncer.run();
+      await phone.syncer.join(tabletCode);
+      await tablet.syncer.run();
+      expect(tablet.titles()).toEqual(['In both', ...everything]);
+      expect(phone.titles()).toEqual(['In both', ...everything]);
+    });
+
+    it('changes nothing when the connection drops, and works the next time', async () => {
+      const { server, phone, phoneCode, tabletCode } = await twoBackups();
+      const sync = server.sync.bind(server);
+      const old = [...server.spaces.keys()][0]!;
+      for (const fails of [() => true, (r: SyncRequest) => r.space !== old]) {
+        server.sync = async (req, pro) => {
+          if (fails(req)) throw Object.assign(new Error('offline'), { kind: 'offline' });
+          return sync(req, pro);
+        };
+        await expect(phone.syncer.join(tabletCode)).rejects.toMatchObject({ kind: 'offline' });
+        expect(phone.syncer.on).toBe(true);
+        expect(phone.syncer.status.busy).toBe(false);
+        expect(await phone.syncer.code()).toBe(phoneCode);
+      }
+      server.sync = sync;
+      phone.tasks.push(task('Email Sam'));
+      await phone.syncer.run();
+      expect(phone.syncer.status.problem).toBeNull();
+      const other = new Phone(server);
+      await other.syncer.join(phoneCode);
+      expect(other.titles()).toEqual(['Email Sam', 'Laundry', 'Taxes']);
+      expect(await phone.syncer.join(tabletCode)).toBe(1);
+    });
+
+    it('keeps its own backup when the other one was deleted', async () => {
+      const { phone, tablet, phoneCode, tabletCode } = await twoBackups();
+      await tablet.syncer.disable(true);
+      await expect(phone.syncer.join(tabletCode)).rejects.toMatchObject({ code: 'not_found' });
+      expect(await phone.syncer.code()).toBe(phoneCode);
+      await phone.syncer.run();
+      expect(phone.syncer.status.problem).toBeNull();
+    });
+
+    it('goes on with its tasks when its own backup was deleted', async () => {
+      const { phone, tablet, server, phoneCode, tabletCode } = await twoBackups();
+      const other = new Phone(server);
+      await other.syncer.join(phoneCode);
+      await other.syncer.disable(true);
+      expect(await phone.syncer.join(tabletCode)).toBe(1);
+      await tablet.syncer.run();
+      expect(tablet.titles()).toEqual(everything);
+    });
+
+    it('starts afresh with its own backup if the app closed halfway', async () => {
+      const { server, phone, tablet, phoneCode, tabletCode } = await twoBackups();
+      const secret = await phone.secrets.get('backup');
+      await phone.syncer.join(tabletCode);
+      // The other backup's state was written, but not yet its secret.
+      await phone.secrets.set('backup', secret!);
+      const restarted = new Phone(server);
+      restarted.t = phone.t;
+      Object.assign(restarted, { tasks: phone.tasks, state: phone.state });
+      restarted.secrets.data.set('backup', secret!);
+      await restarted.syncer.init();
+      restarted.tasks.push(task('Email Sam'));
+      await restarted.syncer.run();
+      expect(await restarted.syncer.code()).toBe(phoneCode);
+      const other = new Phone(server);
+      await other.syncer.join(phoneCode);
+      expect(other.titles()).toEqual(['Email Sam', ...everything]);
+      await tablet.syncer.run();
+      expect(tablet.titles()).toEqual(everything);
+    });
+  });
+
   it('safety net: if most tasks vanish at once, they are restored, not deleted everywhere', async () => {
     const server = new FakeServer();
     const phone = new Phone(server);

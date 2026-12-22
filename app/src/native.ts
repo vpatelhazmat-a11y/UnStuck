@@ -295,13 +295,9 @@ export async function nativeSignIn(provider: 'apple' | 'google', nonce: string, 
  * account can open the backup. Our server never sees it.
  */
 export const syncedSecret = {
+  /** Null when no code is saved. Throws when the phone can't tell. */
   async get(): Promise<string | null> {
-    if (!isNative) return null;
-    try {
-      return (await Native.getSyncedSecret())?.value ?? null;
-    } catch {
-      return null;
-    }
+    return isNative ? ((await Native.getSyncedSecret()).value ?? null) : null;
   },
   async set(value: string): Promise<void> {
     if (isNative) await Native.setSyncedSecret({ value });

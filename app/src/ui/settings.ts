@@ -10,9 +10,9 @@ import { account, api, syncer } from '../services';
 import { state } from '../state';
 import { eraseUserData } from '../storage';
 import { answerTotals, totalsAnswer, totalsOpen } from '../totals';
-import { checkAccount, drawAccount, keychainName } from './accountPanel';
+import { checkAccount, drawAccount, keychainName, lostBackupNote } from './accountPanel';
 import { resetBackupPanel } from './backupPanel';
-import { ask, closeSheet, openSheet } from './sheets';
+import { ask, closeQuestion, openSheet } from './sheets';
 import { alertsOn, setAlerts, stopTicking, tellPhone } from './timer';
 
 /** The Settings sheet. Account and backup have files of their own. */
@@ -121,7 +121,7 @@ async function switchScrollCheck(on: boolean): Promise<void> {
 
 /* ---------------- delete my data ---------------- */
 
-function askDelete(): void {
+async function askDelete(): Promise<void> {
   const list = [
     'Your tasks, steps and wins on this phone',
     syncer.on && 'Your backup, on every phone that uses it',
@@ -129,15 +129,16 @@ function askDelete(): void {
     api.enabled && 'What Lilypip’s server keeps about this phone: how many AI helps it has used',
     'Your settings and any scheduled alerts',
   ].filter(Boolean);
+  const lost = await lostBackupNote();
   const purchase = isPro()
     ? `<p class="fine">Your Pro purchase stays with this phone. Deleting data doesn’t cancel a subscription: do that in ${storeName()} settings.</p>`
     : '';
   ask(
     'Delete my data?',
-    `<p class="sub">This can’t be undone. It deletes:</p><ul class="dellist">${list.map((x) => `<li>${x}</li>`).join('')}</ul>${purchase}`,
+    `<p class="sub">This can’t be undone. It deletes:</p><ul class="dellist">${list.map((x) => `<li>${x}</li>`).join('')}</ul>${lost}${purchase}`,
     [
       { label: 'Delete everything', kind: 'danger', busy: 'Deleting…', run: deleteEverything },
-      { label: 'Keep my data', kind: 'line', run: () => void closeSheet() },
+      { label: 'Keep my data', kind: 'line', run: closeQuestion },
     ],
     (e) =>
       e instanceof SignInCanceled
@@ -173,7 +174,7 @@ function onSwitch(sel: string, fn: (on: boolean) => void): void {
 
 export function wireSettings(): void {
   $('#setBtn').addEventListener('click', openSettings);
-  $('#delBtn').addEventListener('click', askDelete);
+  $('#delBtn').addEventListener('click', () => void askDelete());
   onSwitch('#ntTimer', (on) => void switchAlerts(on));
   onSwitch('#ndOn', (on) => void switchNudges(on));
   onSwitch('#scOn', (on) => void switchScrollCheck(on));

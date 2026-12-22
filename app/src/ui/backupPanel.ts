@@ -1,16 +1,21 @@
+import type { SavedBackup } from '../account';
 import { ApiError } from '../api';
 import { whenLabel } from '../days';
 import { $, clicked, esc } from '../dom';
+import { signal } from '../events';
 import { isPro, proChanged } from '../pro';
 import { account, api, backupChanged, syncer } from '../services';
 import { redrawn, state } from '../state';
 import { SyncCodeError } from '../sync';
 import { plural } from '../text';
 import { openPaywall } from './paywall';
-import { ask, closeSheet } from './sheets';
+import { ask, closeQuestion } from './sheets';
 import { toast } from './toast';
 
 /** Backup and sync, in Settings. */
+
+/** Backup was turned on or off here, or this phone opened another one, so its recovery code is not what it was. */
+export const codeChanged = signal();
 
 type View = 'main' | 'code' | 'join';
 let view: View = 'main';
@@ -172,36 +177,39 @@ async function work(button: HTMLButtonElement, label: string, run: () => Promise
 async function turnOn(): Promise<void> {
   // A backup deleted from another phone is let go first.
   if (syncer.on) await syncer.disable(false);
-  // One saved by another phone comes before a new one, which would take the place of its code.
-  if (account.signedIn && (await openSaved())) return;
+  // One saved by another phone comes before a new one, so the person doesn't end up with two.
+  if (account.signedIn && (await openSaved()) === 'opened') return;
   code = await syncer.enable();
-  void account.keepCode();
+  codeChanged.emit();
   show('code');
   $('#bkSaved').focus();
 }
 
-/** Open the backup saved with the person's account. False when there is none to open. */
-async function openSaved(): Promise<boolean> {
+/** Open the backup saved with the person's account, if there is one. */
+async function openSaved(): Promise<SavedBackup['found']> {
   const backup = await account.openSaved();
   if (backup.found === 'unreachable') throw backup.error;
-  if (backup.found !== 'opened') return false;
-  joined(backup.tasks);
-  return true;
+  if (backup.found === 'opened') joined(backup.tasks);
+  return backup.found;
 }
 
 async function find(): Promise<void> {
-  if (await openSaved()) return;
+  const found = await openSaved();
+  if (found === 'opened') return;
   show('main');
-  message('No saved backup found. If you have a recovery code, you can use that.');
+  message(
+    found === 'unknown'
+      ? 'Couldn’t look for a saved backup just now. Please try again in a bit.'
+      : 'No saved backup found. If you have a recovery code, you can use that.',
+  );
 }
 
 async function join(typed: string): Promise<void> {
-  const added = await syncer.join(typed);
-  void account.keepCode();
-  joined(added);
+  joined(await syncer.join(typed));
 }
 
 function joined(added: number): void {
+  codeChanged.emit();
   show('main');
   toast(added ? `Restored ${plural(added, 'task')} from your backup.` : 'Backup is on. Your tasks will stay in step.');
 }
@@ -243,9 +251,11 @@ const BUTTONS: Readonly<Record<string, (button: HTMLButtonElement) => void | Pro
 
 function askTurnOff(): void {
   const turnOff = async (deleteToo: boolean): Promise<void> => {
+    const own = await syncer.code();
     await syncer.disable(deleteToo);
-    if (deleteToo) await account.forgetCode();
-    closeSheet();
+    if (deleteToo) await account.forgetCode(own);
+    codeChanged.emit();
+    closeQuestion();
     show('main');
     toast(deleteToo ? 'Backup deleted. Your tasks are still on this phone.' : 'Backup is off on this phone. Your backup is still there for your other phones.');
   };
@@ -255,7 +265,7 @@ function askTurnOff(): void {
     [
       { label: 'Turn off on this phone', kind: 'line', run: () => turnOff(false) },
       { label: 'Turn off and delete the backup', kind: 'danger', run: () => turnOff(true) },
-      { label: 'Cancel', kind: 'line', run: () => void closeSheet() },
+      { label: 'Cancel', kind: 'line', run: closeQuestion },
     ],
     backupError,
   );

@@ -1864,14 +1864,14 @@ html.dark .card.on {
   align-items: center;
   gap: 14px;
   width: max-content;
-  max-width: calc(100% - 32px);
+  max-width: min(100% - 32px, 560px);
   animation: toastin 0.45s cubic-bezier(0.16, 1, 0.3, 1);
   background: var(--ink);
   color: var(--bg);
   padding: 12px 12px 12px 20px;
-  border-radius: 99px;
+  border-radius: 24px;
   box-shadow: 0 16px 34px -12px rgba(0, 0, 0, 0.5);
-  font: 700 15px var(--disp);
+  font: 700 15px/1.35 var(--disp);
 }
 @keyframes toastin {
   from {
@@ -1879,12 +1879,17 @@ html.dark .card.on {
     transform: translate(-50%, 16px) scale(0.96);
   }
 }
+/* Every message of ours fits; a very long task title is cut after four lines. */
 #toast span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 #toast button {
+  flex: none;
   color: var(--lemon);
   font: 900 15px var(--disp);
   min-height: 36px;

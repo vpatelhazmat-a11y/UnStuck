@@ -207,8 +207,11 @@ public class UnstuckNativePlugin: CAPPlugin, CAPBridgedPlugin {
         let status = SecItemCopyMatching(query as CFDictionary, &item)
         if status == errSecSuccess, let data = item as? Data, let value = String(data: data, encoding: .utf8) {
             call.resolve(["value": value])
-        } else {
+        } else if status == errSecItemNotFound {
             call.resolve(["value": NSNull()])
+        } else {
+            // Not the same as "no code": the app must not save another one over it.
+            call.reject("Couldn't read Keychain (\(status))")
         }
     }
 
