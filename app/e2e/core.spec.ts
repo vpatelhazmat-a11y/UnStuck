@@ -349,7 +349,7 @@ test('Pip’s pond grows with stones, and a look she has earned stays on', async
   });
   await open(page);
   await page.locator('#winsBtn').click();
-  await expect(page.locator('#pondSub')).toContainText('30 stones crossed, ever. At 50, a dragonfly turns up.');
+  await expect(page.locator('#pondSub')).toContainText('30 stones crossed, ever. Next, at 50: a dragonfly.');
   await expect(page.locator('[data-look="scarf"]')).toBeDisabled();
   await page.locator('[data-look="leaf"]').click();
   await expect(page.locator('[data-look="leaf"]')).toHaveAttribute('aria-pressed', 'true');

@@ -23,12 +23,20 @@ export interface ProviderOutput {
   usage: Usage | null;
 }
 
+/**
+ * Why a call gave nothing usable:
+ * - `busy`: rate limited, overloaded, down or unreachable. Worth another try.
+ * - `timeout`: took too long. The person has waited enough, so no second try.
+ * - `rejected`: our request was turned away, for example a wrong key.
+ * - `garbled`: the model answered, but not in the shape we asked for. Worth another try.
+ * - `declined`: the model won't answer this, or can't within the limit. Asking again gives the same.
+ */
+export type Failure = 'busy' | 'timeout' | 'rejected' | 'garbled' | 'declined';
+
 export class ProviderError extends Error {
   constructor(
     message: string,
-    /** Worth trying again (rate limit, overload, server error, network). */
-    public readonly retryable: boolean,
-    public readonly status = 0,
+    public readonly failure: Failure,
   ) {
     super(message);
   }
@@ -46,22 +54,22 @@ interface MessagesResponse {
 
 /** Pull the JSON object out of a Messages API response. */
 export function extractJson(body: MessagesResponse): unknown {
-  if (body.stop_reason === 'refusal') throw new ProviderError('Model refused.', false);
-  if (body.stop_reason === 'max_tokens') throw new ProviderError('Model output hit max_tokens.', false);
+  if (body.stop_reason === 'refusal') throw new ProviderError('Model refused.', 'declined');
+  if (body.stop_reason === 'max_tokens') throw new ProviderError('Model output hit max_tokens.', 'declined');
   const text = (body.content ?? [])
     .filter((b) => b.type === 'text' && typeof b.text === 'string')
     .map((b) => b.text)
     .join('')
     .trim();
-  if (!text) throw new ProviderError('Empty model output.', true);
+  if (!text) throw new ProviderError('Empty model output.', 'garbled');
   const unfenced = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
   const start = unfenced.indexOf('{');
   const end = unfenced.lastIndexOf('}');
-  if (start < 0 || end <= start) throw new ProviderError('Model output had no JSON object.', true);
+  if (start < 0 || end <= start) throw new ProviderError('Model output had no JSON object.', 'garbled');
   try {
     return JSON.parse(unfenced.slice(start, end + 1));
   } catch {
-    throw new ProviderError('Model output was not valid JSON.', true);
+    throw new ProviderError('Model output was not valid JSON.', 'garbled');
   }
 }
 
@@ -77,8 +85,8 @@ function usageOf(body: MessagesResponse): Usage | null {
 }
 
 function statusError(status: number, where: string): ProviderError {
-  const retryable = status === 408 || status === 409 || status === 429 || status === 529 || status >= 500;
-  return new ProviderError(`${where} answered ${status}.`, retryable, status);
+  const busy = status === 408 || status === 409 || status === 429 || status >= 500;
+  return new ProviderError(`${where} answered ${status}.`, busy ? 'busy' : 'rejected');
 }
 
 async function send(fetcher: () => Promise<Response>, where: string): Promise<MessagesResponse> {
@@ -87,7 +95,7 @@ async function send(fetcher: () => Promise<Response>, where: string): Promise<Me
     res = await fetcher();
   } catch (e) {
     const aborted = e instanceof Error && (e.name === 'AbortError' || e.name === 'TimeoutError');
-    throw new ProviderError(aborted ? `${where} timed out.` : `${where} could not be reached.`, true);
+    throw aborted ? new ProviderError(`${where} timed out.`, 'timeout') : new ProviderError(`${where} could not be reached.`, 'busy');
   }
   if (!res.ok) {
     // Drain the body so the connection can be reused; never log it (it may echo user text).
@@ -97,7 +105,7 @@ async function send(fetcher: () => Promise<Response>, where: string): Promise<Me
   try {
     return (await res.json()) as MessagesResponse;
   } catch {
-    throw new ProviderError(`${where} sent an unreadable response.`, true);
+    throw new ProviderError(`${where} sent an unreadable response.`, 'busy');
   }
 }
 
@@ -169,53 +177,5 @@ export function bedrockProvider(env: Env): Provider | null {
       'Bedrock',
     );
     return { json: extractJson(body), usage: usageOf(body) };
-  };
-}
-
-/* ---------------- Mock (local development, tests, load tests) ---------------- */
-
-const NOW_WORDS = /\b(today|tonight|tomorrow|asap|urgent|overdue|due|now|deadline)\b/i;
-const SOMEDAY_WORDS = /\b(someday|eventually|one day|maybe|learn|dream|sometime)\b/i;
-
-/**
- * A fake model with predictable answers, so the app and backend can be built
- * and tested without an API key or spend. Special markers drive the tests:
- * `__fail__` fails, `__garbage__` returns non-JSON, `__concern__` raises the flag.
- */
-export function mockProvider(): Provider {
-  return async (call, signal) => {
-    await new Promise((r) => setTimeout(r, 30));
-    if (signal.aborted) throw new ProviderError('Mock timed out.', true);
-    const text = call.user;
-    if (text.includes('__fail__')) throw new ProviderError('Mock failure.', true, 529);
-    if (text.includes('__garbage__')) return { json: { nope: true }, usage: null };
-    const concern = text.includes('__concern__');
-    const pick = (tag: string): string => (text.match(new RegExp(`<${tag}>\\n([\\s\\S]*?)\\n</${tag}>`))?.[1] ?? '').trim();
-    if (call.kind === 'sort') {
-      const items = pick('brain_dump')
-        .split(/\n|,|;/)
-        .map((s) => s.replace(/__\w+__/g, '').trim())
-        .filter(Boolean)
-        .map((t) => ({
-          title: t.charAt(0).toUpperCase() + t.slice(1),
-          bucket: NOW_WORDS.test(t) ? 'now' : SOMEDAY_WORDS.test(t) ? 'someday' : 'soon',
-          energy: t.length > 30 ? 'high' : t.length > 15 ? 'medium' : 'low',
-          minutes: Math.min(120, 5 + t.length),
-        }));
-      return { json: { items, concern }, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
-    }
-    if (call.kind === 'split') {
-      const step = pick('stuck_step');
-      return {
-        json: { steps: [`Get ready for: ${step}`, `Do the first minute of: ${step}`, `Finish: ${step}`], concern },
-        usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      };
-    }
-    const task = pick('task');
-    const size =
-      Number(text.match(/Size: (\d+)/)?.[1] ?? '') ||
-      (text.includes('tiny steps') ? 12 : text.includes('3 to 4') ? 3 : text.includes('5 to 6') ? 5 : text.includes('10 to 12') ? 10 : 7);
-    const steps = Array.from({ length: size }, (_, i) => (i === 0 ? `Open what you need for: ${task}` : `Do part ${i + 1} of: ${task}`));
-    return { json: { steps, concern }, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
   };
 }

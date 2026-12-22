@@ -185,8 +185,3 @@ export function ecdsaDerToRaw(sig: Uint8Array, size: number): Uint8Array {
   }
   return out;
 }
-
-export function pemToDer(pem: string): Uint8Array {
-  const b64 = pem.replace(/-----(BEGIN|END) [A-Z ]+-----/g, '').replace(/\s+/g, '');
-  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-}

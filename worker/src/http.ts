@@ -1,4 +1,5 @@
 import type { ApiErrorBody, ErrorCode } from '@unstuck/shared';
+import { listVar } from './env';
 
 const STATUS: Record<ErrorCode, number> = {
   bad_request: 400,
@@ -45,13 +46,17 @@ export function errorResponse(err: HttpError): Response {
   return json(body, STATUS[err.code], headers);
 }
 
+const JSON_TYPE = /^application\/json\b/i;
+
+/** For endpoints where the body is optional. */
+export const hasJsonBody = (req: Request): boolean => JSON_TYPE.test(req.headers.get('content-type') ?? '');
+
 /**
  * Read a JSON body without ever buffering more than `maxBytes`.
  * Rejects wrong content types, oversized bodies and invalid JSON.
  */
 export async function readJson(req: Request, maxBytes: number): Promise<unknown> {
-  const type = req.headers.get('content-type') ?? '';
-  if (!/^application\/json\b/i.test(type)) throw new HttpError('bad_request', 'Send JSON with content-type application/json.');
+  if (!hasJsonBody(req)) throw new HttpError('bad_request', 'Send JSON with content-type application/json.');
   const declared = Number(req.headers.get('content-length') ?? '0');
   if (declared > maxBytes) throw new HttpError('too_large', `Body is larger than ${maxBytes} bytes.`);
   if (!req.body) throw new HttpError('bad_request', 'Missing body.');
@@ -85,19 +90,14 @@ export async function readJson(req: Request, maxBytes: number): Promise<unknown>
 
 export function allowedOrigin(req: Request, allowList: string): string | null {
   const origin = req.headers.get('origin');
-  if (!origin) return null;
-  const list = allowList
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return list.includes(origin) ? origin : null;
+  return origin && listVar(allowList).includes(origin) ? origin : null;
 }
 
 export function withCors(res: Response, origin: string | null): Response {
   if (!origin) return res;
   const out = new Response(res.body, res);
   out.headers.set('access-control-allow-origin', origin);
-  out.headers.set('vary', 'origin');
+  out.headers.append('vary', 'origin');
   out.headers.set('access-control-expose-headers', 'retry-after');
   return out;
 }

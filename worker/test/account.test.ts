@@ -1,7 +1,8 @@
 import { env } from 'cloudflare:test';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { checkNonce, issueNonce } from '../src/account';
-import { clearJwksCache, idHooks } from '../src/idtoken';
+import type { Env } from '../src/env';
+import { clearJwksCache, idHooks, verifyIdToken } from '../src/idtoken';
 import { call, registerDevice } from './helpers';
 
 const GOOGLE_ID = 'test-web-client.apps.googleusercontent.com';
@@ -60,6 +61,28 @@ describe('sign-in nonce', () => {
     expect(await checkNonce(secret, 'devA', nonce, t + 11 * 60 * 1000)).toBe(false);
     expect(await checkNonce('y'.repeat(40), 'devA', nonce, t)).toBe(false);
     expect(await checkNonce(secret, 'devA', nonce.slice(0, -1) + (nonce.endsWith('A') ? 'B' : 'A'), t)).toBe(false);
+  });
+});
+
+describe('the keys Apple and Google sign with', () => {
+  it('are fetched again for a key we do not know, but at most once a minute', async () => {
+    const real = idHooks.fetchJwks;
+    let fetches = 0;
+    idHooks.fetchJwks = (url) => {
+      fetches++;
+      return real(url);
+    };
+    try {
+      const t = Date.now();
+      const token = await idToken({ sub: 'x' }, keys.privateKey, 'a-key-nobody-has');
+      const attempt = (at: number) => verifyIdToken(env as Env, 'apple', token, 'nonce', at);
+      for (let i = 0; i < 5; i++) await expect(attempt(t + i)).rejects.toThrow('Unknown signing key.');
+      expect(fetches).toBe(1);
+      await expect(attempt(t + 61_000)).rejects.toThrow('Unknown signing key.');
+      expect(fetches).toBe(2);
+    } finally {
+      idHooks.fetchJwks = real;
+    }
   });
 });
 
