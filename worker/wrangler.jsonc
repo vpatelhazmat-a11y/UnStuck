@@ -6,7 +6,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
-  "observability": { "enabled": true },
+  // Our own one-line logs only. Cloudflare's automatic ones would also keep request headers, which hold IP addresses.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   "limits": { "cpu_ms": 1000 },
 
   "durable_objects": {
@@ -54,6 +55,8 @@
     "ANDROID_REATTEST_DAYS": "7",
     "FREE_DAILY_LIMIT": "5",
     "PRO_DAILY_LIMIT": "60",
+    // AI calls a day for everyone together. A call costs well under a tenth of a cent on Haiku 5.5. See docs/RUNBOOK.md.
+    "AI_DAILY_CEILING": "50000",
     "MIN_APP_VERSION": "0.1.0",
     "RC_ENTITLEMENT": "pro",
     // Shown on /privacy and /terms. Set both before launch.
@@ -108,6 +111,7 @@
         "ANDROID_REATTEST_DAYS": "7",
         "FREE_DAILY_LIMIT": "5",
         "PRO_DAILY_LIMIT": "60",
+        "AI_DAILY_CEILING": "2000",
         "MIN_APP_VERSION": "0.1.0",
         "RC_ENTITLEMENT": "pro",
         "LEGAL_NAME": "",

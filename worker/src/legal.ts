@@ -78,6 +78,7 @@ export function privacyHtml(env: Env, counts = false): string {
 
 <h2>What stays on your phone</h2>
 <p>Your tasks, steps, piles, tiny wins and settings are stored on your device. We never see them unless you ask the AI for help or turn on backup, as described below. Deleting the app deletes them.</p>
+<p>If your phone makes its own backups (iCloud Backup or Google’s Android backup), your list may be part of them, like the data of your other apps. Those backups belong to you and are handled by Apple or Google. We can’t see them.</p>
 
 <h2>When you use AI help</h2>
 <p>When you tap Sort, Break it down or Smaller, the text of those tasks is sent over an encrypted connection to our server, which passes it to an AI model and sends the answer back to your phone. We do not store that text, and our server logs never contain it.</p>

@@ -32,6 +32,11 @@ async function loadFlags(env: Env, now: number): Promise<Record<string, string>>
   }
 }
 
+/** One switch by name, or null when it isn't set. */
+export async function flag(env: Env, key: string, now = Date.now()): Promise<string | null> {
+  return (await loadFlags(env, now))[key] ?? null;
+}
+
 export async function getConfig(env: Env, now = Date.now()): Promise<ConfigResponse> {
   const f = await loadFlags(env, now);
   const banner = (f.banner ?? '').trim();

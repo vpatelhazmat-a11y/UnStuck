@@ -1,4 +1,5 @@
 import { accountFor, deleteAccount, issueNonce, revokeApple, signIn, signOut } from './account';
+import { countAiCall, withinCeiling } from './budget';
 import { addCounts } from './counts';
 import { getApp } from './get';
 import { htmlResponse, privacyHtml, termsHtml } from './legal';
@@ -64,7 +65,10 @@ async function authenticate(c: Ctx, allowExpired = false): Promise<TokenClaims> 
   const h = c.req.headers.get('authorization') ?? '';
   const m = /^Bearer ([A-Za-z0-9_.-]+)$/.exec(h);
   if (!m) throw new HttpError('unauthorized', 'Missing device token.');
-  const r = await verifyToken(m[1]!, tokenSecret(c.env), c.now);
+  let r = await verifyToken(m[1]!, tokenSecret(c.env), c.now);
+  // After a rotation, phones holding a token from the old secret swap it at their next refresh instead of signing up again.
+  const previous = c.env.TOKEN_SECRET_PREVIOUS;
+  if (!r.ok && previous && previous.length >= 32) r = await verifyToken(m[1]!, previous, c.now);
   if (!r.ok) throw new HttpError('unauthorized', 'Invalid device token.');
   if (r.expired && (!allowExpired || c.now - r.claims.exp > REFRESH_WINDOW_MS)) throw new HttpError('unauthorized', 'Device token expired.');
   c.log.dev = r.claims.sub.slice(0, 6);
@@ -207,11 +211,13 @@ async function accountSignIn(c: Ctx): Promise<Response> {
 
 async function accountGet(c: Ctx): Promise<Response> {
   const claims = await authenticate(c);
+  await burstLimit(c.env.API_RL, claims.sub, 'requests');
   return json(await accountFor(c.env, claims.sub));
 }
 
 async function accountSignOut(c: Ctx): Promise<Response> {
   const claims = await authenticate(c);
+  await burstLimit(c.env.API_RL, claims.sub, 'requests');
   await signOut(c.env, claims.sub);
   return json({ signedIn: false });
 }
@@ -238,7 +244,8 @@ async function ai<Req, Res>(
 ): Promise<Response> {
   const claims = await authenticate(c);
   const cfg = await getConfig(c.env, c.now);
-  if (!cfg.aiEnabled) throw new HttpError('ai_disabled', 'Pip’s brain is resting for a bit. Your list still works.', { retryAfter: 300 });
+  if (!cfg.aiEnabled || !(await withinCeiling(c.env, c.now)))
+    throw new HttpError('ai_disabled', 'Pip’s brain is resting for a bit. Your list still works.', { retryAfter: 300 });
   await burstLimit(c.env.AI_RL, claims.sub, 'AI requests');
   const v = validate(await readJson(c.req, AI_BODY_LIMIT));
   if (!v.ok) throw new HttpError('bad_request', v.message);
@@ -259,6 +266,7 @@ async function ai<Req, Res>(
       },
     );
   }
+  countAiCall(c.env, c.now);
   let out: { result: Res; meta: RunMeta };
   try {
     out = await runAi(providers, build(v.value), normalize);
@@ -326,6 +334,7 @@ async function sync(c: Ctx): Promise<Response> {
     throw new HttpError('pro_required', 'Backup and sync are part of Lilypip Pro.');
   const r = await spaceStub(c.env, space).sync(await keyHash(key), create, parsed.since, JSON.stringify(parsed.changes), c.now);
   if (!r.ok) {
+    if (r.code === 'full') throw new HttpError('too_large', 'This backup is full.');
     if (r.code === 'not_found') throw new HttpError('not_found', 'No backup matches this code. Check it and try again.');
     throw new HttpError('forbidden', 'This code does not open that backup.');
   }

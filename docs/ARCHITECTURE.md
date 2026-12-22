@@ -51,15 +51,25 @@ RevenueCat handles the stores. The app shows the store's own prices and buys thr
 ## Why these choices
 
 - **Workers bill CPU time, not waiting time.** A 3-second wait for Claude costs a few milliseconds of CPU.
+- **D1 is never waited on during an AI call** beyond the switches, which are cached for a minute. The day's total of AI calls (`budget.ts`) is written after the answer has gone out.
 - **One Durable Object per user** means no shared database on the hot path. D1 is single-threaded per database, so it only holds low-traffic global tables.
 - **Quota lives in the Durable Object**, not the rate limiter: Cloudflare's rate limiter counts per location and approximately.
 - **Prompt caching** needs one identical system prompt above 512 tokens; the prompt is shared by all three AI actions and a test keeps it above that size.
 - **No thinking, low effort**: thinking tokens are billed as output. Sorting and writing short steps do not need it.
 - **Body-double lines are local**: they would be the most frequent AI call and add the least.
 
-## Sync design (server built, app side next stage)
+## Sync design
 
 Each row (task, step, win, preference) is a set of fields. Each field carries a hybrid logical clock. For every field the newer clock wins; ties keep the existing value, so resending is harmless. Deletes are tombstones. The server returns rows changed since the client's last sequence number, 500 at a time.
+
+## Room for a busy day
+
+`npm run loadtest -w worker` plays a crowd against a local or staging Worker on the mock AI, and checks every answer: allowances, Pro limits, backups. On 22 December 2026 it ran 10,000 people, 200 at a time, on one small computer: 84,000 requests in 5 and a half minutes (253 a second), no errors, every allowance and backup right, 99% of answers within 1.5 seconds. Cloudflare spreads the same work over many machines, so this proves the code is correct under pressure, not how fast the live service will be.
+
+- **Every person has their own Durable Object**, so a busy user can't slow anyone else, and there is no shared table that all requests write to. The daily AI total is counted in the background.
+- **Use the Workers Paid plan ($5 a month).** The free plan stops at 100,000 requests a day, which about 10,000 active people can reach.
+- **Google checks up to 10,000 Android sign-ups a day for free.** Ask Google for more before a big launch (docs/SETUP.md).
+- **Anthropic limits requests a minute per account.** Check yours in the Claude Console before a launch. Above it, people get the on-device steps, not an error.
 
 ## Cost at a glance
 

@@ -81,7 +81,7 @@ Lilypip is an iPhone and Android app for people whose brain freezes when a task 
 **Backend** (`worker/`), on Cloudflare Workers
 - One **UserVault** Durable Object (SQLite) per device: AI quota, Pro status, device-check binding.
 - One **BackupSpace** Durable Object per backup: encrypted rows, per-field last-writer-wins by hybrid logical clock. Idle backups delete themselves after 400 days.
-- **D1** for global switches (`ai_enabled`, `sync_enabled`, banner, minimum app version) and RevenueCat event ids.
+- **D1** for global switches (`ai_enabled`, `sync_enabled`, banner, minimum app version), RevenueCat event ids, and one row a day with everyone's AI calls together (a ceiling of 50,000 a day; `worker/src/budget.ts`).
 - **AI**: Claude Haiku 5.5, structured JSON output, low effort, no extended thinking, one cached system prompt; circuit breaker; optional Amazon Bedrock fallback; a mock provider for tests.
 - **Device checks**: Apple App Attest and Google Play Integrity, verified on the server. Production requires them.
 - **Tokens**: HMAC device tokens, 24 hours, refreshable for 30 days.
